@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+
+import 'game/audio_state.dart';
+import 'screens/crossroads_screen.dart';
+import 'screens/intro_screen.dart';
+import 'screens/title_screen.dart';
+import 'screens/wizard_placeholder_screen.dart';
+import 'screens/yaga_placeholder_screen.dart';
+import 'theme.dart';
+
+/// Named route constants for the entire game-start flow.
+abstract class Routes {
+  static const String title      = '/';
+  static const String intro      = '/intro';
+  static const String crossroads = '/crossroads';
+  static const String wizard     = '/wizard';
+  static const String yaga       = '/yaga';
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final audioState = AudioState();
+  await audioState.init();
+  runApp(
+    AudioStateScope(
+      notifier: audioState,
+      child: const HexAndHerbApp(),
+    ),
+  );
+}
+
+/// Root application widget.
+class HexAndHerbApp extends StatelessWidget {
+  const HexAndHerbApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Hex & Herb',
+      theme: hexTheme(context),
+      initialRoute: Routes.title,
+      routes: {
+        Routes.title:      (_) => const TitleScreen(),
+        Routes.intro:      (_) => const IntroScreen(),
+        Routes.crossroads: (_) => const CrossroadsScreen(),
+        Routes.wizard:     (_) => const WizardPlaceholderScreen(),
+        Routes.yaga:       (_) => const YagaPlaceholderScreen(),
+      },
+      onUnknownRoute: (settings) => MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: Center(child: Text('Unknown route: ${settings.name}')),
+        ),
+      ),
+    );
+  }
+}
