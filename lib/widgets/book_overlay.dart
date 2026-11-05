@@ -24,6 +24,12 @@ class BookOverlay {
   /// fire exactly once (8.1).
   static bool _firstCloseHandled = false;
 
+  /// Screen-level hook fired on the first overlay close in this session,
+  /// regardless of which opener was used (the shared [BookButton] does not
+  /// pass a per-call callback). The Academy screen sets this so it can reveal
+  /// the Continue button when the book is closed for the first time (8.1).
+  static VoidCallback? onFirstCloseGlobal;
+
   /// Opens the overlay as a modal layer above the current screen with a short
   /// fade (7.1). No-op when one is already open (9.6).
   ///
@@ -59,6 +65,7 @@ class BookOverlay {
         // it can reveal the Continue button (8.1).
         AcademyPrefs.markCompleted();
         onFirstClose?.call();
+        onFirstCloseGlobal?.call();
       }
     });
   }
@@ -67,6 +74,7 @@ class BookOverlay {
   static void resetForTesting() {
     isOpen = false;
     _firstCloseHandled = false;
+    onFirstCloseGlobal = null;
   }
 }
 
