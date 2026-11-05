@@ -28,6 +28,45 @@ class _FixedBodyClient extends http.BaseClient {
   }
 }
 
+/// Fake client that fails the test if it is ever asked to send a request.
+/// Used to prove the service issues no HTTP request for English.
+class _NeverCalledClient extends http.BaseClient {
+  bool wasCalled = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    wasCalled = true;
+    fail('No HTTP request should be made for English.');
+  }
+}
+
+/// Fake client whose send() always throws, simulating an offline/error path.
+class _ThrowingClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    throw const SocketExceptionLike('network down');
+  }
+}
+
+/// Fake client whose send() throws a TimeoutException, simulating the request
+/// exceeding the service's own timeout (done deterministically and fast).
+class _TimeoutClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    throw TimeoutException('simulated timeout');
+  }
+}
+
+/// A tiny exception type standing in for a network failure, so the test does
+/// not need to import dart:io (which is unavailable on the web target).
+class SocketExceptionLike implements Exception {
+  const SocketExceptionLike(this.message);
+  final String message;
+
+  @override
+  String toString() => 'SocketExceptionLike: $message';
+}
+
 void main() {
   final service = TranslationService.instance;
 
@@ -69,6 +108,52 @@ void main() {
       service.clientFactory = () => _FixedBodyClient('["translated"]');
       final retried = await service.translate(source, 'xx');
       expect(retried, 'translated');
+    });
+  });
+
+  group('English + offline/error fallback', () {
+    test('English returns the source unchanged and makes no HTTP request',
+        () async {
+      final client = _NeverCalledClient();
+      service.clientFactory = () => client;
+
+      const source = 'some text';
+
+      // Both the sync and async forms return the source unchanged for English.
+      expect(service.t(source, 'en'), source);
+      expect(await service.translate(source, 'en'), source);
+
+      // The fake client was never asked to send anything, and no translation
+      // was stored (so no revision bump happened).
+      expect(client.wasCalled, isFalse);
+      expect(service.revision.value, 0);
+    });
+
+    test('a thrown error resolves to the English source and never throws',
+        () async {
+      service.clientFactory = () => _ThrowingClient();
+
+      const source = 'some text';
+      final result = await service.translate(source, 'xx');
+
+      // The English source is returned despite the network error.
+      expect(result, source);
+      // Nothing was stored and no revision bump happened.
+      expect(service.revision.value, 0);
+      expect(service.t(source, 'xx'), source);
+    });
+
+    test('a timeout resolves to the English source and never throws', () async {
+      // Throwing a TimeoutException exercises the same catch path the real 6s
+      // timeout would hit, but deterministically and instantly.
+      service.clientFactory = () => _TimeoutClient();
+
+      const source = 'some text';
+      final result = await service.translate(source, 'xx');
+
+      expect(result, source);
+      expect(service.revision.value, 0);
+      expect(service.t(source, 'xx'), source);
     });
   });
 }
