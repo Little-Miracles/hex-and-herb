@@ -18,7 +18,7 @@ class Text extends StatelessWidget {
     this.overflow,
   });
 
-  final String data; // English source, <= 2000 chars (12.1)
+  final String data; // English source (12.1)
   final TextStyle? style;
   final TextAlign? textAlign;
   final int? maxLines;
@@ -28,15 +28,12 @@ class Text extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = LanguageScope.of(context).language; // rebuild on lang change
     if (lang.code == 'en') {
-      // English: render the source directly, no translation request (12.5).
-      return _text(data);
+      return _text(data); // 12.5 no request for English
     }
     return ValueListenableBuilder<int>(
-      // Rebuild when a new translation is stored (12.3).
-      valueListenable: TranslationService.instance.revision,
+      valueListenable: TranslationService.instance.revision, // 12.3
       builder: (_, __, ___) {
-        // English source until the translation arrives; never throws (12.2/12.4/12.6).
-        final shown = TranslationService.instance.t(data, lang.code);
+        final shown = TranslationService.instance.t(data, lang.code); // 12.2/12.4
         return _text(shown);
       },
     );
