@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/dialogue_service.dart';
 import '../game/audio_service.dart';
@@ -9,7 +9,8 @@ import '../game/audio_state.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/frame_animation.dart';
-import '../widgets/sound_toggle.dart';
+import '../widgets/globe_button.dart';
+import '../widgets/tr_text.dart';
 
 // ── Firefly data ─────────────────────────────────────────────────────────────
 const List<_FireflyDef> _kFireflies = [
@@ -49,9 +50,27 @@ final List<String> _kPartyFrames = List.generate(
   (i) => 'assets/images/intro/party_${(i + 1).toString().padLeft(2, '0')}.webp',
 );
 
+// ── Glowing footprints ───────────────────────────────────────────────────────
+/// The eight step times (seconds) of footsteps.mp3, so a footprint appears on
+/// each step even when the sound is muted. Mirrors STEP_TIMES in
+/// tool/make_footsteps.py.
+const List<double> _kStepTimesMs = [
+  200, 720, 1240, 1760, 2280, 2800, 3320, 3840,
+];
+
+/// Perspective + timing constants for the footprint trail.
+const double _kFootVanishX   = 0.50;  // vanishing point, fraction of width
+const double _kFootVanishY   = 0.42;  // vanishing point, fraction of height
+const double _kFootStartY    = 0.90;  // first print, fraction of height
+const double _kFootStartSize = 0.14;  // first print height, fraction of height
+const double _kFootStartSide = 0.14;  // first lateral offset, fraction of width
+const double _kFootShrink    = 0.78;  // each next print is 0.78x the previous
+const double _kFootFadeInMs  = 150.0; // quick fade in
+const double _kFootFadeOutMs = 1600.0;// slow fade out
+
 /// Sequential steps of the intro cinematic.
 enum IntroStep {
-  darkness,    // black screen + footsteps audio (3200 ms)
+  darkness,    // black screen + footsteps audio (5000 ms)
   ghostReveal, // ghost fades in (1000 ms)
   sceneReveal, // crossroads bg fades in (2000 ms)
   party,       // party_01–30 plays once at 6 fps (~5 s) → fadeToPath
@@ -76,6 +95,7 @@ class _IntroScreenState extends State<IntroScreen>
   late final AnimationController _ambient;   // repeating 4 s — fireflies
   late final AnimationController _owlBlink;  // forward-once, 950 ms
   late final Animation<double>   _owlOpacity;
+  late final AnimationController _footsteps; // darkness clock, 5000 ms
 
   Timer? _darknessTimer;
   Timer? _owlShowTimer;
@@ -114,6 +134,13 @@ class _IntroScreenState extends State<IntroScreen>
     );
     _owlOpacity = _kOwlOpacity.animate(_owlBlink);
 
+    // Runs across the whole darkness step; its value * 5000 is the elapsed
+    // milliseconds used to time and fade the footprints.
+    _footsteps = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5000),
+    );
+
     WidgetsBinding.instance.addPostFrameCallback((_) => _enterDarkness());
   }
 
@@ -124,7 +151,11 @@ class _IntroScreenState extends State<IntroScreen>
         .play('assets/audio/footsteps.mp3', _audioState!)
         .ignore();
 
-    _darknessTimer = Timer(const Duration(milliseconds: 3200), () {
+    // Glowing footprints walk away on the same timing as the audio, so they
+    // appear whether or not the sound is muted.
+    _footsteps.forward(from: 0.0);
+
+    _darknessTimer = Timer(const Duration(milliseconds: 5000), () {
       if (!mounted) return;
       _advance(IntroStep.ghostReveal);
     });
@@ -178,6 +209,7 @@ class _IntroScreenState extends State<IntroScreen>
     _ghostFade.stop();
     _sceneFade.stop();
     _exitFade.stop();
+    _footsteps.stop();
     _darknessTimer?.cancel();  _darknessTimer = null;
     _owlShowTimer?.cancel();   _owlShowTimer  = null;
     _owlHideTimer?.cancel();   _owlHideTimer  = null;
@@ -195,6 +227,7 @@ class _IntroScreenState extends State<IntroScreen>
     _exitFade.dispose();
     _ambient.dispose();
     _owlBlink.dispose();
+    _footsteps.dispose();
     _darknessTimer?.cancel();
     _owlShowTimer?.cancel();
     _owlHideTimer?.cancel();
@@ -227,7 +260,7 @@ class _IntroScreenState extends State<IntroScreen>
                   frames: const ['assets/images/intro/crossroads_bg.webp'],
                   fps: 4,
                   loop: false,
-                  placeholderColor: HexColors.orange,
+                  placeholderColor: HexColors.deepPurple,
                   placeholderLabel: 'Crossroads Scene',
                 ),
               ),
@@ -262,8 +295,19 @@ class _IntroScreenState extends State<IntroScreen>
                 loop: false,
                 fit: BoxFit.cover,
                 onComplete: () => _advance(IntroStep.fadeToPath),
-                placeholderColor: HexColors.yellow,
+                placeholderColor: HexColors.ghostGlowDim,
                 placeholderLabel: 'Party Animation',
+              ),
+
+            // ── Glowing footprints — darkness only ───────────────────────
+            if (_step == IntroStep.darkness)
+              AnimatedBuilder(
+                animation: _footsteps,
+                builder: (_, __) => CustomPaint(
+                  painter: _FootprintsPainter(
+                    elapsedMs: _footsteps.value * 5000.0,
+                  ),
+                ),
               ),
 
             // ── Fireflies — whole intro ───────────────────────────────────
@@ -286,11 +330,11 @@ class _IntroScreenState extends State<IntroScreen>
               },
             ),
 
-            // ── Sound toggle — top-right ──────────────────────────────────
+            // ── Corner controls — top-right ───────────────────────────────
             const Positioned(
               top: 8,
               right: 8,
-              child: SoundToggleWidget(),
+              child: CornerControls(),
             ),
 
             // ── Skip button — bottom-right ────────────────────────────────
@@ -378,4 +422,129 @@ class _OwlEyesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OwlEyesPainter old) => old.opacity != opacity;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Glowing footprints painter
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Draws up to eight glowing boot prints walking away into the dark, one per
+/// step time. Each print appears at its step time, fades in quickly, holds,
+/// then fades out slowly, so a short trail of 2–3 prints is visible at once.
+///
+/// Perspective: the first print is large near the bottom centre; every next
+/// print is [_kFootShrink]× smaller and higher, converging on the vanishing
+/// point ([_kFootVanishX], [_kFootVanishY]). Left/right feet alternate and the
+/// lateral offset shrinks with the size. All sizes are fractions of the screen
+/// height, so the trail looks right on every layout.
+class _FootprintsPainter extends CustomPainter {
+  const _FootprintsPainter({required this.elapsedMs});
+
+  final double elapsedMs;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var k = 0; k < _kStepTimesMs.length; k++) {
+      final opacity = _opacityFor(k);
+      if (opacity <= 0.0) continue;
+
+      final shrink = math.pow(_kFootShrink, k).toDouble();
+      final vx = _kFootVanishX * size.width;
+      final vy = _kFootVanishY * size.height;
+
+      // Position converges geometrically toward the vanishing point: the gap
+      // below it shrinks by _kFootShrink each step, so prints bunch up as they
+      // recede.
+      final gap0 = (_kFootStartY - _kFootVanishY) * size.height;
+      final y = vy + gap0 * shrink;
+
+      // Alternate left (even) and right (odd) foot; lateral offset shrinks too.
+      final side = k.isEven ? -1.0 : 1.0;
+      final x = vx + side * _kFootStartSide * size.width * shrink;
+
+      final printHeight = _kFootStartSize * size.height * shrink;
+      // Rotate each foot slightly outward (toes splayed).
+      final rotation = side * 0.18;
+
+      _drawBoot(
+        canvas,
+        center: Offset(x, y),
+        height: printHeight,
+        rotation: rotation,
+        opacity: opacity,
+      );
+    }
+  }
+
+  /// Fade curve for print [k]: 0 before its step, quick fade in over
+  /// [_kFootFadeInMs], full, then a slow linear fade out over [_kFootFadeOutMs].
+  double _opacityFor(int k) {
+    final age = elapsedMs - _kStepTimesMs[k];
+    if (age < 0) return 0.0;
+    if (age < _kFootFadeInMs) return age / _kFootFadeInMs;
+    final fadeOutAge = age - _kFootFadeInMs;
+    if (fadeOutAge >= _kFootFadeOutMs) return 0.0;
+    return 1.0 - fadeOutAge / _kFootFadeOutMs;
+  }
+
+  /// Draws one boot print (rounded sole + a smaller separate heel) centred on
+  /// [center], [height] tall, rotated by [rotation] radians, as a soft blue-teal
+  /// glow (the same [HexColors.ghostGlow] used by the book).
+  void _drawBoot(
+    Canvas canvas, {
+    required Offset center,
+    required double height,
+    required double rotation,
+    required double opacity,
+  }) {
+    final width = height * 0.42;
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(rotation);
+
+    // Blurred halo behind the print.
+    final halo = Paint()
+      ..color = HexColors.ghostGlow.withOpacity(0.35 * opacity)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, height * 0.18);
+    // Brighter core.
+    final core = Paint()
+      ..color = HexColors.ghostGlow.withOpacity(0.85 * opacity)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, height * 0.04);
+
+    // Sole: a rounded capsule covering the top ~62% of the print.
+    final soleRect = Rect.fromLTWH(
+      -width / 2,
+      -height / 2,
+      width,
+      height * 0.62,
+    );
+    final sole = RRect.fromRectAndCorners(
+      soleRect,
+      topLeft: Radius.circular(width * 0.5),
+      topRight: Radius.circular(width * 0.5),
+      bottomLeft: Radius.circular(width * 0.3),
+      bottomRight: Radius.circular(width * 0.3),
+    );
+
+    // Heel: a smaller rounded block near the bottom, slightly narrower.
+    final heelWidth = width * 0.8;
+    final heelRect = Rect.fromLTWH(
+      -heelWidth / 2,
+      height * 0.22,
+      heelWidth,
+      height * 0.28,
+    );
+    final heel = RRect.fromRectAndRadius(heelRect, Radius.circular(heelWidth * 0.4));
+
+    for (final paint in [halo, core]) {
+      canvas.drawRRect(sole, paint);
+      canvas.drawRRect(heel, paint);
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_FootprintsPainter old) => old.elapsedMs != elapsedMs;
 }

@@ -45,6 +45,10 @@ bars, nothing stretched. A scene works like a theatre stage.
 - Sound, globe, Skip, Back, Play live in the **screen corners / edges**,
   not on the stage. Fixed comfortable size (min 44×44 px), respect safe
   areas. They do not scale with the scene.
+- The globe, sound and book controls share **one thin top bar** across the top
+  of the screen (globe + sound at the left, the book button at the right end of
+  the top bar; on the Academy screen the Continue button sits just left of the
+  book button). Nothing of the game UI sits at the bottom of the screen.
 
 ## 6. Scene files (data, not code)
 - Each scene is described in `assets/data/scenes/<scene>.json`: the

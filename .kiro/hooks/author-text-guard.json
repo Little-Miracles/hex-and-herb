@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Author text guard",
+      "trigger": "PostFileSave",
+      "description": "When a file in assets/data/ (*.json) is saved, check the JSON is valid, contains no Cyrillic, and that no player-facing text changed vs the last git commit. Reports problems; never edits texts.",
+      "matcher": "assets/data/.*\\.json$",
+      "action": {
+        "type": "command",
+        "command": "bash tool/hooks/author_text_guard.sh",
+        "timeout": 60
+      }
+    }
+  ]
+}

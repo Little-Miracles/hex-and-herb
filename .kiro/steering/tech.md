@@ -12,7 +12,8 @@ inclusion: always
   constraint `>=3.1.5 <4.0.0`, do not use language features newer than
   Dart 3.1.
 - Packages: keep it minimal. Allowed now: `google_fonts` (pinned 6.1.0),
-  `shared_preferences`, `audioplayers` only if needed for sound. **Ask before
+  `shared_preferences`, `audioplayers` only if needed for sound,
+  `http` (approved 5 Nov 2026 — for the on-the-fly translator only). **Ask before
   adding any other package**, and only versions that work with Dart 3.1.
 - Build: `flutter build web --release --base-href /hex-and-herb/`.
 - Check: `flutter analyze` must show no errors before a task is done.
@@ -30,8 +31,11 @@ inclusion: always
 - **No API keys, tokens or secrets in the app code or assets.** If AI or any
   paid service is ever needed, it goes through a server proxy (Cloudflare
   Worker) — ask first.
-- **No built-in translation files.** The app is English only. If other
-  languages are added later, they are translated online through a proxy.
+- **No built-in translation files.** The source text is English. A globe
+  button lets the player pick a language; every text is translated **on the
+  fly** over the internet, kept **in memory only** while the app is open
+  (no files, no saved caches). No internet → the game stays in English.
+  The endpoint needs no key (no secrets in the app).
 - **No Russian text anywhere in the app**, in code comments, asset names or
   commit messages. Everything in English.
 - No tracking, no ads, no accounts, no collecting personal data. Progress is

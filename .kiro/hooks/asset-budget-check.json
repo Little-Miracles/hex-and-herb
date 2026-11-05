@@ -1,0 +1,27 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Asset budget check",
+      "trigger": "PostFileSave",
+      "description": "When an image under assets/images/ is added or changed, check the tech.md size limits (backgrounds <= 400 KB, sprites/frames <= 150 KB) and the WebP/PNG/JPEG format. Reports files over budget; never changes them.",
+      "matcher": "assets/images/.*\\.(webp|png|jpe?g|gif|bmp)$",
+      "action": {
+        "type": "command",
+        "command": "bash tool/hooks/asset_budget_check.sh",
+        "timeout": 60
+      }
+    },
+    {
+      "name": "Asset budget check (new file)",
+      "trigger": "PostFileCreate",
+      "description": "Same budget check when a new image is added under assets/images/.",
+      "matcher": "assets/images/.*\\.(webp|png|jpe?g|gif|bmp)$",
+      "action": {
+        "type": "command",
+        "command": "bash tool/hooks/asset_budget_check.sh",
+        "timeout": 60
+      }
+    }
+  ]
+}

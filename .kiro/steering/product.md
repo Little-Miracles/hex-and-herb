@@ -101,3 +101,14 @@ transformation animations, the third path ("straight on").
 - Halloween = pumpkins, ghosts, bats, candles, stars. Not scary for adults
   who dislike horror.
 - No real brands, no real people.
+
+## Texts are the author's (strict)
+- **Never write, invent, shorten, "improve" or paraphrase any player-facing
+  text** (scroll, book pages, dialogue, hints, recipes, buttons with words).
+  Every text comes from the author's task or the script and is copied
+  **word for word**, with the same punctuation.
+- If a text is missing, use a clearly marked placeholder like
+  `TODO: text from author` and ask — never fill it in yourself, not even
+  as an "example".
+- The only allowed change: removing line breaks inside a paragraph (the
+  text wraps to the screen width; the translator needs whole sentences).

@@ -8,5 +8,7 @@
   "yaga.coming_soon": "Baba Yaga's Hut — coming soon",
   "placeholder.back_button": "Back",
   "sound.on": "Sound on",
-  "sound.off": "Sound off"
+  "sound.off": "Sound off",
+  "language.tooltip": "Language",
+  "language.not_saved": "Language not saved"
 }

@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/dialogue_service.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/book_button.dart';
 import '../widgets/placeholder_asset.dart';
-import '../widgets/sound_toggle.dart';
+import '../widgets/top_bar.dart';
+import '../widgets/tr_text.dart';
 
 /// The interactive crossroads path-selection screen.
 ///
@@ -44,7 +46,7 @@ class CrossroadsScreen extends StatelessWidget {
                       'assets/images/intro/crossroads_bg.webp',
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const PlaceholderWidget(
-                        color: HexColors.orange,
+                        color: HexColors.deepPurple,
                         label: 'Crossroads Scene',
                       ),
                     ),
@@ -97,7 +99,7 @@ class CrossroadsScreen extends StatelessWidget {
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) =>
                               const PlaceholderWidget(
-                            color: HexColors.yellow,
+                            color: HexColors.ghostGlowDim,
                             label: 'Wrong Path',
                             width: 120,
                             height: 120,
@@ -107,12 +109,9 @@ class CrossroadsScreen extends StatelessWidget {
                     ),
                   ),
 
-                  // ── Sound toggle — top-right ────────────────────────────
-                  const Positioned(
-                    top: 8,
-                    right: 8,
-                    child: SoundToggleWidget(),
-                  ),
+                  // ── Shared top bar: globe + sound (left), book (right) ─
+                  // Added last so it sits on top of the scene (9.1, 9.2).
+                  const TopBar(bookButton: BookButton()),
                 ],
               ),
             ),

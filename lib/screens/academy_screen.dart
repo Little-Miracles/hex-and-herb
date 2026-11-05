@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/academy_prefs.dart';
@@ -10,11 +12,12 @@ import '../game/language_state.dart';
 import '../main.dart';
 import '../services/translation_service.dart';
 import '../theme.dart';
+import '../widgets/bevel_button.dart';
 import '../widgets/book_button.dart';
 import '../widgets/book_fly_animation.dart';
 import '../widgets/book_overlay.dart';
 import '../widgets/frame_animation.dart';
-import '../widgets/globe_button.dart';
+import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
 import '../widgets/typewriter_text.dart';
 
@@ -56,6 +59,10 @@ const Duration _kRiseDuration = Duration(milliseconds: 500);
 /// Book fly duration (400–800 ms window, 6.2).
 const Duration _kFlyDuration = Duration(milliseconds: 500);
 
+/// How long the chimes take to fade out when the screen is left early (Bugfix
+/// 2.3): Skip, Continue, or dispose.
+const Duration _kMusicFade = Duration(milliseconds: 1500);
+
 // ── Scene layout ─────────────────────────────────────────────────────────────
 
 /// The four scene layouts, chosen by aspect ratio (scene-layout.md §2).
@@ -70,22 +77,12 @@ _Layout _layoutFor(double aspect) {
 
 /// The parchment text rect, as fractions (0..1) of the backdrop *image*.
 ///
-/// The scroll is the heart of the scene and lives inside the central safe
-/// square, so the parchment area is a sub-rectangle of the image near the
-/// middle. Each layout gets its own rect (scene-layout.md §2), narrower on
-/// tall screens where the cover crop hides the image's left/right edges and
-/// wider on wide screens where the top/bottom are cropped instead.
+/// This is the paper body of the scroll (inside the wooden rollers), with a
+/// margin so text stays on the paper. The same rect is shared by all four
+/// layouts; _coverRect then clamps it to the visible (cover-cropped) image
+/// area so text never lands on a roller or off-screen.
 Rect _parchmentImageRect(_Layout layout) {
-  switch (layout) {
-    case _Layout.phonePortrait:
-      return const Rect.fromLTRB(0.34, 0.30, 0.66, 0.72);
-    case _Layout.tabletPortrait:
-      return const Rect.fromLTRB(0.33, 0.28, 0.67, 0.74);
-    case _Layout.landscape:
-      return const Rect.fromLTRB(0.32, 0.26, 0.68, 0.76);
-    case _Layout.phoneLandscape:
-      return const Rect.fromLTRB(0.31, 0.22, 0.69, 0.80);
-  }
+  return const Rect.fromLTRB(0.36, 0.25, 0.65, 0.74);
 }
 
 /// Scroll-text font size per layout (kept readable without overflowing).
@@ -111,11 +108,37 @@ Rect _coverRect(Rect imageFrac, Size screen) {
   final double side = screen.width > screen.height ? screen.width : screen.height;
   final double dx = (screen.width - side) / 2; // ≤ 0 (crop) or 0
   final double dy = (screen.height - side) / 2;
+
+  // Portion of the square image actually visible on the smaller screen side.
+  final double visibleWFrac = screen.width / side; // ≤ 1
+  final double visibleHFrac = screen.height / side; // ≤ 1
+  const double margin = 0.01; // sit a touch inside the cropped edge
+  final double visibleLeft = (1 - visibleWFrac) / 2 + margin;
+  final double visibleRight = 1 - (1 - visibleWFrac) / 2 - margin;
+  final double visibleTop = (1 - visibleHFrac) / 2 + margin;
+  final double visibleBottom = 1 - (1 - visibleHFrac) / 2 - margin;
+
+  // Clamp the rect to the visible band so no text is placed off-stage.
+  double left = imageFrac.left.clamp(visibleLeft, visibleRight);
+  double right = imageFrac.right.clamp(visibleLeft, visibleRight);
+  double top = imageFrac.top.clamp(visibleTop, visibleBottom);
+  double bottom = imageFrac.bottom.clamp(visibleTop, visibleBottom);
+
+  // Guard against an inverted/empty rect if clamping collapses an axis.
+  if (left >= right) {
+    left = visibleLeft;
+    right = visibleRight;
+  }
+  if (top >= bottom) {
+    top = visibleTop;
+    bottom = visibleBottom;
+  }
+
   return Rect.fromLTRB(
-    dx + imageFrac.left * side,
-    dy + imageFrac.top * side,
-    dx + imageFrac.right * side,
-    dy + imageFrac.bottom * side,
+    dx + left * side,
+    dy + top * side,
+    dx + right * side,
+    dy + bottom * side,
   );
 }
 
@@ -130,6 +153,10 @@ enum _Phase {
   idle, // scroll fully shown; book button in the corner
   returning, // flag true: open scroll + full text + corner button (Req 3)
 }
+
+/// The speech-bubble line shown beside the landed book. Author's text, copied
+/// verbatim; never alter.
+const String _kOpenBookLine = 'Open your book';
 
 /// The Academy screen shown between the Title screen and the intro.
 ///
@@ -151,9 +178,21 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// a returning visit — then the corner [BookButton] is shown.
   bool _bookInCorner = false;
 
-  /// Revealed after the first Book_Overlay close (first visit) or immediately
-  /// on a returning visit (8.3, 8.4).
-  bool _showContinue = false;
+  /// The "Open your book" speech bubble beside the landed book, shown until the
+  /// player first taps the book (Req 3).
+  bool _showBubble = false;
+
+  /// Whether the Academy page's persistent Continue button is shown. Becomes
+  /// true the first time the book is opened, and immediately on a returning
+  /// visit. Once true it stays true whether the book is open or closed
+  /// (Bugfix 2.5, 2.7).
+  bool _continueVisible = false;
+
+  /// The shared [TopBar] lives in the root [Overlay] (not the Scaffold stack)
+  /// so it floats above the book dialog's dim barrier and every control in it
+  /// works while the book is open (layout addendum req 4). Owned here and
+  /// removed in [dispose].
+  OverlayEntry? _topBarEntry;
 
   /// The text the typewriter should reveal: the translation when it arrives in
   /// time, otherwise English (13.1–13.5).
@@ -177,15 +216,35 @@ class _AcademyScreenState extends State<AcademyScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
+  /// False until the stage is ready to be seen (see [_revealStage]).
+  bool _stageVisible = false;
+
+  /// Shows the stage after two painted frames, so the backdrop is on screen
+  /// before (or together with) the text.
+  void _revealStage() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _stageVisible = true);
+      });
+    });
+  }
+
+  /// True once Continue was pressed (see [dispose]).
+  bool _leftViaContinue = false;
+
   @override
   void dispose() {
     if (_revisionListener != null) {
       TranslationService.instance.revision.removeListener(_revisionListener!);
     }
-    if (BookOverlay.onFirstCloseGlobal == _onOverlayFirstClose) {
-      BookOverlay.onFirstCloseGlobal = null;
-    }
-    AudioService.instance.stop();
+    _topBarEntry?.remove();
+    _topBarEntry = null;
+    // Fade the chimes out smoothly as we leave (Bugfix 2.3). The singleton
+    // AudioService outlives this screen, so the ramp finishes safely.
+    // Skip it after Continue: the music is already fading, and by the time
+    // this screen is disposed the intro has started the footsteps — a second
+    // fade here would silence the footsteps (manual fix, 5 Nov).
+    if (!_leftViaContinue) AudioService.instance.fadeOut(_kMusicFade);
     super.dispose();
   }
 
@@ -194,20 +253,29 @@ class _AcademyScreenState extends State<AcademyScreen> {
   Future<void> _initialize() async {
     await AcademyTexts.instance.load();
     await _precacheAssets();
+    // Wait for the book fonts too, so the scroll text never flashes in a
+    // fallback font on a black screen before the backdrop (manual fix, 5 Nov).
+    GoogleFonts.cormorantGaramond();
+    GoogleFonts.pirataOne();
+    try {
+      await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 4));
+    } catch (_) {/* show anyway */}
     if (!mounted) return;
 
     final completed = await AcademyPrefs.isCompleted();
     if (!mounted) return;
 
+    // The shared top bar (globe + sound) is present from the start on every
+    // visit; the book and Continue slots fill in as the flow progresses.
+    _showTopBar();
+
     if (completed) {
       _enterReturningVisit();
     } else {
-      // Reveal Continue when the book is first closed, whichever button opened
-      // the overlay (8.1, 8.3).
-      BookOverlay.onFirstCloseGlobal = _onOverlayFirstClose;
       setState(() => _phase = _Phase.unroll);
       _startRustle();
     }
+    _revealStage();
   }
 
   Future<void> _precacheAssets() async {
@@ -221,15 +289,17 @@ class _AcademyScreenState extends State<AcademyScreen> {
   }
 
   /// Returning visit (Req 3): open scroll + full text within 100 ms, book
-  /// already in the corner (no fly, no rustle), Continue visible immediately.
+  /// already in the corner (no fly, no rustle). Continue now lives inside the
+  /// book overlay, so there is no bar and no auto-navigation.
   void _enterReturningVisit() {
     _typeText = AcademyTexts.instance.scrollText;
     _fullyShown = true;
     setState(() {
       _phase = _Phase.returning;
       _bookInCorner = true;
-      _showContinue = true;
+      _continueVisible = true; // Bugfix 2.7: Continue shown immediately
     });
+    _refreshTopBar();
   }
 
   // ── Audio ──────────────────────────────────────────────────────────────────
@@ -282,7 +352,8 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
     if (!mounted) return;
     setState(() => _phase = _Phase.typing);
-    AudioService.instance.loop(_kChimesSound, _audioState!).ignore();
+    // Play the chimes once to their natural end (Bugfix 2.1); not looped.
+    AudioService.instance.playOnce(_kChimesSound, _audioState!).ignore();
   }
 
   /// After English typing starts, swap the whole text to the translation once
@@ -308,7 +379,9 @@ class _AcademyScreenState extends State<AcademyScreen> {
   // ── Typing finished → rise/fly ─────────────────────────────────────────────
 
   Future<void> _onTypingFinished() async {
-    await _stopSound(); // 2.6 stop chimes within 100 ms
+    // Bugfix 2.2: do NOT stop the chimes here. The music keeps playing to its
+    // natural end while the book flies and the player opens the book; it is
+    // only faded out on Continue or when leaving the screen.
     if (!mounted) return;
     _fullyShown = true;
     setState(() => _phase = _Phase.rising);
@@ -316,10 +389,15 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
   void _onBookFlyCompleted() {
     if (!mounted) return;
+    // Landing counts as the Academy being seen; markCompleted is idempotent
+    // and the overlay close also persists it (Req 2).
+    AcademyPrefs.markCompleted();
     setState(() {
       _phase = _Phase.idle;
       _bookInCorner = true;
+      _showBubble = true; // "Open your book" until the first tap (Req 3)
     });
+    _refreshTopBar();
   }
 
   // ── Skip & fast-forward ─────────────────────────────────────────────────────
@@ -328,7 +406,8 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// (4.2). Stops the chimes/rustle first so no two sounds overlap (4.4).
   Future<void> _onSkip() async {
     if (_fullyShown) return; // 4.5 ignore once fully shown
-    await _stopSound();
+    // Fade any current sound (rustle/chimes) out smoothly (Bugfix 2.3).
+    await AudioService.instance.fadeOut(_kMusicFade);
     if (!mounted) return;
 
     // Make sure the text to show is resolved (English is always available).
@@ -349,15 +428,81 @@ class _AcademyScreenState extends State<AcademyScreen> {
     }
   }
 
-  // ── Continue ────────────────────────────────────────────────────────────────
+  // ── Top bar (owned by the Academy page, floats above the book dialog) ───
 
-  void _onOverlayFirstClose() {
-    if (!mounted) return;
-    setState(() => _showContinue = true); // 8.1, 8.3
+  /// Inserts the single shared [TopBar] into the root [Overlay] so it floats
+  /// above the book dialog's dim barrier and every control in it (globe,
+  /// sound, book, Continue) stays tappable while the book is open (layout
+  /// addendum req 4). Idempotent.
+  void _showTopBar() {
+    if (_topBarEntry != null) return;
+    final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+    // Fade the bar together with this page's route transition, so it never
+    // flashes over a black screen while the page slides in or out
+    // (manual fix, 5 Nov).
+    final Animation<double> routeAnim =
+        ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+    _topBarEntry = OverlayEntry(
+      builder: (_) => FadeTransition(
+        opacity: routeAnim,
+        child: _buildTopBar(),
+      ),
+    );
+    overlay.insert(_topBarEntry!);
   }
 
+  /// The top bar's book button + optional Continue, rebuilt whenever the
+  /// Academy state changes.
+  Widget _buildTopBar() {
+    return TopBar(
+      continueSlot: _continueVisible
+          ? _AcademyContinue(onPressed: _onContinue)
+          : null,
+      bookButton: _bookInCorner
+          ? BookButton(onFirstTap: _onBookFirstTap, onOpen: _onBookOpen)
+          : null,
+    );
+  }
+
+  /// Rebuilds the overlay-hosted top bar after a state change.
+  void _refreshTopBar() => _topBarEntry?.markNeedsBuild();
+
+  /// When the book opens, the dialog route is pushed above the overlay. Move
+  /// the top bar back on top (after the dialog is inserted) so the whole bar
+  /// stays visible and tappable above the dim barrier (layout addendum req 4).
+  void _onBookOpen() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bringBarToFront());
+  }
+
+  void _bringBarToFront() {
+    final OverlayEntry? entry = _topBarEntry;
+    if (entry == null || !mounted) return;
+    entry.remove();
+    Overlay.of(context, rootOverlay: true).insert(entry);
+  }
+
+  /// Called the first time the player opens the book (Bugfix 2.5): reveal the
+  /// persistent Continue button and keep it from then on.
+  void _onBookFirstTap() {
+    if (_showBubble) setState(() => _showBubble = false);
+    if (!_continueVisible) {
+      setState(() => _continueVisible = true);
+      _refreshTopBar();
+    }
+  }
+
+  /// Continue (Bugfix 2.8): close the book if open, save the completed flag,
+  /// fade the music out, then go to the intro.
   void _onContinue() {
-    // Routes.academy wiring is a later task; Routes.intro already exists (1.2).
+    if (!mounted) return;
+    if (BookOverlay.isOpen) {
+      BookOverlay.close(context);
+    }
+    AcademyPrefs.markCompleted();
+    _leftViaContinue = true;
+    AudioService.instance.fadeOut(_kMusicFade);
+    _topBarEntry?.remove();
+    _topBarEntry = null;
     Navigator.pushReplacementNamed(context, Routes.intro);
   }
 
@@ -370,13 +515,19 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
     if (_phase == _Phase.loading) {
       return const Scaffold(
+        backgroundColor: Colors.black,
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: LayoutBuilder(
+      // The whole stage fades in once, after the backdrop and fonts are ready
+      // and two frames have been painted (manual fix, 5 Nov).
+      body: AnimatedOpacity(
+        opacity: _stageVisible ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 300),
+        child: LayoutBuilder(
         builder: (context, constraints) {
           final size = Size(constraints.maxWidth, constraints.maxHeight);
           final layout = _layoutFor(size.width / size.height);
@@ -386,22 +537,33 @@ class _AcademyScreenState extends State<AcademyScreen> {
             children: [
               _buildStage(size, layout),
               _buildSkipButton(),
-              _buildContinueButton(layout),
-              const Positioned(
-                top: 8,
-                left: 8,
-                child: CornerControls(),
-              ),
-              if (_bookInCorner) const BookButton(),
+              // The globe, sound, book and Continue all live in the shared
+              // TopBar, which the Academy screen hosts in the root overlay so
+              // it floats above the book dialog (layout addendum). Only the
+              // "Open your book" bubble (pointing up at the book slot) sits on
+              // the stage here.
+              if (_showBubble) _buildSpeechBubble(size),
             ],
           );
         },
+        ),
       ),
     );
   }
 
   /// The theatre stage: the square backdrop (unroll frames during the unroll,
   /// the open scroll otherwise) plus the parchment text and the flying book.
+  /// Centre of the book slot in the top bar, in stack-local coordinates: the
+  /// right end of the bar, vertically centred on the bar body below the safe
+  /// inset. The book flies UP here and the "Open your book" bubble hangs just
+  /// below it (layout addendum req 2).
+  Offset _bookSlotCenter(Size size) {
+    final double safeTop = MediaQuery.of(context).padding.top;
+    final double y = safeTop + TopBar.barHeight / 2;
+    final double x = size.width - 32; // near the right edge, inside the bar
+    return Offset(x, y);
+  }
+
   Widget _buildStage(Size size, _Layout layout) {
     final parchmentRect = _coverRect(_parchmentImageRect(layout), size);
 
@@ -442,6 +604,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
             stackSize: size,
             startAnchor: parchmentRect.center,
             bookSize: parchmentRect.width * 0.5,
+            target: _bookSlotCenter(size), // fly UP to the top-bar book slot
             riseDuration: _kRiseDuration,
             flyDuration: _kFlyDuration,
             onCompleted: _onBookFlyCompleted,
@@ -454,9 +617,9 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// draws on the surrounding scene (5.3, 5.4). During typing it is a
   /// [TypewriterText]; otherwise the full (translating) text.
   Widget _buildParchmentText(_Layout layout) {
-    final style = TextStyle(
-      color: HexColors.parchmentDark,
+    final style = HexColors.inkText(
       fontSize: _scrollFontSize(layout),
+      fontWeight: FontWeight.w600,
       height: 1.4,
     );
 
@@ -528,40 +691,176 @@ class _AcademyScreenState extends State<AcademyScreen> {
     );
   }
 
-  /// Continue button below the scroll, ≥44×44 tap target (8.1). Shown only
-  /// after the first overlay close (first visit) or immediately on a returning
-  /// visit (8.3, 8.4).
-  Widget _buildContinueButton(_Layout layout) {
-    if (!_showContinue) return const SizedBox.shrink();
-
+  /// The "Open your book" speech bubble, placed just BELOW the top-bar book
+  /// slot so its tail points UP at the book button (layout addendum req 2).
+  /// Removed on the first tap of the book.
+  Widget _buildSpeechBubble(Size size) {
+    final Offset slot = _bookSlotCenter(size);
+    // Hang the bubble just under the bar, its right edge near the book slot.
     return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 24,
-      child: SafeArea(
-        child: Center(
-          child: Material(
-            color: HexColors.orange,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: _onContinue,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 88, minHeight: 44),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                child: const Text(
-                  'Continue',
-                  style: TextStyle(
-                    color: HexColors.parchmentDark,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-            ),
+      top: slot.dy + TopBar.barHeight / 2 + 6,
+      right: 12,
+      child: _SpeechBubble(
+        text: _kOpenBookLine,
+        fontSize: _scrollFontSize(_layoutFor(size.width / size.height)),
+      ),
+    );
+  }
+}
+
+/// A parchment speech bubble with a small tail pointing UP toward the top-bar
+/// book button. Dark readable ink on parchment, in the dialogue.md style.
+class _SpeechBubble extends StatelessWidget {
+  const _SpeechBubble({required this.text, required this.fontSize});
+
+  final String text;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _BubbleTailPainter(),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 220),
+        margin: const EdgeInsets.only(top: 14), // room for the upward tail
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: HexColors.parchment,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: HexColors.parchmentDark, width: 1.5),
+          boxShadow: const [
+            BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 2)),
+          ],
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: HexColors.inkText(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Paints the little triangular tail rising from the TOP-right of the bubble,
+/// pointing up toward the top-bar book button.
+class _BubbleTailPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const double tailW = 18;
+    const double tailH = 14;
+    const double baseY = tailH; // the body starts below the tail
+    final double x = size.width * 0.72; // toward the right, toward the book
+
+    final fill = Paint()..color = HexColors.parchment;
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = HexColors.parchmentDark;
+
+    final path = Path()
+      ..moveTo(x, baseY)
+      ..lineTo(x + tailW, baseY)
+      ..lineTo(x + tailW * 0.3, 0)
+      ..close();
+
+    canvas.drawPath(path, fill);
+    // Only the two slanted sides get the border (the base sits under the body).
+    final border = Path()
+      ..moveTo(x + tailW, baseY)
+      ..lineTo(x + tailW * 0.3, 0)
+      ..lineTo(x, baseY);
+    canvas.drawPath(border, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BubbleTailPainter oldDelegate) => false;
+}
+
+/// The Academy page's persistent Continue button (Bugfix Fix 3 + layout
+/// addendum): a compact [BevelButton] (same style as the title Play — black,
+/// silver bevel, pulsing glow) sitting in the top bar to the LEFT of the book
+/// button, wrapped in a small horizontal "wiggle".
+///
+/// When it first appears it shakes a few times (~400 ms) and repeats the
+/// wiggle every ~4 seconds until pressed (Bugfix 2.9). It renders inline in
+/// the shared [TopBar], which the Academy screen hosts in the root overlay so
+/// it stays tappable whether the book is open or closed.
+class _AcademyContinue extends StatefulWidget {
+  const _AcademyContinue({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_AcademyContinue> createState() => _AcademyContinueState();
+}
+
+class _AcademyContinueState extends State<_AcademyContinue>
+    with SingleTickerProviderStateMixin {
+  /// One shake burst: a few quick left-right shakes over ~400 ms (Bugfix 2.9).
+  static const Duration _wiggleDuration = Duration(milliseconds: 400);
+
+  /// Re-run the wiggle on this cadence until pressed (Bugfix 2.9).
+  static const Duration _wigglePeriod = Duration(seconds: 4);
+
+  /// Peak horizontal shake, in logical pixels.
+  static const double _wiggleAmplitude = 6.0;
+
+  late final AnimationController _wiggle;
+  Timer? _repeat;
+  bool _pressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wiggle = AnimationController(vsync: this, duration: _wiggleDuration);
+    // Wiggle once as soon as it appears, then every ~4 s until pressed.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runWiggle());
+    _repeat = Timer.periodic(_wigglePeriod, (_) => _runWiggle());
+  }
+
+  void _runWiggle() {
+    if (_pressed || !mounted) return;
+    _wiggle.forward(from: 0.0);
+  }
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    _wiggle.dispose();
+    super.dispose();
+  }
+
+  void _onPressed() {
+    _pressed = true;
+    _repeat?.cancel();
+    widget.onPressed();
+  }
+
+  /// A decaying left-right shake: sin wave over three half-cycles, scaled down
+  /// by (1 - t) so it settles back to centre.
+  double _offsetFor(double t) {
+    final double decay = 1.0 - t;
+    return math.sin(t * math.pi * 6) * _wiggleAmplitude * decay;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _wiggle,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(_offsetFor(_wiggle.value), 0),
+          child: child,
+        );
+      },
+      child: BevelButton(
+        label: 'Continue',
+        compact: true,
+        onPressed: _onPressed,
       ),
     );
   }

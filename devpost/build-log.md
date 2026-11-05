@@ -43,3 +43,21 @@ The rule that never changes: **every magic potion hides a real recipe.**
 | Measurements in **grams and millilitres**; every card says "A home recipe, not a medicine…" | The draft used ounces and words like "heals" | Safe and clear for players anywhere |
 | Canva videos: AI text on scrolls and pages is fake letters (and once Chinese characters), so we **cut videos before the text appears** and cleaned one scroll by hand | Fake text would look broken next to our real text | Our own words go on the scroll, typed by the game |
 | Book-opening clips were reused from our earlier app, cut **before** any Russian text appears | The game is in English only | One language on screen |
+
+## 5 November — the Academy, the book and the translator
+
+| What we decided | What we noticed | Why it matters |
+|---|---|---|
+| The game now opens in the **Hex & Herb Academy of Magic**: a scroll unrolls (frames cut from my Canva video) and my text types onto it | The player needs to know *why* they go into the forest before the darkness starts | One page explains the whole quest: your own book, Hallowe'en night, the veil closes at dawn |
+| The player is **"young master" / apprentice**, not "student" | Anyone can play — also people who are not young | Nobody feels the game is "not for me" |
+| **Dawn is the timer** of the whole game | Timers in the cupboard search needed a reason | The story explains the clock |
+| **No voice-over.** Each character will have its own short "talk sound" made in code; text appears in speech bubbles that never vanish by themselves and never overlap | Text is translated on the fly; a recorded voice would stay English, and eyes read faster than any voice | Written into steering (`dialogue.md`) so Kiro follows it in every scene |
+| A **globe** on every screen: 10 languages, translated online, kept only in memory | I can only test the game properly when I can read it in my own language | The brand "Hex & Herb" is protected from translation (Polish turned it into "Klątw i Ziół") |
+| Text is stored **paragraph by paragraph, without line breaks** | Line breaks made the translator cut sentences (Polish "does the veil" → the question word "czy") | Found by testing real translations before writing code |
+| **The book is the player's helper**: it flies out of the scroll to the corner, opens with sparkles; two ribbons — *Tonight* (the journey) and *Recipes*. At dawn the ink of the night fades and only the recipes stay | The player must know from the first minute where their notes live | The book is drawn **in code** (spread going off the screen edge, spine, cover, page thickness) so anything can be written into it later |
+| **Music made in code**: a 34-second haunted-library track (wind, creaks, a door, page rustle, a ghostly "oo", an old detuned piano) that plays once and fades out | Bells sounded like Christmas; low bass is lost on phone speakers | Re-mastered for small speakers: no sub-bass, no harsh top |
+| **Glowing footprints** walk away into the dark, synced with 8 footsteps that get quieter, an owl on cue | The old footsteps were coming *closer* | Sound and picture tell the same story |
+| Kiro features added: **4 agent hooks** (author text guard, analyze on save, asset budget, no secrets / no Russian), a bugfix spec, **property-based tests** (22 tests in total) | The rules list hooks and PBT as Kiro skills | Rules now check themselves while we work |
+| One rule for Kiro: **never write or change player-facing text** — copy it word for word or write `TODO: text from author` | Kiro once put its own sample sentences into the scroll | Steering `product.md` |
+| **Manual fixes** (by my AI assistant, not by Kiro): Play button made smaller; top controls without a background bar and Continue centred; the Academy no longer fades out the next screen's footsteps; the scroll text no longer flashes in a fallback font before the backdrop (found from a phone video of the screen) | Small visual fixes were faster by hand than a new Kiro spec | Listed here so judges see exactly what Kiro built and what was tuned by hand |
+

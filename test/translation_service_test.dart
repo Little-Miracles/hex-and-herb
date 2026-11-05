@@ -67,6 +67,65 @@ class SocketExceptionLike implements Exception {
   String toString() => 'SocketExceptionLike: $message';
 }
 
+/// Fake "echoing/translating" client. It reads the `q` query parameter (the
+/// single paragraph the service asked to translate) and returns a body of the
+/// form `["<transformed q>"]`. The transform reverses the paragraph's
+/// characters: deterministic, order-sensitive, and unique per paragraph, so
+/// the test can prove each paragraph was translated on its own yet reassembled
+/// in the same order. Every requested `q` is recorded in [requestedParas].
+class _EchoReversingClient extends http.BaseClient {
+  final List<String> requestedParas = [];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final q = request.url.queryParameters['q'] ?? '';
+    requestedParas.add(q);
+    final transformed = _reverse(q);
+    final body = jsonEncode([transformed]);
+    final bytes = utf8.encode(body);
+    return http.StreamedResponse(
+      Stream<List<int>>.value(bytes),
+      200,
+      request: request,
+    );
+  }
+}
+
+/// Reverses the characters of [s] (by rune so it stays correct for any text).
+String _reverse(String s) =>
+    String.fromCharCodes(s.runes.toList().reversed);
+
+/// Fake "translating" client that records each requested `q` and returns a
+/// body `["<translated q>"]`. It maps known English words to a fake language
+/// while passing anything else (including the brand token) through untouched,
+/// proving the token is what gets sent and that it survives translation.
+class _WordMappingClient extends http.BaseClient {
+  final List<String> requestedParas = [];
+
+  static const Map<String, String> _dict = {
+    'Academy': 'Akademia',
+    'of': 'Magii',
+    'Magic': 'Klatw',
+  };
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final q = request.url.queryParameters['q'] ?? '';
+    requestedParas.add(q);
+    final translated = q
+        .split(' ')
+        .map((w) => _dict[w] ?? w)
+        .join(' ');
+    final body = jsonEncode([translated]);
+    final bytes = utf8.encode(body);
+    return http.StreamedResponse(
+      Stream<List<int>>.value(bytes),
+      200,
+      request: request,
+    );
+  }
+}
+
 void main() {
   final service = TranslationService.instance;
 
@@ -154,6 +213,95 @@ void main() {
       expect(result, source);
       expect(service.revision.value, 0);
       expect(service.t(source, 'xx'), source);
+    });
+  });
+
+  group('brand protection', () {
+    test('keeps "Hex & Herb" verbatim inside a longer translated string',
+        () async {
+      final client = _WordMappingClient();
+      service.clientFactory = () => client;
+
+      const source = 'Hex & Herb Academy of Magic';
+      final result = await service.translate(source, 'xx');
+
+      // The brand was tokenized before being sent: the request carries the
+      // token and never the literal brand.
+      expect(client.requestedParas, hasLength(1));
+      final sent = client.requestedParas.single;
+      expect(sent.contains('HXHB1'), isTrue);
+      expect(sent.contains('Hex & Herb'), isFalse);
+
+      // The brand is restored verbatim while the rest is translated.
+      expect(result.contains('Hex & Herb'), isTrue);
+      expect(result, 'Hex & Herb Akademia Magii Klatw');
+    });
+  });
+
+  group('paragraph-break preservation', () {
+    // Two differing separators prove byte-for-byte preservation and order: a
+    // plain blank line "\n\n" and a loosely padded break " \n \n ". The first
+    // paragraph begins and ends with a lowercase letter, so reversing it still
+    // starts with a lowercase letter and the service's first-letter-case match
+    // is a no-op, keeping the assertions exact.
+    const para0 = 'first paragraph here';
+    const para1 = 'Second paragraph.';
+    const para2 = 'third one';
+    const sep01 = '\n\n';
+    const sep12 = ' \n \n ';
+    const source = '$para0$sep01$para1$sep12$para2';
+
+    test('splits into one request per paragraph and asks for each verbatim',
+        () async {
+      final client = _EchoReversingClient();
+      service.clientFactory = () => client;
+
+      await service.translate(source, 'xx');
+
+      // One request per paragraph, in input order, each the raw paragraph text
+      // (no separators carried into the request).
+      expect(client.requestedParas, [para0, para1, para2]);
+    });
+
+    test('recombines translated paragraphs with the exact original breaks',
+        () async {
+      service.clientFactory = () => _EchoReversingClient();
+
+      final result = await service.translate(source, 'xx');
+
+      // Each paragraph is independently translated (reversed) and reassembled
+      // in the same order with the same separators, byte-for-byte.
+      final expected =
+          '${_reverse(para0)}$sep01${_reverse(para1)}$sep12${_reverse(para2)}';
+      expect(result, expected);
+    });
+
+    test('result has the same paragraph count and ordered translations',
+        () async {
+      service.clientFactory = () => _EchoReversingClient();
+
+      final result = await service.translate(source, 'xx');
+
+      // Split input and output on the same break pattern (runs of newlines with
+      // any surrounding spaces/tabs) and compare structure.
+      final breakPattern = RegExp(r'[ \t]*\n[ \t\n]*');
+      final inputParas = source.split(breakPattern);
+      final outputParas = result.split(breakPattern);
+
+      // 1. Same number of paragraphs in and out.
+      expect(outputParas.length, inputParas.length);
+      expect(outputParas.length, 3);
+
+      // 2. The original break sequence is preserved, in order, in the result.
+      expect(result.contains(sep01), isTrue);
+      expect(result.contains(sep12), isTrue);
+      expect(result.indexOf(sep01), lessThan(result.indexOf(sep12)));
+
+      // 3. Each output paragraph is the translation of the input paragraph at
+      //    the same index (order preserved).
+      for (var i = 0; i < inputParas.length; i++) {
+        expect(outputParas[i], _reverse(inputParas[i]));
+      }
     });
   });
 }

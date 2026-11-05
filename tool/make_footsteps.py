@@ -8,7 +8,7 @@ from scipy.io import wavfile
 from scipy.signal import butter, lfilter
 
 SR = 44100
-DUR = 3.2
+DUR = 5.0
 rng = np.random.default_rng(7)
 out = np.zeros(int(SR * DUR))
 
@@ -52,16 +52,19 @@ def step(gain):
     return s * gain
 
 
-# Footsteps: four steps, coming closer (louder).
-for k, t0 in enumerate([0.15, 0.72, 1.29, 1.86]):
-    add(step(0.35 + 0.15 * k), t0 + rng.uniform(-0.03, 0.03))
+# Footsteps: eight steps walking AWAY into the forest (each one quieter and
+# a little duller). Step times are fixed so the glowing footprints in the
+# intro can appear exactly on each step: see STEP_TIMES.
+STEP_TIMES = [0.20, 0.72, 1.24, 1.76, 2.28, 2.80, 3.32, 3.84]
+for k, t0 in enumerate(STEP_TIMES):
+    add(step(0.85 * (0.78 ** k)), t0)
 
 # Night wind: slow-moving filtered noise.
 noise = rng.normal(0, 1, len(out))
 wind = band(noise, 250, 900)
 mod = 0.6 + 0.4 * np.sin(2 * np.pi * 0.35 * np.arange(len(out)) / SR)
 fade = np.minimum(1, np.arange(len(out)) / (0.8 * SR)) * np.minimum(1, (len(out) - np.arange(len(out))) / (0.6 * SR))
-out += wind * mod * fade * 0.035
+out += wind * mod * fade * 0.07
 
 
 def hoot(f, length):
@@ -69,13 +72,17 @@ def hoot(f, length):
     t = np.arange(n) / SR
     vib = 1 + 0.01 * np.sin(2 * np.pi * 5 * t)
     env = np.sin(np.pi * t / length) ** 1.5
-    return (np.sin(2 * np.pi * f * vib * t) + 0.25 * np.sin(4 * np.pi * f * vib * t)) * env * 0.08
+    return (np.sin(2 * np.pi * f * vib * t) + 0.25 * np.sin(4 * np.pi * f * vib * t)) * env * 0.16
 
 
-# Distant owl: "hoo ... hoo-hoo".
+# Owl: "hoo ... hoo-hoo" at 2.15 s (the intro shows the owl blinking then),
+# then a quieter second call.
 add(hoot(390, 0.32), 2.15)
 add(hoot(370, 0.22), 2.62)
 add(hoot(360, 0.30), 2.86)
+# second call further away, as the walker goes deeper
+add(0.6 * hoot(380, 0.30), 4.20)
+add(0.6 * hoot(360, 0.26), 4.58)
 
 out /= np.max(np.abs(out)) * 1.15
 wavfile.write("assets/audio/footsteps.wav", SR, (out * 32767).astype(np.int16))

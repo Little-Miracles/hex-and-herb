@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Analyze on save",
+      "trigger": "PostFileSave",
+      "description": "When a Dart file in lib/ is saved, run flutter analyze and report errors or warnings.",
+      "matcher": "lib/.*\\.dart$",
+      "action": {
+        "type": "command",
+        "command": "flutter analyze 2>&1 | tail -20",
+        "timeout": 180
+      }
+    }
+  ]
+}

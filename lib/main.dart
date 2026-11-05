@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'game/audio_state.dart';
+import 'game/language_state.dart';
+import 'screens/academy_screen.dart';
 import 'screens/crossroads_screen.dart';
 import 'screens/intro_screen.dart';
 import 'screens/title_screen.dart';
@@ -11,6 +13,7 @@ import 'theme.dart';
 /// Named route constants for the entire game-start flow.
 abstract class Routes {
   static const String title      = '/';
+  static const String academy    = '/academy';
   static const String intro      = '/intro';
   static const String crossroads = '/crossroads';
   static const String wizard     = '/wizard';
@@ -21,10 +24,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final audioState = AudioState();
   await audioState.init();
+  final languageState = LanguageState();
+  await languageState.init();
   runApp(
     AudioStateScope(
       notifier: audioState,
-      child: const HexAndHerbApp(),
+      child: LanguageScope(
+        notifier: languageState,
+        child: const HexAndHerbApp(),
+      ),
     ),
   );
 }
@@ -41,6 +49,7 @@ class HexAndHerbApp extends StatelessWidget {
       initialRoute: Routes.title,
       routes: {
         Routes.title:      (_) => const TitleScreen(),
+        Routes.academy:    (_) => const AcademyScreen(),
         Routes.intro:      (_) => const IntroScreen(),
         Routes.crossroads: (_) => const CrossroadsScreen(),
         Routes.wizard:     (_) => const WizardPlaceholderScreen(),

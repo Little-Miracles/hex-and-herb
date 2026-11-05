@@ -1,0 +1,383 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Add dependency, asset entry, and theme colors": [
+      {
+        "executionId": "20e88a16-aac7-43a1-a672-0d41319dd595",
+        "chatSessionId": "sess_2a26b107-356d-4c8e-8c30-1555fab0d390",
+        "timestamp": 1793883826718
+      },
+      {
+        "executionId": "20e88a16-aac7-43a1-a672-0d41319dd595",
+        "chatSessionId": "sess_2a26b107-356d-4c8e-8c30-1555fab0d390",
+        "timestamp": 1793883910722
+      }
+    ],
+    "1.2 Add parchment/gold colors to the theme": [
+      {
+        "executionId": "0f05459e-5962-479b-a856-251d8c753e22",
+        "chatSessionId": "sess_4c4fad21-2160-4f59-8ce0-b56d1b155949",
+        "timestamp": 1793884013199
+      },
+      {
+        "executionId": "0f05459e-5962-479b-a856-251d8c753e22",
+        "chatSessionId": "sess_4c4fad21-2160-4f59-8ce0-b56d1b155949",
+        "timestamp": 1793884063584
+      }
+    ],
+    "2.1 Implement `lib/data/languages.dart`": [
+      {
+        "executionId": "88f87d89-6137-4d7b-a2ea-3f58e2244eb4",
+        "chatSessionId": "sess_0ed30a07-1671-4f9e-9001-a4e3a428d137",
+        "timestamp": 1793884089304
+      },
+      {
+        "executionId": "88f87d89-6137-4d7b-a2ea-3f58e2244eb4",
+        "chatSessionId": "sess_0ed30a07-1671-4f9e-9001-a4e3a428d137",
+        "timestamp": 1793884150525
+      }
+    ],
+    "2. Create the Language model and list": [
+      {
+        "executionId": "88f87d89-6137-4d7b-a2ea-3f58e2244eb4",
+        "chatSessionId": "sess_0ed30a07-1671-4f9e-9001-a4e3a428d137",
+        "timestamp": 1793884150705
+      }
+    ],
+    "3. Create the language state and inherited scope": [
+      {
+        "executionId": "fe65acc0-d213-4a01-b394-7c4c74c02ae5",
+        "chatSessionId": "sess_c9b172c1-ab8b-46cf-989f-6370107e77af",
+        "timestamp": 1793884191176
+      },
+      {
+        "executionId": "fe65acc0-d213-4a01-b394-7c4c74c02ae5",
+        "chatSessionId": "sess_c9b172c1-ab8b-46cf-989f-6370107e77af",
+        "timestamp": 1793884255903
+      }
+    ],
+    "3.1 Implement `lib/game/language_state.dart`": [
+      {
+        "executionId": "3cbf9b24-a891-47f1-bcbe-c960572c9158",
+        "chatSessionId": "sess_1349e317-9826-4e93-8090-f9ab40bf9631",
+        "timestamp": 1793884280351
+      },
+      {
+        "executionId": "3cbf9b24-a891-47f1-bcbe-c960572c9158",
+        "chatSessionId": "sess_1349e317-9826-4e93-8090-f9ab40bf9631",
+        "timestamp": 1793884358940
+      }
+    ],
+    "4.1 Implement `lib/services/translation_service.dart`": [
+      {
+        "executionId": "5c176df9-9dd7-4586-a005-15e34dcfe7db",
+        "chatSessionId": "sess_040ada75-3afc-4838-a18e-10f3451f92cf",
+        "timestamp": 1793884416976
+      },
+      {
+        "executionId": "5c176df9-9dd7-4586-a005-15e34dcfe7db",
+        "chatSessionId": "sess_040ada75-3afc-4838-a18e-10f3451f92cf",
+        "timestamp": 1793884554574
+      }
+    ],
+    "4. Implement the TranslationService": [
+      {
+        "executionId": "5c176df9-9dd7-4586-a005-15e34dcfe7db",
+        "chatSessionId": "sess_040ada75-3afc-4838-a18e-10f3451f92cf",
+        "timestamp": 1793884554771
+      }
+    ],
+    "4.2 Write the response-parsing unit test": [
+      {
+        "executionId": "f16d3138-6e45-420e-a5bd-59f7e50323bf",
+        "chatSessionId": "sess_07f3baa7-55d7-4fca-b42f-5b91af8737df",
+        "timestamp": 1793884592121
+      },
+      {
+        "executionId": "f16d3138-6e45-420e-a5bd-59f7e50323bf",
+        "chatSessionId": "sess_07f3baa7-55d7-4fca-b42f-5b91af8737df",
+        "timestamp": 1793884837814
+      }
+    ],
+    "4.3 Write the English + offline/error fallback unit test": [
+      {
+        "executionId": "0afb411d-a16d-4dbf-bf4c-7ae0b1f4cb18",
+        "chatSessionId": "sess_66b3dcdd-e12b-4337-aa22-b1d3b7b94251",
+        "timestamp": 1793884884465
+      },
+      {
+        "executionId": "0afb411d-a16d-4dbf-bf4c-7ae0b1f4cb18",
+        "chatSessionId": "sess_66b3dcdd-e12b-4337-aa22-b1d3b7b94251",
+        "timestamp": 1793885000682
+      }
+    ],
+    "4.4 Write the paragraph-break-preservation unit test": [
+      {
+        "executionId": "13e33206-352e-42f2-92aa-12d258953c4f",
+        "chatSessionId": "sess_aea32bd5-ea8d-46e0-b187-716bf6b1d62e",
+        "timestamp": 1793885036587
+      },
+      {
+        "executionId": "13e33206-352e-42f2-92aa-12d258953c4f",
+        "chatSessionId": "sess_aea32bd5-ea8d-46e0-b187-716bf6b1d62e",
+        "timestamp": 1793885153103
+      }
+    ],
+    "5. Create the drop-in translating Text widget": [
+      {
+        "executionId": "f57f77fd-413b-436c-9f0f-9db70977c4dd",
+        "chatSessionId": "sess_256c3d2e-f1f8-40a5-8e1c-db6f10521f21",
+        "timestamp": 1793885213836
+      },
+      {
+        "executionId": "f57f77fd-413b-436c-9f0f-9db70977c4dd",
+        "chatSessionId": "sess_256c3d2e-f1f8-40a5-8e1c-db6f10521f21",
+        "timestamp": 1793885298088
+      }
+    ],
+    "5.1 Implement `lib/widgets/tr_text.dart`": [
+      {
+        "executionId": "720235db-fd72-4323-9ac6-af792e45de49",
+        "chatSessionId": "sess_44753597-7f82-41a1-a45b-ea0365615c64",
+        "timestamp": 1793885380275
+      },
+      {
+        "executionId": "720235db-fd72-4323-9ac6-af792e45de49",
+        "chatSessionId": "sess_44753597-7f82-41a1-a45b-ea0365615c64",
+        "timestamp": 1793885451427
+      }
+    ],
+    "6. Create the academy text data and loader": [
+      {
+        "executionId": "67e1797a-4936-47ad-a6a0-0c7cf571edd5",
+        "chatSessionId": "sess_9517e673-f3ff-42f4-8ad8-6defd0db55e9",
+        "timestamp": 1793885512595
+      },
+      {
+        "executionId": "67e1797a-4936-47ad-a6a0-0c7cf571edd5",
+        "chatSessionId": "sess_9517e673-f3ff-42f4-8ad8-6defd0db55e9",
+        "timestamp": 1793885622344
+      }
+    ],
+    "6.1 Create `assets/data/academy_texts.json` with the author's verbatim text": [
+      {
+        "executionId": "04bed41f-1667-4546-8289-9baf5fcc0233",
+        "chatSessionId": "sess_38dcd859-1c00-447e-bacf-8ff990e8d2c1",
+        "timestamp": 1793885657293
+      },
+      {
+        "executionId": "04bed41f-1667-4546-8289-9baf5fcc0233",
+        "chatSessionId": "sess_38dcd859-1c00-447e-bacf-8ff990e8d2c1",
+        "timestamp": 1793885713867
+      }
+    ],
+    "6.2 Implement `lib/data/academy_texts.dart`": [
+      {
+        "executionId": "be124624-8cef-4917-a283-ee4bffcd36c3",
+        "chatSessionId": "sess_3dcef496-1eca-46da-a53e-2b430d0335a9",
+        "timestamp": 1793885738014
+      },
+      {
+        "executionId": "be124624-8cef-4917-a283-ee4bffcd36c3",
+        "chatSessionId": "sess_3dcef496-1eca-46da-a53e-2b430d0335a9",
+        "timestamp": 1793885755717
+      }
+    ],
+    "7. Create the academy-completed flag accessor": [
+      {
+        "executionId": "ccdbe15c-b6b9-448f-8d44-a84b908f1498",
+        "chatSessionId": "sess_2a98a486-3166-477a-bb8e-ba9737d2d4f5",
+        "timestamp": 1793885822515
+      },
+      {
+        "executionId": "ccdbe15c-b6b9-448f-8d44-a84b908f1498",
+        "chatSessionId": "sess_2a98a486-3166-477a-bb8e-ba9737d2d4f5",
+        "timestamp": 1793885877720
+      }
+    ],
+    "7.1 Implement `lib/data/academy_prefs.dart`": [
+      {
+        "executionId": "ccdbe15c-b6b9-448f-8d44-a84b908f1498",
+        "chatSessionId": "sess_2a98a486-3166-477a-bb8e-ba9737d2d4f5",
+        "timestamp": 1793885877607
+      }
+    ],
+    "7.2 Write the academy-completed flag unit test": [
+      {
+        "executionId": "51363963-fa81-47f1-8be5-2424e77eb0f8",
+        "chatSessionId": "sess_2af69589-9406-4aac-8808-f92f57a27c70",
+        "timestamp": 1793885918740
+      },
+      {
+        "executionId": "51363963-fa81-47f1-8be5-2424e77eb0f8",
+        "chatSessionId": "sess_2af69589-9406-4aac-8808-f92f57a27c70",
+        "timestamp": 1793885979541
+      }
+    ],
+    "8. Checkpoint - foundations": [
+      {
+        "executionId": "815095ce-5176-4e47-8112-80ef4ac676ff",
+        "chatSessionId": "sess_d7874674-6733-472e-9629-bb56728c4760",
+        "timestamp": 1793886338189
+      },
+      {
+        "executionId": "815095ce-5176-4e47-8112-80ef4ac676ff",
+        "chatSessionId": "sess_d7874674-6733-472e-9629-bb56728c4760",
+        "timestamp": 1793886386984
+      }
+    ],
+    "9. Create the globe button and corner controls": [
+      {
+        "executionId": "7bc79737-2265-43ad-ba75-7c76c8e1ed7d",
+        "chatSessionId": "sess_e77c4f52-dcfc-4008-9421-3098933542ba",
+        "timestamp": 1793886401579
+      },
+      {
+        "executionId": "7bc79737-2265-43ad-ba75-7c76c8e1ed7d",
+        "chatSessionId": "sess_e77c4f52-dcfc-4008-9421-3098933542ba",
+        "timestamp": 1793886513142
+      }
+    ],
+    "9.1 Implement `lib/widgets/globe_button.dart` (GlobeButton + CornerControls)": [
+      {
+        "executionId": "345d77a3-fea3-4934-979f-fafd4f5fd97d",
+        "chatSessionId": "sess_9dbe7943-fd28-40c5-bba3-e68988930366",
+        "timestamp": 1793886548040
+      },
+      {
+        "executionId": "345d77a3-fea3-4934-979f-fafd4f5fd97d",
+        "chatSessionId": "sess_9dbe7943-fd28-40c5-bba3-e68988930366",
+        "timestamp": 1793886667536
+      }
+    ],
+    "10.1 Implement `lib/widgets/book_button.dart`": [
+      {
+        "executionId": "84946d1d-d55d-497b-82b7-b9922a8ee2d8",
+        "chatSessionId": "sess_cfbe3ea5-2a4d-421f-87a2-bc06645c7c0f",
+        "timestamp": 1793886711177
+      },
+      {
+        "executionId": "84946d1d-d55d-497b-82b7-b9922a8ee2d8",
+        "chatSessionId": "sess_cfbe3ea5-2a4d-421f-87a2-bc06645c7c0f",
+        "timestamp": 1793886842991
+      }
+    ],
+    "10. Create the book button": [
+      {
+        "executionId": "84946d1d-d55d-497b-82b7-b9922a8ee2d8",
+        "chatSessionId": "sess_cfbe3ea5-2a4d-421f-87a2-bc06645c7c0f",
+        "timestamp": 1793886843202
+      }
+    ],
+    "11. Create the book overlay": [
+      {
+        "executionId": "e483ebb9-3c55-4802-b952-931dbd11d9d7",
+        "chatSessionId": "sess_8fd040c9-355b-41c0-9c55-0f9b7273caa7",
+        "timestamp": 1793886865480
+      },
+      {
+        "executionId": "e483ebb9-3c55-4802-b952-931dbd11d9d7",
+        "chatSessionId": "sess_8fd040c9-355b-41c0-9c55-0f9b7273caa7",
+        "timestamp": 1793887037069
+      }
+    ],
+    "11.1 Implement `lib/widgets/book_overlay.dart`": [
+      {
+        "executionId": "4b61d454-1964-40d6-9e91-d1da63bda63c",
+        "chatSessionId": "sess_1d92b6ba-7562-499a-97fb-37549adfbb17",
+        "timestamp": 1793887078766
+      },
+      {
+        "executionId": "4b61d454-1964-40d6-9e91-d1da63bda63c",
+        "chatSessionId": "sess_1d92b6ba-7562-499a-97fb-37549adfbb17",
+        "timestamp": 1793887153562
+      }
+    ],
+    "12.1 Implement `lib/widgets/typewriter_text.dart`": [
+      {
+        "executionId": "7ab3a596-992e-4809-b207-f907f3ad3754",
+        "chatSessionId": "sess_5e762139-6fd4-492c-9f06-cd7c090a38cb",
+        "timestamp": 1793887214689
+      },
+      {
+        "executionId": "7ab3a596-992e-4809-b207-f907f3ad3754",
+        "chatSessionId": "sess_5e762139-6fd4-492c-9f06-cd7c090a38cb",
+        "timestamp": 1793887296249
+      }
+    ],
+    "12. Create the typewriter widget": [
+      {
+        "executionId": "7ab3a596-992e-4809-b207-f907f3ad3754",
+        "chatSessionId": "sess_5e762139-6fd4-492c-9f06-cd7c090a38cb",
+        "timestamp": 1793887296413
+      }
+    ],
+    "13.1 Implement `lib/widgets/book_fly_animation.dart`": [
+      {
+        "executionId": "64e8f6a4-97ce-403f-bcca-2f646629ec02",
+        "chatSessionId": "sess_ccee8c76-3cf0-48c6-9338-0a10007279d9",
+        "timestamp": 1793887339978
+      },
+      {
+        "executionId": "64e8f6a4-97ce-403f-bcca-2f646629ec02",
+        "chatSessionId": "sess_ccee8c76-3cf0-48c6-9338-0a10007279d9",
+        "timestamp": 1793887486630
+      }
+    ],
+    "13. Create the book-fly animation": [
+      {
+        "executionId": "64e8f6a4-97ce-403f-bcca-2f646629ec02",
+        "chatSessionId": "sess_ccee8c76-3cf0-48c6-9338-0a10007279d9",
+        "timestamp": 1793887486834
+      }
+    ],
+    "14. Add the looping audio helper": [
+      {
+        "executionId": "ae93e8ed-21c2-4293-a660-36b49143ba0a",
+        "chatSessionId": "sess_7f6509a4-153e-45e9-8adf-3d9b4845b3ed",
+        "timestamp": 1793887514747
+      },
+      {
+        "executionId": "ae93e8ed-21c2-4293-a660-36b49143ba0a",
+        "chatSessionId": "sess_7f6509a4-153e-45e9-8adf-3d9b4845b3ed",
+        "timestamp": 1793887582292
+      }
+    ],
+    "14.1 Extend `lib/game/audio_service.dart` with `loop()`": [
+      {
+        "executionId": "ae93e8ed-21c2-4293-a660-36b49143ba0a",
+        "chatSessionId": "sess_7f6509a4-153e-45e9-8adf-3d9b4845b3ed",
+        "timestamp": 1793887519185
+      },
+      {
+        "executionId": "ae93e8ed-21c2-4293-a660-36b49143ba0a",
+        "chatSessionId": "sess_7f6509a4-153e-45e9-8adf-3d9b4845b3ed",
+        "timestamp": 1793887582162
+      }
+    ],
+    "15. Build the Academy screen": [
+      {
+        "executionId": "633d8f54-500f-4631-911a-676c97a18001",
+        "chatSessionId": "sess_69f1321c-4414-4252-9787-5bded22192ac",
+        "timestamp": 1793887613352
+      },
+      {
+        "executionId": "633d8f54-500f-4631-911a-676c97a18001",
+        "chatSessionId": "sess_69f1321c-4414-4252-9787-5bded22192ac",
+        "timestamp": 1793887909684
+      }
+    ],
+    "15.1 Implement `lib/screens/academy_screen.dart`": [
+      {
+        "executionId": "2fcd4658-1709-44dd-8e8b-c5da1117cc91",
+        "chatSessionId": "sess_12ffd202-116c-4c14-a1ce-8411d3a71eec",
+        "timestamp": 1793887926845
+      },
+      {
+        "executionId": "2fcd4658-1709-44dd-8e8b-c5da1117cc91",
+        "chatSessionId": "sess_12ffd202-116c-4c14-a1ce-8411d3a71eec",
+        "timestamp": 1793888108080
+      }
+    ]
+  }
+}
