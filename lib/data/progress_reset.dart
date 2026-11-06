@@ -1,0 +1,16 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../game/artifacts_state.dart';
+import '../game/journal_state.dart';
+import 'academy_prefs.dart';
+
+/// Forgets all saved progress: the Academy flag, collected artifacts, the
+/// journal and the score. Language and sound settings are kept.
+Future<void> resetSavedProgress() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(AcademyPrefs.flagKey);
+    await prefs.remove(ArtifactsState.prefsKey);
+    await prefs.remove(JournalState.prefsKey);
+  } catch (_) {/* best effort */}
+}

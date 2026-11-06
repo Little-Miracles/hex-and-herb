@@ -22,7 +22,7 @@ All assets and sounds named in this document already exist in the repository. Th
 - **Book_Image**: The player's closed book image (`assets/images/academy/book_closed.webp`), a transparent-background sprite.
 - **Book_Button**: The round, persistent button in the bottom-right corner that the Book_Image becomes after its fly-to-corner animation; tapping it opens the Book_Overlay.
 - **Book_Fly_Animation**: The code-driven animation in which the Book_Image rises from the scroll, glows, and flies to the bottom-right corner leaving a short golden trail of a few fading glow dots.
-- **Book_Overlay**: A modal overlay showing the player's book as a parchment page in Halloween style, with two ribbon tabs (Tonight and Recipes) and a close control.
+- **Book_Overlay**: A modal overlay showing the player's book as a parchment page in Halloween style, with three ribbon tabs (Tonight, Artifacts and Recipes; updated by `book-journal-artifacts`) and a close control.
 - **Book_First_Page**: The fixed English text shown on the first page of the Tonight tab, loaded from a data file.
 - **Continue_Button**: The button shown under the scroll after the Book_Overlay is first closed; tapping it navigates to the Intro_Sequence.
 - **Academy_Completed_Flag**: A single boolean stored in shared_preferences, set to true only after the player closes the Book_Overlay for the first time. While it is false, the Academy_Screen plays the full first-visit flow; while it is true, the Academy_Screen shows the returning-visit state.
@@ -144,7 +144,7 @@ All assets and sounds named in this document already exist in the repository. Th
 
 1. WHEN the player taps the Book_Button, THE App SHALL open the Book_Overlay as a modal layer above the current screen within 300 milliseconds, blocking interaction with the screen beneath it.
 2. THE Book_Overlay SHALL present the book as a parchment page in Halloween style using only shapes drawn in code (for example pumpkins and candles), without loading or requiring any new art asset.
-3. THE Book_Overlay SHALL display exactly two ribbon tabs labeled "Tonight" and "Recipes".
+3. THE Book_Overlay SHALL display exactly three ribbon tabs labeled "Tonight", "Artifacts" and "Recipes" (updated by `book-journal-artifacts`; originally two tabs, the third was added by `satchel-and-candle` as "Satchel").
 4. WHEN the Book_Overlay is first opened, THE Book_Overlay SHALL show the Tonight tab as the active tab with the Book_First_Page text.
 5. THE Book_Overlay SHALL load the Book_First_Page text from Academy_Data with its paragraph breaks preserved exactly as authored.
 6. IF the Book_First_Page text cannot be loaded from Academy_Data, THEN THE Book_Overlay SHALL remain open and display an in-page message indicating the page is unavailable, without crashing or closing.

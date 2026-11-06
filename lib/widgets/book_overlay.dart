@@ -4,15 +4,17 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/academy_prefs.dart';
 import '../data/academy_texts.dart';
 import '../data/story_data.dart';
-import '../game/satchel_state.dart';
+import '../game/artifacts_state.dart';
+import '../game/journal_state.dart';
 import '../theme.dart';
 import 'book_open_sparkles.dart';
-import 'satchel_page.dart';
+import 'artifacts_page.dart';
+import 'journal_page.dart';
 import 'top_bar.dart';
 import 'tr_text.dart';
 
 /// A modal overlay showing the player's book as a code-drawn open-book spread
-/// with two ribbon tabs (Tonight / Recipes), a close control, and a Continue
+/// with three ribbon tabs (Tonight / Artifacts / Recipes), a close control, and a Continue
 /// button below the book (Requirements 4, 5, 7–12).
 ///
 /// All player-facing body text comes from [AcademyTexts]; nothing is
@@ -36,8 +38,9 @@ class BookOverlay {
 
     // The satchel items and the spell text come from data files.
     await Future.wait([
-      SatchelState.instance.load(),
+      ArtifactsState.instance.load(),
       StoryData.instance.load(),
+      JournalState.instance.load(),
     ]);
     if (!context.mounted) {
       isOpen = false;
@@ -64,7 +67,7 @@ class BookOverlay {
       // Persist the completed flag once the Academy's things are gathered
       // (best-effort, idempotent). Closing the book earlier does not finish
       // the Academy.
-      if (SatchelState.instance.canContinue) AcademyPrefs.markCompleted();
+      if (ArtifactsState.instance.canContinue) AcademyPrefs.markCompleted();
     });
   }
 
@@ -93,7 +96,7 @@ class _BookOverlayPage extends StatefulWidget {
   State<_BookOverlayPage> createState() => _BookOverlayPageState();
 }
 
-enum _BookTab { tonight, satchel, recipes }
+enum _BookTab { tonight, artifacts, recipes }
 
 class _BookOverlayPageState extends State<_BookOverlayPage> {
   // Tonight is the active tab when the overlay opens (7.4).
@@ -218,7 +221,7 @@ class _OpenBook extends StatelessWidget {
               rect: rightPage,
               child: _RightPage(
                 activeTab: activeTab,
-                onNext: () => onSelectTab(_BookTab.satchel),
+                onNext: () => onSelectTab(_BookTab.artifacts),
               ),
             ),
 
@@ -241,11 +244,11 @@ class _OpenBook extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   _RibbonTab(
-                    label: 'Satchel',
+                    label: 'Artifacts',
                     color: const Color(0xFF5A3C20),
-                    selected: activeTab == _BookTab.satchel,
+                    selected: activeTab == _BookTab.artifacts,
                     maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(_BookTab.satchel),
+                    onTap: () => onSelectTab(_BookTab.artifacts),
                   ),
                   const SizedBox(width: 12),
                   _RibbonTab(
@@ -352,7 +355,7 @@ class _RightPage extends StatelessWidget {
 
   final _BookTab activeTab;
 
-  /// Turns to the Satchel page (the arrow on the first page while the Academy
+  /// Turns to the Artifacts page (the arrow on the first page while the Academy
   /// asks the player to gather things).
   final VoidCallback onNext;
 
@@ -362,31 +365,20 @@ class _RightPage extends StatelessWidget {
       // Empty tab, no error (7.7).
       return const SizedBox.expand();
     }
-    if (activeTab == _BookTab.satchel) {
-      return const SatchelPage();
+    if (activeTab == _BookTab.artifacts) {
+      return const ArtifactsPage();
     }
 
     final texts = AcademyTexts.instance;
     // On load failure stay open and show the data-driven message (7.6, 7.8).
     final body =
         texts.bookFirstPageLoaded ? texts.bookFirstPage : texts.pageUnavailable;
-    final satchel = SatchelState.instance;
+    final satchel = ArtifactsState.instance;
     final showNext = satchel.gatherMode && !satchel.allGathered;
 
     return Stack(
       children: [
-        ClipRect(
-          child: SingleChildScrollView(
-            child: Text(
-              body,
-              style: HexColors.inkText(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ),
+        JournalPage(greeting: body),
         if (showNext)
           Positioned(
             right: 0,

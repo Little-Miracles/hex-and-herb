@@ -1,8 +1,10 @@
 # Design: satchel-and-candle
 
+> Updated by `book-journal-artifacts`: names below are the old ones. Now `assets/data/artifacts.json`, `lib/game/artifacts_state.dart` (`ArtifactsState`), `lib/widgets/artifacts_page.dart` (`ArtifactsPage`). The flame is drawn at 26% of the candle size with a halo.
+
 | Area | File |
 |---|---|
-| Item list + gather line | `assets/data/satchel_items.json` |
+| Item list + gather line | `assets/data/artifacts.json` (was `satchel_items.json`) |
 | Hint / banner texts | `assets/data/crossroads_story.json` (`candle_hint`, `spell_banner`) |
 | Satchel logic (pure Dart) | `lib/game/satchel_state.dart` |
 | Satchel page, fly-in animation | `lib/widgets/satchel_page.dart` |

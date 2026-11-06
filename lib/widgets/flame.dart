@@ -32,32 +32,49 @@ class _FlamePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sway = math.sin(t * math.pi * 2 * 3) * h * 0.1;
-    final pulse = 1 + 0.10 * math.sin(t * math.pi * 2 * 5);
+    // Two uneven waves make the flicker look alive rather than regular.
+    final wave = math.sin(t * math.pi * 2 * 3) * 0.6 +
+        math.sin(t * math.pi * 2 * 7 + 1.3) * 0.4;
+    final sway = wave * h * 0.12;
+    final pulse = 1 + 0.12 * math.sin(t * math.pi * 2 * 5) +
+        0.06 * math.sin(t * math.pi * 2 * 11);
     final fh = h * pulse;
-    final fw = h * 0.46;
+    final fw = h * 0.5;
     final base = Offset(size.width / 2, size.height);
-    final tip = Offset(base.dx + sway, base.dy - fh);
+    final glowCentre = Offset(base.dx + sway * 0.4, base.dy - fh * 0.45);
+    final breathe = 0.85 + 0.15 * math.sin(t * math.pi * 2 * 4);
 
+    // Soft warm halo: a wide faint layer and a tighter brighter one.
     canvas.drawCircle(
-      Offset(base.dx + sway * 0.4, base.dy - fh * 0.45),
-      h * 1.1,
+      glowCentre,
+      h * 2.4,
       Paint()
-        ..color = const Color(0x44FFB347)
+        ..color = Color.fromRGBO(255, 170, 60, 0.22 * breathe)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 1.2),
+    );
+    canvas.drawCircle(
+      glowCentre,
+      h * 1.3,
+      Paint()
+        ..color = Color.fromRGBO(255, 200, 90, 0.45 * breathe)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.6),
     );
-    final flame = Path()
+
+    Path shape(double k) => Path()
       ..moveTo(base.dx, base.dy)
-      ..cubicTo(base.dx - fw, base.dy - fh * 0.25, base.dx - fw * 0.5,
-          base.dy - fh * 0.7, tip.dx, tip.dy)
-      ..cubicTo(base.dx + fw * 0.5, base.dy - fh * 0.7, base.dx + fw,
-          base.dy - fh * 0.25, base.dx, base.dy)
+      ..cubicTo(base.dx - fw * k, base.dy - fh * k * 0.25, base.dx - fw * k * 0.5,
+          base.dy - fh * k * 0.7, base.dx + sway * k, base.dy - fh * k)
+      ..cubicTo(base.dx + fw * k * 0.5, base.dy - fh * k * 0.7, base.dx + fw * k,
+          base.dy - fh * k * 0.25, base.dx, base.dy)
       ..close();
-    canvas.drawPath(flame, Paint()..color = const Color(0xFFFF9A1F));
+    // Outer orange body, yellow middle, pale core: bright from a distance.
+    canvas.drawPath(shape(1.0), Paint()..color = const Color(0xFFFF8A00));
+    canvas.drawPath(shape(0.78), Paint()..color = const Color(0xFFFFC21A));
+    canvas.drawPath(shape(0.5), Paint()..color = const Color(0xFFFFF0A0));
     canvas.drawCircle(
-      Offset(base.dx + sway * 0.3, base.dy - fh * 0.28),
-      h * 0.16,
-      Paint()..color = const Color(0xFFFFF2B0),
+      Offset(base.dx + sway * 0.2, base.dy - fh * 0.2),
+      h * 0.14,
+      Paint()..color = Colors.white,
     );
   }
 

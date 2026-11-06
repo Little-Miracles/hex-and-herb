@@ -31,7 +31,7 @@ class CandleTimer extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = fraction.clamp(0.10, 1.0);
     final wickY = size * (_waxBottom - (_waxBottom - 0.06) * f);
-    final flameH = size * 0.17;
+    final flameH = size * 0.26;
     return SizedBox(
       width: size,
       height: size,

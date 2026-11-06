@@ -25,7 +25,7 @@ The work breaks into three cooperating feature areas:
 2. **Persistent Book_Button + Book_Overlay shell** — one shared
    `BookButton` widget that appears at the right end of the top bar on every screen after its
    first appearance, opening a modal `BookOverlay` with code-drawn Halloween
-   parchment, two ribbon tabs (Tonight / Recipes) and the first page text.
+   parchment, three ribbon tabs (Tonight / Artifacts / Recipes; see `book-journal-artifacts`) and the first page text.
    Covers Requirements 7, 9.
 
 3. **Globe translator + translating `Text`** — a `LanguageState` inherited scope
@@ -615,7 +615,7 @@ Modal opened with `showGeneralDialog` (barrier blocks the screen beneath, 7.1)
 with a short fade (≤300 ms). Content is a parchment page drawn entirely in code
 (a `CustomPainter` / shapes: rounded parchment rect, simple pumpkin ovals,
 candle rectangles with flame triangles — original shapes, no external art, 7.2).
-Two ribbon tabs "Tonight" / "Recipes" (7.3); Tonight active on open with the
+Three ribbon tabs "Tonight" / "Artifacts" / "Recipes" (7.3, updated by `book-journal-artifacts`); Tonight active on open with the
 `Book_First_Page` text from `AcademyTexts` (7.4, 7.5, rendered with the
 translating `Text`).
 Recipes tab is empty, no error (7.7). A 44×44 close ✕ dismisses within 300 ms

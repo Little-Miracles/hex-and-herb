@@ -1,0 +1,16 @@
+{
+  "gather_line": "Before you go into the forest, take what you will need.",
+  "containers": [
+    {
+      "id": "satchel",
+      "label": "Satchel",
+      "image": "assets/images/items/satchel.webp",
+      "items": [
+        { "id": "book", "label": "Your book", "image": "assets/images/academy/book_closed.webp", "collected": true, "gather": false },
+        { "id": "crossroads_spell", "label": "The Crossroads Spell", "image": "assets/images/items/spell_scroll.webp", "collected": false, "gather": true, "action": "spell_text" },
+        { "id": "candle", "label": "A candle", "image": "assets/images/items/candle.webp", "collected": false, "gather": true }
+      ]
+    }
+  ],
+  "big_artifacts": []
+}

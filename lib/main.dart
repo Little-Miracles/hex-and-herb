@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'data/progress_reset.dart';
 import 'game/audio_state.dart';
+import 'game/journal_state.dart';
 import 'game/language_state.dart';
 import 'screens/academy_screen.dart';
 import 'screens/crossroads_screen.dart';
@@ -22,6 +25,9 @@ abstract class Routes {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Development mode: debug builds forget all saved progress on every start, so each run begins at the title; release builds keep it.
+  if (kDebugMode) await resetSavedProgress();
+  await JournalState.instance.load();
   final audioState = AudioState();
   await audioState.init();
   final languageState = LanguageState();

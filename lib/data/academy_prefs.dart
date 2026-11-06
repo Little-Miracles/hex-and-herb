@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AcademyPrefs {
   AcademyPrefs._();
 
-  static const String _flagKey = 'academy_completed';
+  static const String flagKey = 'academy_completed';
+  static const String _flagKey = flagKey;
 
   /// Returns true only if the flag is readable AND true. Any read failure
   /// returns false → treated as a first visit (3.4).

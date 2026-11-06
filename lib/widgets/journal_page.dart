@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/widgets.dart' as w;
+
+import '../game/journal_state.dart';
+import '../theme.dart';
+import 'tr_text.dart';
+
+/// The Tonight page: the score at the top, the greeting text, then the journal
+/// entries (check mark + text + points) that appear as the player progresses.
+class JournalPage extends StatelessWidget {
+  const JournalPage({super.key, required this.greeting});
+
+  final String greeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final journal = JournalState.instance;
+    return AnimatedBuilder(
+      animation: journal,
+      builder: (context, _) {
+        return ClipRect(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Text(
+                    journal.scoreLabel,
+                    style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(width: 10),
+                  w.Text(
+                    '${journal.score}',
+                    style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  greeting,
+                  style: HexColors.inkText(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final e in journal.entries) _EntryRow(entry: e),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({required this.entry});
+
+  final JournalEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // A check mark for a done entry, an empty ring for an open task.
+          entry.done
+              ? Container(
+                  width: 24,
+                  height: 24,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF2E7D32),
+                  ),
+                  child: const Icon(Icons.check, size: 18, color: Colors.white),
+                )
+              : Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: HexColors.ink, width: 2),
+                  ),
+                ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              entry.text,
+              style: HexColors.inkText(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
+            ),
+          ),
+          if (entry.done && entry.points > 0) ...[
+            const SizedBox(width: 8),
+            w.Text(
+              '+${entry.points}',
+              style: HexColors.inkText(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF2E7D32),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -12,8 +12,9 @@ import '../data/dialogue_service.dart';
 import '../data/story_data.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
+import '../game/journal_state.dart';
 import '../game/frame_cache.dart';
-import '../game/satchel_state.dart';
+import '../game/artifacts_state.dart';
 import '../game/spell_game.dart';
 import '../game/spell_progress.dart';
 import '../main.dart';
@@ -24,6 +25,7 @@ import '../widgets/cover_frames.dart';
 import '../widgets/flame.dart';
 import '../widgets/intro_effects.dart';
 import '../widgets/sparkle_burst.dart';
+import '../widgets/spell_help.dart';
 import '../widgets/spell_plaques.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
@@ -171,6 +173,9 @@ class _IntroScreenState extends State<IntroScreen>
   Completer<void>? _candleTapped;
   Duration _lastTick = Duration.zero;
   Completer<void>? _spellWon;
+  int _wrongStreak = 0;       // wrong taps in a row
+  bool _scrollOpen = false;   // the spell help panel
+  bool _scrollPulse = false;  // the scroll button pulses until tapped
 
   bool get _go => mounted && !_skipped;
 
@@ -270,8 +275,8 @@ class _IntroScreenState extends State<IntroScreen>
     await StoryData.instance.load();
     // Normally collected in the Academy; keeps the spell in the satchel if the
     // intro is opened directly.
-    await SatchelState.instance.load();
-    SatchelState.instance.collectAllGathered();
+    await ArtifactsState.instance.load();
+    ArtifactsState.instance.collectAllGathered();
     if (!_go) return;
 
     // Start loading the ghost while the player walks in the dark.
@@ -289,6 +294,7 @@ class _IntroScreenState extends State<IntroScreen>
     });
     await _wait(5000);
     if (!_go) return;
+    JournalState.instance.complete('forest_walk');
 
     // 2. Ghost guide.
     await _ghostPre;
@@ -303,6 +309,7 @@ class _IntroScreenState extends State<IntroScreen>
     _sound('drop_ripple');
     await _play(_ripple);
     if (!_go) return;
+    JournalState.instance.complete('crossroads_reached');
 
     // 4. The player speaks.
     _enter(IntroStep.arrival);
@@ -393,6 +400,7 @@ class _IntroScreenState extends State<IntroScreen>
     final tapped = _candleTapped;
     if (_step != IntroStep.candle || !_hintShown || _candleLit) return;
     setState(() => _candleLit = true);
+    JournalState.instance.open('spell'); // the task appears when the candle is lit
     _flash.forward(from: 0.0);
     if (tapped != null && !tapped.isCompleted) tapped.complete();
   }
@@ -464,11 +472,19 @@ class _IntroScreenState extends State<IntroScreen>
     if (game == null || _burning || _step != IntroStep.spell) return;
     switch (game.tap(index)) {
       case SpellTap.correct:
+        _wrongStreak = 0;
         _sound('spell_line_${game.progress}');
         _wakeTarget = game.frameIndex;
         _candle.value = game.candleFraction;
         setState(() {});
         if (game.won && !(_spellWon?.isCompleted ?? true)) {
+          // 30 / 20 / 10 points for the first / second / later try.
+          JournalState.instance.complete('spell', attempt: game.attempt);
+          setState(() {
+            _scrollOpen = false;
+            _scrollPulse = false;
+          });
+          _dismissBubble();
           _spellWon!.complete();
         }
       case SpellTap.wrong:
@@ -482,9 +498,36 @@ class _IntroScreenState extends State<IntroScreen>
           if (mounted) setState(() => _wrongIndex = null);
         });
         if (game.burnedOut) _onBurnout();
+        _onWrongTap();
       case SpellTap.ignored:
         break;
     }
+  }
+
+  /// After two wrong taps in a row the player remembers the spell is in the
+  /// satchel; the scroll button pulses until it is tapped.
+  void _onWrongTap() {
+    _wrongStreak++;
+    if (_wrongStreak < 2) return;
+    _wrongStreak = 0;
+    setState(() => _scrollPulse = true);
+    if (_bubble == null) {
+      _say('player_spell', 'forgot_words').ignore();
+    }
+  }
+
+  void _dismissBubble() {
+    final request = _bubble;
+    if (request == null) return;
+    if (mounted) setState(() => _bubble = null);
+    if (!request.done.isCompleted) request.done.complete();
+  }
+
+  void _onScrollButton() {
+    setState(() {
+      _scrollOpen = !_scrollOpen;
+      _scrollPulse = false;
+    });
   }
 
   Future<void> _onBurnout() async {
@@ -497,6 +540,7 @@ class _IntroScreenState extends State<IntroScreen>
     await _wait(1600);
     if (!_go) return;
     game.restart();
+    _wrongStreak = 0;
     SpellProgress.instance.attempts = game.attempt;
     _wakeTarget = game.frameIndex;
     _candle.value = 1;
@@ -627,6 +671,12 @@ class _IntroScreenState extends State<IntroScreen>
               candleSlot: _candleSlot(context),
             ),
             _candleTimerWidget(context),
+            _scrollButton(context),
+            if (_scrollOpen)
+              SpellScrollPanel(
+                lines: StoryData.instance.spellLines,
+                onClose: () => setState(() => _scrollOpen = false),
+              ),
           ],
 
           // The candle in the player's hands.
@@ -699,6 +749,30 @@ class _IntroScreenState extends State<IntroScreen>
           ),
         ),
       ),
+    );
+  }
+
+  /// The round scroll button beside the candle: to its right on wide screens,
+  /// above it on a portrait phone (where the plaque column runs down the left).
+  Widget _scrollButton(BuildContext context) {
+    final side = _candleSide(context);
+    final button = SpellScrollButton(
+      clock: _flicker,
+      pulse: _scrollPulse,
+      onTap: _onScrollButton,
+    );
+    if (_isPhone(context)) {
+      return Positioned(
+        right: (_candleSlot(context) - SpellScrollButton.size) / 2,
+        bottom: side * 1.3,
+        child: button,
+      );
+    }
+    final width = MediaQuery.of(context).size.width;
+    return Positioned(
+      left: width / 2 + side / 2 + 4,
+      bottom: 12,
+      child: button,
     );
   }
 

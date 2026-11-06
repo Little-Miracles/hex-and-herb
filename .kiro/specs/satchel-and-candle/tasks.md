@@ -1,5 +1,7 @@
 # Tasks: satchel-and-candle
 
+> Renames and the Artifacts ribbon: see `book-journal-artifacts`.
+
 - [x] 1. Data: `satchel_items.json`, story keys `candle_hint` / `spell_banner`, heading renamed, `assets/images/items/` in pubspec (req 2, 4, 6)
 - [x] 2. `SatchelState` with idempotent collect and `canContinue` (req 2, 5)
 - [x] 3. `SatchelPage` with item cards, spell text view, fly-in and sparkle (req 2, 3, 5)

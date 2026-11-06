@@ -9,7 +9,7 @@ import '../data/academy_texts.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/language_state.dart';
-import '../game/satchel_state.dart';
+import '../game/artifacts_state.dart';
 import '../main.dart';
 import '../services/translation_service.dart';
 import '../theme.dart';
@@ -214,7 +214,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   @override
   void initState() {
     super.initState();
-    SatchelState.instance.addListener(_onSatchelChanged);
+    ArtifactsState.instance.addListener(_onSatchelChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
@@ -236,7 +236,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
   @override
   void dispose() {
-    SatchelState.instance.removeListener(_onSatchelChanged);
+    ArtifactsState.instance.removeListener(_onSatchelChanged);
     if (_revisionListener != null) {
       TranslationService.instance.revision.removeListener(_revisionListener!);
     }
@@ -255,7 +255,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
   Future<void> _initialize() async {
     await AcademyTexts.instance.load();
-    await SatchelState.instance.load();
+    await ArtifactsState.instance.load();
     if (!mounted) return;
     await _precacheAssets();
     // Wait for the book fonts too, so the scroll text never flashes in a
@@ -276,10 +276,10 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
     if (completed) {
       // Returning visit: everything is already in the satchel.
-      SatchelState.instance.collectAllGathered();
+      ArtifactsState.instance.collectAllGathered();
       _enterReturningVisit();
     } else {
-      SatchelState.instance.gatherMode = true;
+      ArtifactsState.instance.gatherMode = true;
       setState(() => _phase = _Phase.unroll);
       _startRustle();
     }
@@ -498,7 +498,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// Continue appears only when everything the Academy asks for is in the
   /// satchel; from then on it stays.
   void _onSatchelChanged() {
-    if (!mounted || _continueVisible || !SatchelState.instance.canContinue) {
+    if (!mounted || _continueVisible || !ArtifactsState.instance.canContinue) {
       return;
     }
     setState(() => _continueVisible = true);
@@ -513,7 +513,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
       BookOverlay.close(context);
     }
     AcademyPrefs.markCompleted();
-    SatchelState.instance.gatherMode = false;
+    ArtifactsState.instance.gatherMode = false;
     _leftViaContinue = true;
     AudioService.instance.fadeOut(_kMusicFade);
     _topBarEntry?.remove();

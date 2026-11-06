@@ -13,3 +13,4 @@
 - [x] 11. `flutter analyze`, `flutter test`, `flutter build web --release`
 - [ ] 12. Manual playthrough in Chrome (laptop and phone portrait) by the author
 - [x] 13. Updated by `satchel-and-candle`: candle lighting step, melting candle timer, plaques in the lower half, spell moved to the Satchel tab
+- [x] 14. Updated by `book-journal-artifacts`: journal awards at the footprints, ripples, candle and spell; scroll help button; Artifacts ribbon

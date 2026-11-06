@@ -3,30 +3,30 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/story_data.dart';
-import '../game/satchel_state.dart';
+import '../game/artifacts_state.dart';
 import '../theme.dart';
 import 'sparkle_burst.dart';
 import 'spell_line_text.dart';
 import 'tr_text.dart';
 
-/// The Satchel page of the book: the satchel picture and a grid of item cards
-/// (picture + label) for everything the player carries. Tapping "The Crossroads
-/// Spell" opens its five lines on the page.
+/// The Artifacts page of the book: cards for the containers the player carries
+/// (picture + label) and for big single artifacts. Tapping a container opens
+/// its contents; an item with an action (the Crossroads Spell) opens its text.
 ///
-/// While the Academy asks the player to gather things ([SatchelState.gatherMode])
+/// While the Academy asks the player to gather things ([ArtifactsState.gatherMode])
 /// the gather line is shown and the missing items lie next to the satchel,
 /// gently glowing; tapping one makes it fly into the satchel in a short arc
 /// with a small sparkle, and it gets a check mark.
-class SatchelPage extends StatefulWidget {
-  const SatchelPage({super.key});
+class ArtifactsPage extends StatefulWidget {
+  const ArtifactsPage({super.key});
 
   @override
-  State<SatchelPage> createState() => _SatchelPageState();
+  State<ArtifactsPage> createState() => _ArtifactsPageState();
 }
 
-class _SatchelPageState extends State<SatchelPage>
+class _ArtifactsPageState extends State<ArtifactsPage>
     with TickerProviderStateMixin {
-  static const String _spellId = 'crossroads_spell';
+  static const String _spellAction = 'spell_text';
 
   late final AnimationController _fly; // flight 0..0.58, sparkle after
   late final AnimationController _glow;
@@ -34,7 +34,8 @@ class _SatchelPageState extends State<SatchelPage>
   Offset _from = Offset.zero;
   Offset _to = Offset.zero;
   bool _collected = false;
-  String? _openId;
+  String? _containerId; // an open container, or null for the card list
+  bool _spellOpen = false;
 
   @override
   void initState() {
@@ -47,12 +48,12 @@ class _SatchelPageState extends State<SatchelPage>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..repeat(reverse: true);
-    SatchelState.instance.addListener(_changed);
+    ArtifactsState.instance.addListener(_changed);
   }
 
   @override
   void dispose() {
-    SatchelState.instance.removeListener(_changed);
+    ArtifactsState.instance.removeListener(_changed);
     _fly.dispose();
     _glow.dispose();
     super.dispose();
@@ -65,11 +66,11 @@ class _SatchelPageState extends State<SatchelPage>
   void _onFlyTick() {
     if (_fly.value >= 0.58 && !_collected && _flyingId != null) {
       _collected = true;
-      SatchelState.instance.collect(_flyingId!);
+      ArtifactsState.instance.collect(_flyingId!);
     }
   }
 
-  Future<void> _startFly(SatchelItem item, Offset from, Offset to) async {
+  Future<void> _startFly(ArtifactItem item, Offset from, Offset to) async {
     if (_flyingId != null) return;
     setState(() {
       _flyingId = item.id;
@@ -84,10 +85,25 @@ class _SatchelPageState extends State<SatchelPage>
 
   @override
   Widget build(BuildContext context) {
-    final satchel = SatchelState.instance;
+    final satchel = ArtifactsState.instance;
     if (!satchel.loaded) return const SizedBox.shrink();
 
-    if (_openId == _spellId) return _spellText();
+    if (_spellOpen) return _spellText();
+    final open =
+        _containerId == null ? null : satchel.containerById(_containerId!);
+    if (open != null) return _containerView(open, satchel);
+
+    // While gathering, the container that holds the things to gather is the
+    // stage: its picture is big and the missing items lie next to it.
+    ArtifactContainer? stage;
+    if (satchel.gatherMode) {
+      for (final c in satchel.containers) {
+        if (c.items.any((i) => i.gather)) {
+          stage = c;
+          break;
+        }
+      }
+    }
 
     return ClipRect(
       child: SingleChildScrollView(
@@ -106,13 +122,82 @@ class _SatchelPageState extends State<SatchelPage>
                   ),
                 ),
               ),
-            _stage(satchel),
-            const SizedBox(height: 10),
+            if (stage != null) ...[
+              _stage(stage),
+              const SizedBox(height: 10),
+            ],
             Wrap(
               spacing: 10,
               runSpacing: 10,
               children: [
-                for (final item in satchel.carried) _card(item, satchel),
+                for (final c in satchel.containers)
+                  _card(
+                    label: c.label,
+                    image: c.image,
+                    imageSize: 80,
+                    width: 124,
+                    onTap: () => setState(() => _containerId = c.id),
+                  ),
+                for (final b in satchel.bigArtifacts)
+                  if (b.collected)
+                    _card(
+                      label: b.label,
+                      image: b.image,
+                      imageSize: 120,
+                      width: 164,
+                      onTap: b.action == _spellAction
+                          ? () => setState(() => _spellOpen = true)
+                          : null,
+                    ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Inside a container ──────────────────────────────────────────────────
+
+  Widget _containerView(ArtifactContainer container, ArtifactsState satchel) {
+    return ClipRect(
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.arrow_back, color: HexColors.ink),
+                  onPressed: () => setState(() => _containerId = null),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  container.label,
+                  style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final item in container.carried)
+                  _card(
+                    label: item.label,
+                    image: item.image,
+                    imageSize: 64,
+                    width: 104,
+                    check: satchel.gatherMode,
+                    onTap: item.action == _spellAction
+                        ? () => setState(() => _spellOpen = true)
+                        : null,
+                  ),
               ],
             ),
           ],
@@ -123,7 +208,8 @@ class _SatchelPageState extends State<SatchelPage>
 
   // ── Stage: the satchel and the things lying next to it ──────────────────
 
-  Widget _stage(SatchelState satchel) {
+  Widget _stage(ArtifactContainer container) {
+    final satchel = ArtifactsState.instance;
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
       final s = math.min(150.0, w * 0.42);
@@ -131,7 +217,7 @@ class _SatchelPageState extends State<SatchelPage>
       final satchelRect = Rect.fromLTWH(4, 0, s, s);
       // Each gatherable item keeps its own slot, so none jumps when another
       // one is collected.
-      final slots = satchel.items.where((i) => i.gather).toList();
+      final slots = container.items.where((i) => i.gather).toList();
       Rect looseRect(int n) => Rect.fromLTWH(
             math.max(s + 16, w - (itemSize + 10) * (n + 1) + 4 + n * 0),
             10.0 + n * 34,
@@ -140,7 +226,7 @@ class _SatchelPageState extends State<SatchelPage>
           );
       final flying = _flyingId == null
           ? null
-          : satchel.items.firstWhere((i) => i.id == _flyingId);
+          : container.items.firstWhere((i) => i.id == _flyingId);
 
       return SizedBox(
         height: s + 6,
@@ -150,7 +236,7 @@ class _SatchelPageState extends State<SatchelPage>
             Positioned.fromRect(
               rect: satchelRect,
               child: Image.asset(
-                satchel.satchelImage,
+                container.image,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
@@ -210,18 +296,24 @@ class _SatchelPageState extends State<SatchelPage>
     return a * (u * u) + b * (2 * u * t) + c * (t * t);
   }
 
-  // ── Item cards ──────────────────────────────────────────────────────────
+  // ── Cards ───────────────────────────────────────────────────────────────
 
-  Widget _card(SatchelItem item, SatchelState satchel) {
-    final tappable = item.id == _spellId;
+  Widget _card({
+    required String label,
+    required String image,
+    required double imageSize,
+    required double width,
+    VoidCallback? onTap,
+    bool check = false,
+  }) {
     return SizedBox(
-      width: 104,
+      width: width,
       child: Material(
         color: HexColors.parchmentDark.withOpacity(0.08),
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: tappable ? () => setState(() => _openId = item.id) : null,
+          onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
@@ -233,15 +325,15 @@ class _SatchelPageState extends State<SatchelPage>
                     clipBehavior: Clip.none,
                     children: [
                       SizedBox(
-                        width: 64,
-                        height: 64,
+                        width: imageSize,
+                        height: imageSize,
                         child: Image.asset(
-                          item.image,
+                          image,
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                         ),
                       ),
-                      if (satchel.gatherMode)
+                      if (check)
                         const Positioned(
                           right: -6,
                           top: -6,
@@ -251,7 +343,7 @@ class _SatchelPageState extends State<SatchelPage>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    item.label,
+                    label,
                     textAlign: TextAlign.center,
                     style: HexColors.inkText(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
@@ -280,7 +372,7 @@ class _SatchelPageState extends State<SatchelPage>
                 child: IconButton(
                   padding: EdgeInsets.zero,
                   icon: const Icon(Icons.arrow_back, color: HexColors.ink),
-                  onPressed: () => setState(() => _openId = null),
+                  onPressed: () => setState(() => _spellOpen = false),
                 ),
               ),
               Expanded(
@@ -318,7 +410,7 @@ class _SatchelPageState extends State<SatchelPage>
 class _LooseItem extends StatelessWidget {
   const _LooseItem({required this.item, required this.glow, required this.onTap});
 
-  final SatchelItem item;
+  final ArtifactItem item;
   final Animation<double> glow;
   final VoidCallback onTap;
 

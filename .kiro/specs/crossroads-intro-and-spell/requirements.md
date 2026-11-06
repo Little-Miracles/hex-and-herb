@@ -14,7 +14,7 @@ Rebuild the intro after the Academy into a short story with a real mini-game (th
    - The 7 plaques sit in the lower half of the screen only, so the waking crossroads stays visible (see `satchel-and-candle`).
    - Correct next line: plaque glows and flies up, `spell_line_N` plays, `crossroads_wake` goes forward 8 frames.
    - Wrong tap (decoy or wrong order): plaque flashes dull and shakes, `spell_wrong` plays, the picture goes back 8 frames (not below frame 01), progress steps back by one, the candle loses 5 s.
-   - The spell is in the book's Satchel tab under "The Crossroads Spell" (the Tonight tab keeps only the greeting); the candle keeps burning while the book is open.
+   - The spell is in the book's Artifacts tab (Satchel → "The Crossroads Spell"; also behind the scroll button next to the candle, see `book-journal-artifacts`) (the Tonight tab keeps only the greeting); the candle keeps burning while the book is open.
    - Candle out: `candle_out` plays, picture returns to frame 01, everything is reshuffled with a new decoy pair, a new candle starts. No game over. The attempt number is remembered (`SpellProgress.attempts`).
    - Success: frame 40 (red moon) stays for a moment, then the veil.
    - Spell lines and decoys stay English; in other languages the translation shows in small grey text under each line. Everything else is translated as usual.

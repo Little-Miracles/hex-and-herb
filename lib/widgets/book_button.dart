@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'book_overlay.dart';
 import 'placeholder_asset.dart';
+import 'points_float.dart';
 import '../theme.dart';
 
 /// The persistent book control shown at the right end of the shared [TopBar]
@@ -82,9 +83,22 @@ class _BookButtonState extends State<BookButton>
 
   @override
   Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _pulse,
-      child: _BookFace(size: _size, onTap: _onTap),
+    return SizedBox(
+      width: _size,
+      height: _size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: ScaleTransition(
+              scale: _pulse,
+              child: _BookFace(size: _size, onTap: _onTap),
+            ),
+          ),
+          // Floating "+10" when points are earned, near the book.
+          const Positioned.fill(child: PointsFloat()),
+        ],
+      ),
     );
   }
 }

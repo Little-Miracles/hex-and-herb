@@ -37,7 +37,7 @@ Frames are 1024 px, about 4 MB decoded. The image cache limit is raised to 400 M
 
 ## Book
 
-The spell lives in the Satchel tab (`SatchelPage`, heading "The Crossroads Spell"); the Tonight tab shows only the greeting. See `satchel-and-candle`.
+The spell lives in the Artifacts tab (`ArtifactsPage`, satchel container, heading "The Crossroads Spell"); the Tonight tab shows only the greeting. See `satchel-and-candle`.
 
 ## Candle and plaques (updated)
 

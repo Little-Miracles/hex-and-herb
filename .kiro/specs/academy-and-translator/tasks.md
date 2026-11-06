@@ -185,7 +185,7 @@ invented, shortened, or paraphrased.
   - [x] 11.1 Implement `lib/widgets/book_overlay.dart`
     - Modal via `showGeneralDialog` (barrier blocks the screen beneath, ≤300 ms
       fade); parchment page drawn entirely in code (original pumpkin/candle
-      shapes, no new art); two ribbon tabs "Tonight" / "Recipes" with Tonight
+      shapes, no new art); ribbon tabs "Tonight" / "Artifacts" / "Recipes" (originally two; updated by `book-journal-artifacts`) with Tonight
       active on open showing `AcademyTexts.bookFirstPage` via the translating
       `Text`; empty Recipes tab raises no error; on load failure stay open and
       show the data-driven `page_unavailable` message (never a hard-coded
