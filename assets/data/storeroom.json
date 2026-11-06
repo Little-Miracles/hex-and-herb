@@ -1,0 +1,20 @@
+{
+  "step": "crossroads",
+  "title": "The Academy storeroom",
+  "line": "Pack your satchel: take only what you will need at the crossroads.",
+  "hint": "Hmm… something in your satchel will not help at the crossroads.",
+  "needed": {
+    "crossroads": ["book", "crossroads_spell", "candle"]
+  },
+  "items": [
+    { "id": "book", "label": "Your book", "image": "assets/images/academy/book_closed.webp", "start_in_satchel": true },
+    { "id": "chicken_bbq", "label": "Raw chicken for a barbecue", "image": "assets/images/items/chicken_bbq.webp" },
+    { "id": "crossroads_spell", "label": "The Crossroads Spell", "image": "assets/images/items/spell_scroll.webp" },
+    { "id": "frying_pan", "label": "Frying pan", "image": "assets/images/items/frying_pan.webp" },
+    { "id": "candle", "label": "A candle", "image": "assets/images/items/candle.webp" },
+    { "id": "slippers", "label": "Fluffy slippers", "image": "assets/images/items/slippers.webp" },
+    { "id": "teddy_bear", "label": "Teddy bear", "image": "assets/images/items/teddy_bear.webp" },
+    { "id": "umbrella", "label": "Umbrella", "image": "assets/images/items/umbrella.webp" },
+    { "id": "apple", "label": "Apple", "image": "assets/images/items/apple.webp" }
+  ]
+}

@@ -78,13 +78,13 @@ void main() {
     final wrongIndex = game.shown.indexWhere((s) => s.order != 1);
     final left = game.candleLeftMs;
     expect(game.tap(wrongIndex), SpellTap.wrong);
-    expect(game.candleLeftMs, left - 5000);
+    expect(game.candleLeftMs, left - 3000);
     game.tick(gen.intInRange(0, 100000));
     expect(game.candleLeftMs, greaterThanOrEqualTo(0));
     final attempt = game.attempt;
     game.restart();
     expect(game.attempt, attempt + 1);
-    expect(game.candleLeftMs, 35000);
+    expect(game.candleLeftMs, 60000);
     expect(game.progress, 0);
     expect(game.frameIndex, 1);
   });
@@ -106,12 +106,12 @@ void main() {
     for (var i = 0; i < steps; i++) {
       game.tick(gen.intInRange(0, 60000));
       expect(game.tap(gen.intInRange(0, 6)), SpellTap.ignored);
-      expect(game.candleLeftMs, 35000);
+      expect(game.candleLeftMs, 60000);
       expect(game.burnedOut, isFalse);
       expect(game.progress, 0);
     }
     game.light();
     game.tick(1000);
-    expect(game.candleLeftMs, 34000);
+    expect(game.candleLeftMs, 59000);
   });
 }

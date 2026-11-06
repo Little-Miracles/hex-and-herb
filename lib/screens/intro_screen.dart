@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 
 import '../data/dialogue_service.dart';
+import '../data/image_anchors.dart';
 import '../data/story_data.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
@@ -22,7 +23,7 @@ import '../theme.dart';
 import '../widgets/book_button.dart';
 import '../widgets/candle_timer.dart';
 import '../widgets/cover_frames.dart';
-import '../widgets/flame.dart';
+import '../widgets/wick_flame.dart';
 import '../widgets/intro_effects.dart';
 import '../widgets/sparkle_burst.dart';
 import '../widgets/spell_help.dart';
@@ -95,6 +96,7 @@ enum IntroStep {
   party,    // they jump up and wave
   noticed,  // Dragon and Forest Keeper speak
   hands,    // the player lifts the book and speaks
+  yagaFly,  // Baba Yaga cackles across the moonlit sky
   tablecloth, // the book falls, Baba Yaga's tablecloth drops on the stump
 }
 
@@ -131,6 +133,7 @@ class _IntroScreenState extends State<IntroScreen>
   late final AnimationController _veil;       // 2.5 s
   late final AnimationController _handsRise;  // 1.2 s
   late final AnimationController _handsDrop;  // 0.9 s
+  late final AnimationController _yagaFade;   // 0.3 s
   late final AnimationController _clothFade;  // 0.3 s
   late final AnimationController _candleRise;  // 1.2 s
   late final AnimationController _candleLower; // 0.9 s
@@ -151,10 +154,11 @@ class _IntroScreenState extends State<IntroScreen>
   Future<void>? _wakePre;
   Future<void>? _playersPre;
   Future<void>? _partyPre;
+  Future<void>? _yagaPre;
   Future<void>? _clothPre;
 
   // Speech bubble.
-  _BubbleRequest? _bubble;
+  final List<_BubbleRequest> _bubbles = [];
   int _bubbleId = 0;
 
   // Spell game.
@@ -204,6 +208,8 @@ class _IntroScreenState extends State<IntroScreen>
       vsync: this, duration: const Duration(milliseconds: 1200));
     _handsDrop = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 900));
+    _yagaFade = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 300));
     _clothFade = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 300));
     _candleRise = AnimationController(
@@ -241,6 +247,9 @@ class _IntroScreenState extends State<IntroScreen>
 
   Future<void> _wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
+  /// A short calm pause between story steps (length is data).
+  Future<void> _pause(String key) => _wait(StoryData.instance.pauseMs(key));
+
   Future<void> _play(AnimationController c) async {
     try {
       await c.forward(from: 0).orCancel;
@@ -257,15 +266,15 @@ class _IntroScreenState extends State<IntroScreen>
   Future<void> _say(String speaker, String key) async {
     if (!_go) return;
     final done = Completer<void>();
-    setState(() => _bubble = _BubbleRequest(
-        ++_bubbleId, speaker, StoryData.instance.line(key), done));
+    setState(() => _bubbles.add(_BubbleRequest(
+        ++_bubbleId, speaker, StoryData.instance.line(key), done)));
     await done.future;
     if (_go) await _wait(150);
   }
 
   void _bubbleClosed(_BubbleRequest request) {
-    if (!mounted || _bubble?.id != request.id) return;
-    setState(() => _bubble = null);
+    if (!mounted || !_bubbles.any((b) => b.id == request.id)) return;
+    setState(() => _bubbles.removeWhere((b) => b.id == request.id));
     if (!request.done.isCompleted) request.done.complete();
   }
 
@@ -276,6 +285,7 @@ class _IntroScreenState extends State<IntroScreen>
     // Normally collected in the Academy; keeps the spell in the satchel if the
     // intro is opened directly.
     await ArtifactsState.instance.load();
+    await ImageAnchors.instance.load();
     ArtifactsState.instance.collectAllGathered();
     if (!_go) return;
 
@@ -310,10 +320,14 @@ class _IntroScreenState extends State<IntroScreen>
     await _play(_ripple);
     if (!_go) return;
     JournalState.instance.complete('crossroads_reached');
+    await _pause('after_ripples');
+    if (!_go) return;
 
     // 4. The player speaks.
     _enter(IntroStep.arrival);
     await _say('player', 'player_arrival');
+    if (!_go) return;
+    await _pause('before_candle');
     if (!_go) return;
 
     // 4b. The player's turn: light the candle (the timer starts only then).
@@ -322,6 +336,8 @@ class _IntroScreenState extends State<IntroScreen>
 
     // 5. The spell game.
     await _runSpell();
+    if (!_go) return;
+    await _pause('after_spell');
     if (!_go) return;
 
     // 6. The veil folds.
@@ -335,12 +351,14 @@ class _IntroScreenState extends State<IntroScreen>
     if (!_go) return;
     _enter(IntroStep.cards);
     _sound('cards_shuffle');
-    _clothPre = _partyPre!.then((_) {
+    _yagaPre = _partyPre!.then((_) {
       if (!mounted || _skipped) return null;
-      return preloadFrames(context, [kHandsBook, ...kTableclothFrames]);
+      return preloadFrames(context, [kHandsBook, ...kYagaFlyFrames]);
     });
     await _wait(2800);
     await _partyPre;
+    if (!_go) return;
+    await _pause('before_notice');
     if (!_go) return;
 
     // 7. Noticed: they jump up and wave, then speak.
@@ -349,11 +367,13 @@ class _IntroScreenState extends State<IntroScreen>
     _enter(IntroStep.party);
     await partyDone.future;
     if (!_go) return;
+    await _pause('after_notice');
+    if (!_go) return;
     evictFrames([...kPlayersFrames.take(29), ...kPartyFrames.take(29)]);
     _enter(IntroStep.noticed);
     await _say('dragon', 'dragon_noticed');
     await _say('keeper', 'keeper_noticed');
-    await _clothPre;
+    await _yagaPre;
     if (!_go) return;
     _enter(IntroStep.hands);
     await _play(_handsRise);
@@ -363,6 +383,13 @@ class _IntroScreenState extends State<IntroScreen>
 
     // 8. Baba Yaga's tablecloth: the book falls, the cloth drops.
     await _play(_handsDrop);
+    if (!_go) return;
+
+    // 7b. Baba Yaga flies across the sky, cackling; the cloth loads meanwhile.
+    _clothPre = preloadFrames(context, kTableclothFrames);
+    await _flyYaga();
+    if (!_go) return;
+    await _clothPre;
     if (!_go) return;
     final clothDone = Completer<void>();
     _clothDone = clothDone;
@@ -376,6 +403,24 @@ class _IntroScreenState extends State<IntroScreen>
     _goCrossroads(zoom: true);
   }
 
+  Future<void> _flyYaga() async {
+    final flown = Completer<void>();
+    _yagaDone = flown;
+    _yagaFade.value = 0;
+    _enter(IntroStep.yagaFly);
+    _sound('laugh_witch_cackle');
+    _yagaFade.forward();
+    await flown.future;
+    if (!_go) return;
+    try {
+      await _yagaFade.reverse().orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    evictFrames(kYagaFlyFrames);
+  }
+
+  Completer<void>? _yagaDone;
   Completer<void>? _partyDone;
   Completer<void>? _clothDone;
 
@@ -511,16 +556,18 @@ class _IntroScreenState extends State<IntroScreen>
     if (_wrongStreak < 2) return;
     _wrongStreak = 0;
     setState(() => _scrollPulse = true);
-    if (_bubble == null) {
+    if (_bubbles.isEmpty) {
       _say('player_spell', 'forgot_words').ignore();
     }
   }
 
   void _dismissBubble() {
-    final request = _bubble;
-    if (request == null) return;
-    if (mounted) setState(() => _bubble = null);
-    if (!request.done.isCompleted) request.done.complete();
+    final requests = List.of(_bubbles);
+    if (requests.isEmpty) return;
+    if (mounted) setState(_bubbles.clear);
+    for (final r in requests) {
+      if (!r.done.isCompleted) r.done.complete();
+    }
   }
 
   void _onScrollButton() {
@@ -568,6 +615,7 @@ class _IntroScreenState extends State<IntroScreen>
       ...kTableclothFrames.take(36),
       kHandsBook,
       kHandsCandle,
+      ...kYagaFlyFrames,
     ]);
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
@@ -589,7 +637,7 @@ class _IntroScreenState extends State<IntroScreen>
     _skipped = true;
     for (final c in [
       _ambient, _flicker, _owlBlink, _footsteps, _ghost, _ripple, _veil,
-      _handsRise, _handsDrop, _clothFade, _shake, _candleRise, _candleLower,
+      _handsRise, _handsDrop, _yagaFade, _clothFade, _shake, _candleRise, _candleLower,
       _flash,
     ]) {
       c.dispose();
@@ -700,7 +748,19 @@ class _IntroScreenState extends State<IntroScreen>
             ),
 
           // Speech bubble.
-          if (_bubble != null) _bubbleWidget(_bubble!),
+          if (_bubbles.isNotEmpty)
+            BubbleStage(
+              entries: [
+                for (final b in _bubbles)
+                  BubbleEntry(
+                    id: b.id,
+                    text: b.text,
+                    anchor: StoryData.instance.speaker(b.speaker),
+                    onDone: () => _bubbleClosed(b),
+                  ),
+              ],
+              avoid: _avoidRects,
+            ),
 
           // Shared top bar: globe + sound (left), book (right).
           const TopBar(bookButton: BookButton()),
@@ -729,31 +789,38 @@ class _IntroScreenState extends State<IntroScreen>
   /// Width the plaque columns keep free for the candle.
   double _candleSlot(BuildContext context) => _isPhone(context) ? 96 : 150;
 
-  /// The lit candle at the bottom of the screen: centre on wide screens, right
-  /// edge on a portrait phone.
+  /// The lit candle: bottom centre on wide screens; on a portrait phone it
+  /// stands at the right, just ABOVE the plaque area (never on the plaques).
   Widget _candleTimerWidget(BuildContext context) {
     final phone = _isPhone(context);
-    return Positioned(
-      left: phone ? null : 0,
-      right: phone ? 0 : 0,
-      bottom: 0,
-      child: Align(
-        alignment: phone ? Alignment.bottomRight : Alignment.bottomCenter,
-        child: ValueListenableBuilder<double>(
-          valueListenable: _candle,
-          builder: (_, fraction, __) => CandleTimer(
-            fraction: fraction,
-            flicker: _flicker,
-            lit: !_burning,
-            size: _candleSide(context),
-          ),
-        ),
+    final timer = ValueListenableBuilder<double>(
+      valueListenable: _candle,
+      builder: (_, fraction, __) => CandleTimer(
+        fraction: fraction,
+        flicker: _flicker,
+        lit: !_burning,
+        size: _candleSide(context),
       ),
+    );
+    if (phone) {
+      final mq = MediaQuery.of(context);
+      final plaquesTop = spellPlaquesTop(mq.size, mq.padding.top);
+      return Positioned(
+        right: 8,
+        bottom: mq.size.height - plaquesTop,
+        child: timer,
+      );
+    }
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Align(alignment: Alignment.bottomCenter, child: timer),
     );
   }
 
   /// The round scroll button beside the candle: to its right on wide screens,
-  /// above it on a portrait phone (where the plaque column runs down the left).
+  /// to the left of the candle (above the plaques) on a portrait phone.
   Widget _scrollButton(BuildContext context) {
     final side = _candleSide(context);
     final button = SpellScrollButton(
@@ -761,16 +828,17 @@ class _IntroScreenState extends State<IntroScreen>
       pulse: _scrollPulse,
       onTap: _onScrollButton,
     );
+    final mq = MediaQuery.of(context);
     if (_isPhone(context)) {
+      final plaquesTop = spellPlaquesTop(mq.size, mq.padding.top);
       return Positioned(
-        right: (_candleSlot(context) - SpellScrollButton.size) / 2,
-        bottom: side * 1.3,
+        right: 8 + side + 8,
+        bottom: mq.size.height - plaquesTop + 8,
         child: button,
       );
     }
-    final width = MediaQuery.of(context).size.width;
     return Positioned(
-      left: width / 2 + side / 2 + 4,
+      left: mq.size.width / 2 + side / 2 + 4,
       bottom: 12,
       child: button,
     );
@@ -795,14 +863,18 @@ class _IntroScreenState extends State<IntroScreen>
   /// First-person hands with the unlit candle: rise from the bottom edge (same
   /// slide-up as the book), a pulsing hint above the wick, a code-drawn flame
   /// after the tap, then the hands lower out of the frame.
+  ///
+  /// The picture and the flame are ONE widget ([ImageWithFlame]) with the
+  /// picture's exact aspect ratio; rise, lower and scale move it as a whole,
+  /// so the flame always stays on the wick.
   Widget _candleHandsLayer() {
     return LayoutBuilder(builder: (context, c) {
       final strip = c.maxWidth / c.maxHeight < 0.65;
       final side = math.min(c.maxHeight * 0.8, c.maxWidth * 1.2);
-      // Wick tip on hands_candle.webp (1200 px): 49.7% across, 18% down.
-      final wick = Offset(side * 0.497, side * 0.18);
+      final anchor = ImageAnchors.instance.wick('hands_candle');
+      final boxH = side * anchor.height / anchor.width;
       return AnimatedBuilder(
-        animation: Listenable.merge([_candleRise, _candleLower, _ambient]),
+        animation: Listenable.merge([_candleRise, _candleLower, _ambient, _flash]),
         builder: (_, __) {
           final rise = Curves.easeOutCubic.transform(_candleRise.value);
           final lower = Curves.easeIn.transform(_candleLower.value);
@@ -812,80 +884,72 @@ class _IntroScreenState extends State<IntroScreen>
             child: Padding(
               padding: EdgeInsets.only(bottom: strip ? 120 : 0),
               child: Transform.translate(
-                offset: Offset(0, ((1 - rise) + lower * 1.2) * side),
+                offset: Offset(0, ((1 - rise) + lower * 1.2) * boxH),
                 child: SizedBox(
                   width: side,
-                  height: side,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: Image.asset(
-                            kHandsCandle,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  child: ImageWithFlame(
+                    asset: kHandsCandle,
+                    anchor: anchor,
+                    flicker: _flicker,
+                    lit: _candleLit,
+                    // Lighting: the flame grows from tiny to full (the flash
+                    // clock, 0.6 s), pivoting on the wick tip.
+                    flameScale:
+                        0.04 + 0.96 * Curves.easeOut.transform(_flash.value),
+                    overlays: (context, size, wick) => Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Tap area around the candle.
+                        Positioned(
+                          left: size.width * 0.30,
+                          top: size.height * 0.10,
+                          width: size.width * 0.40,
+                          height: size.height * 0.55,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _onCandleTap,
                           ),
                         ),
-                      ),
-                      // Tap area around the candle.
-                      Positioned(
-                        left: side * 0.30,
-                        top: side * 0.10,
-                        width: side * 0.40,
-                        height: side * 0.55,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _onCandleTap,
-                        ),
-                      ),
-                      if (_candleLit)
-                        Positioned(
-                          left: wick.dx - side * 0.09 * 0.9,
-                          top: wick.dy - side * 0.09 * 1.6 + side * 0.01,
-                          child: IgnorePointer(
-                            child: Flame(flicker: _flicker, height: side * 0.09),
-                          ),
-                        ),
-                      if (_candleLit)
-                        Positioned(
-                          left: wick.dx - side * 0.15,
-                          top: wick.dy - side * 0.15 - side * 0.05,
-                          child: AnimatedBuilder(
-                            animation: _flash,
-                            builder: (_, __) => SparkleBurst(
-                              t: _flash.value,
-                              radius: side * 0.15,
-                              color: Colors.white,
+                        if (_candleLit && _flash.value < 1)
+                          Positioned(
+                            left: wick.dx - size.width * 0.06,
+                            top: wick.dy - size.width * 0.06,
+                            child: IgnorePointer(
+                              child: SparkleBurst(
+                                t: _flash.value,
+                                radius: size.width * 0.06,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                      if (_hintShown && !_candleLit)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: wick.dy - side * 0.12 - 8 * pulse,
-                          child: IgnorePointer(
-                            child: Center(
-                              child: Opacity(
-                                opacity: 0.65 + 0.35 * pulse,
-                                child: Transform.scale(
-                                  scale: 0.94 + 0.1 * pulse,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: HexColors.parchment,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                          color: const Color(0xFF6B4A2B), width: 2),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 8),
-                                      child: Text(
-                                        StoryData.instance.line('candle_hint'),
-                                        style: HexColors.inkText(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w800),
+                        if (_hintShown && !_candleLit)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: wick.dy - size.width * 0.12 - 8 * pulse,
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Opacity(
+                                  opacity: 0.65 + 0.35 * pulse,
+                                  child: Transform.scale(
+                                    scale: 0.94 + 0.1 * pulse,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: HexColors.parchment,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                            color: const Color(0xFF6B4A2B),
+                                            width: 2),
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 14, vertical: 8),
+                                        child: Text(
+                                          StoryData.instance.line('candle_hint'),
+                                          style: HexColors.inkText(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w800),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -893,8 +957,8 @@ class _IntroScreenState extends State<IntroScreen>
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -905,12 +969,21 @@ class _IntroScreenState extends State<IntroScreen>
     });
   }
 
-  Widget _bubbleWidget(_BubbleRequest request) => StoryBubble(
-        key: ValueKey(request.id),
-        text: request.text,
-        anchor: StoryData.instance.speaker(request.speaker),
-        onDone: () => _bubbleClosed(request),
-      );
+  /// Parts of the scene the player taps; bubbles keep off them when they can.
+  List<Rect> _avoidRects(Size size) {
+    switch (_step) {
+      case IntroStep.spell:
+        return [Rect.fromLTWH(0, size.height * 0.5, size.width, size.height * 0.5)];
+      case IntroStep.candle:
+      case IntroStep.hands:
+        return [
+          Rect.fromLTWH(size.width * 0.25, size.height * 0.5, size.width * 0.5,
+              size.height * 0.5),
+        ];
+      default:
+        return const [];
+    }
+  }
 
   Widget _sceneLayer() {
     switch (_step) {
@@ -961,6 +1034,21 @@ class _IntroScreenState extends State<IntroScreen>
       case IntroStep.noticed:
       case IntroStep.hands:
         return CoverImage(path: kPartyFrames.last);
+      case IntroStep.yagaFly:
+        return Stack(fit: StackFit.expand, children: [
+          CoverImage(path: kPartyFrames.last),
+          FadeTransition(
+            opacity: _yagaFade,
+            child: CoverFrames(
+              key: const ValueKey('yaga'),
+              frames: kYagaFlyFrames,
+              fps: 6,
+              onComplete: () {
+                if (!(_yagaDone?.isCompleted ?? true)) _yagaDone!.complete();
+              },
+            ),
+          ),
+        ]);
       case IntroStep.tablecloth:
         return Stack(fit: StackFit.expand, children: [
           CoverImage(path: kPartyFrames.last),

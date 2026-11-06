@@ -1,22 +1,22 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/story_data.dart';
 import '../game/artifacts_state.dart';
+import '../game/storeroom_state.dart';
 import '../theme.dart';
-import 'sparkle_burst.dart';
+import 'storeroom_window.dart';
 import 'spell_line_text.dart';
 import 'tr_text.dart';
 
-/// The Artifacts page of the book: cards for the containers the player carries
-/// (picture + label) and for big single artifacts. Tapping a container opens
-/// its contents; an item with an action (the Crossroads Spell) opens its text.
+/// The Artifacts page of the book: small cards for the containers the player
+/// carries (picture + label) and for big single artifacts. Tapping a container
+/// opens its contents; an item with an action (the Crossroads Spell) opens its
+/// text.
 ///
 /// While the Academy asks the player to gather things ([ArtifactsState.gatherMode])
-/// the gather line is shown and the missing items lie next to the satchel,
-/// gently glowing; tapping one makes it fly into the satchel in a short arc
-/// with a small sparkle, and it gets a check mark.
+/// the gather line is shown and the satchel card carries a green check or a red
+/// cross with a hint; tapping it opens the Academy storeroom, where the player
+/// packs the satchel.
 class ArtifactsPage extends StatefulWidget {
   const ArtifactsPage({super.key});
 
@@ -24,63 +24,29 @@ class ArtifactsPage extends StatefulWidget {
   State<ArtifactsPage> createState() => _ArtifactsPageState();
 }
 
-class _ArtifactsPageState extends State<ArtifactsPage>
-    with TickerProviderStateMixin {
+class _ArtifactsPageState extends State<ArtifactsPage> {
   static const String _spellAction = 'spell_text';
 
-  late final AnimationController _fly; // flight 0..0.58, sparkle after
-  late final AnimationController _glow;
-  String? _flyingId;
-  Offset _from = Offset.zero;
-  Offset _to = Offset.zero;
-  bool _collected = false;
   String? _containerId; // an open container, or null for the card list
   bool _spellOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _fly = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..addListener(_onFlyTick);
-    _glow = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
     ArtifactsState.instance.addListener(_changed);
+    StoreroomState.instance.addListener(_changed);
+    StoreroomState.instance.load();
   }
 
   @override
   void dispose() {
     ArtifactsState.instance.removeListener(_changed);
-    _fly.dispose();
-    _glow.dispose();
+    StoreroomState.instance.removeListener(_changed);
     super.dispose();
   }
 
   void _changed() {
     if (mounted) setState(() {});
-  }
-
-  void _onFlyTick() {
-    if (_fly.value >= 0.58 && !_collected && _flyingId != null) {
-      _collected = true;
-      ArtifactsState.instance.collect(_flyingId!);
-    }
-  }
-
-  Future<void> _startFly(ArtifactItem item, Offset from, Offset to) async {
-    if (_flyingId != null) return;
-    setState(() {
-      _flyingId = item.id;
-      _from = from;
-      _to = to;
-      _collected = false;
-    });
-    await _fly.forward(from: 0);
-    if (!mounted) return;
-    setState(() => _flyingId = null);
   }
 
   @override
@@ -93,18 +59,7 @@ class _ArtifactsPageState extends State<ArtifactsPage>
         _containerId == null ? null : satchel.containerById(_containerId!);
     if (open != null) return _containerView(open, satchel);
 
-    // While gathering, the container that holds the things to gather is the
-    // stage: its picture is big and the missing items lie next to it.
-    ArtifactContainer? stage;
-    if (satchel.gatherMode) {
-      for (final c in satchel.containers) {
-        if (c.items.any((i) => i.gather)) {
-          stage = c;
-          break;
-        }
-      }
-    }
-
+    final storeroom = StoreroomState.instance;
     return ClipRect(
       child: SingleChildScrollView(
         child: Column(
@@ -122,10 +77,6 @@ class _ArtifactsPageState extends State<ArtifactsPage>
                   ),
                 ),
               ),
-            if (stage != null) ...[
-              _stage(stage),
-              const SizedBox(height: 10),
-            ],
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -136,7 +87,15 @@ class _ArtifactsPageState extends State<ArtifactsPage>
                     image: c.image,
                     imageSize: 80,
                     width: 124,
-                    onTap: () => setState(() => _containerId = c.id),
+                    badge: satchel.gatherMode && storeroom.loaded
+                        ? SatchelBadge(ok: storeroom.isCorrect)
+                        : null,
+                    note: satchel.gatherMode && storeroom.loaded && !storeroom.isCorrect
+                        ? storeroom.hint
+                        : null,
+                    onTap: satchel.gatherMode
+                        ? () => showStoreroom(context)
+                        : () => setState(() => _containerId = c.id),
                   ),
                 for (final b in satchel.bigArtifacts)
                   if (b.collected)
@@ -206,96 +165,6 @@ class _ArtifactsPageState extends State<ArtifactsPage>
     );
   }
 
-  // ── Stage: the satchel and the things lying next to it ──────────────────
-
-  Widget _stage(ArtifactContainer container) {
-    final satchel = ArtifactsState.instance;
-    return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth;
-      final s = math.min(150.0, w * 0.42);
-      const itemSize = 72.0;
-      final satchelRect = Rect.fromLTWH(4, 0, s, s);
-      // Each gatherable item keeps its own slot, so none jumps when another
-      // one is collected.
-      final slots = container.items.where((i) => i.gather).toList();
-      Rect looseRect(int n) => Rect.fromLTWH(
-            math.max(s + 16, w - (itemSize + 10) * (n + 1) + 4 + n * 0),
-            10.0 + n * 34,
-            itemSize,
-            itemSize,
-          );
-      final flying = _flyingId == null
-          ? null
-          : container.items.firstWhere((i) => i.id == _flyingId);
-
-      return SizedBox(
-        height: s + 6,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fromRect(
-              rect: satchelRect,
-              child: Image.asset(
-                container.image,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            ),
-            if (satchel.gatherMode)
-              for (var n = 0; n < slots.length; n++)
-                if (!slots[n].collected && slots[n].id != _flyingId)
-                  Positioned.fromRect(
-                    rect: looseRect(n),
-                    child: _LooseItem(
-                      item: slots[n],
-                      glow: _glow,
-                      onTap: () => _startFly(
-                        slots[n],
-                        looseRect(n).center,
-                        satchelRect.center,
-                      ),
-                    ),
-                  ),
-            if (flying != null)
-              AnimatedBuilder(
-                animation: _fly,
-                builder: (_, __) {
-                  final k = Curves.easeInOut.transform(
-                      (_fly.value / 0.58).clamp(0.0, 1.0));
-                  // Short arc: a quadratic curve lifted above the straight line.
-                  final mid = Offset.lerp(_from, _to, 0.5)! - const Offset(0, 50);
-                  final p = _quad(_from, mid, _to, k);
-                  final size = itemSize * (1 - 0.45 * k);
-                  final sparkleT = ((_fly.value - 0.58) / 0.42).clamp(0.0, 1.0);
-                  return Stack(clipBehavior: Clip.none, children: [
-                    if (_fly.value < 0.58)
-                      Positioned(
-                        left: p.dx - size / 2,
-                        top: p.dy - size / 2,
-                        width: size,
-                        height: size,
-                        child: Image.asset(flying.image, fit: BoxFit.contain),
-                      ),
-                    if (sparkleT > 0)
-                      Positioned(
-                        left: satchelRect.center.dx - 40,
-                        top: satchelRect.center.dy - 40,
-                        child: SparkleBurst(t: sparkleT, radius: 40),
-                      ),
-                  ]);
-                },
-              ),
-          ],
-        ),
-      );
-    });
-  }
-
-  static Offset _quad(Offset a, Offset b, Offset c, double t) {
-    final u = 1 - t;
-    return a * (u * u) + b * (2 * u * t) + c * (t * t);
-  }
-
   // ── Cards ───────────────────────────────────────────────────────────────
 
   Widget _card({
@@ -305,6 +174,8 @@ class _ArtifactsPageState extends State<ArtifactsPage>
     required double width,
     VoidCallback? onTap,
     bool check = false,
+    Widget? badge,
+    String? note,
   }) {
     return SizedBox(
       width: width,
@@ -339,6 +210,8 @@ class _ArtifactsPageState extends State<ArtifactsPage>
                           top: -6,
                           child: _CheckMark(),
                         ),
+                      if (badge != null)
+                        Positioned(right: -8, top: -8, child: badge),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -347,6 +220,17 @@ class _ArtifactsPageState extends State<ArtifactsPage>
                     textAlign: TextAlign.center,
                     style: HexColors.inkText(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
+                  if (note != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      note,
+                      textAlign: TextAlign.center,
+                      style: HexColors.inkText(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF8E1B1B)),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -400,51 +284,6 @@ class _ArtifactsPageState extends State<ArtifactsPage>
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A thing lying next to the satchel, gently glowing; at least 72 px.
-class _LooseItem extends StatelessWidget {
-  const _LooseItem({required this.item, required this.glow, required this.onTap});
-
-  final ArtifactItem item;
-  final Animation<double> glow;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: item.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedBuilder(
-          animation: glow,
-          builder: (_, child) => DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: HexColors.goldenGlow.withOpacity(0.25 + 0.4 * glow.value),
-                  blurRadius: 14 + 12 * glow.value,
-                  spreadRadius: 2 + 3 * glow.value,
-                ),
-              ],
-            ),
-            child: child,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Image.asset(
-              item.image,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ),
         ),
       ),
     );

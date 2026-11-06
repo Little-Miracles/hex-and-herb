@@ -10,6 +10,7 @@ import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/language_state.dart';
 import '../game/artifacts_state.dart';
+import '../game/storeroom_state.dart';
 import '../main.dart';
 import '../services/translation_service.dart';
 import '../theme.dart';
@@ -214,7 +215,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   @override
   void initState() {
     super.initState();
-    ArtifactsState.instance.addListener(_onSatchelChanged);
+    StoreroomState.instance.addListener(_onSatchelChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
@@ -236,7 +237,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
   @override
   void dispose() {
-    ArtifactsState.instance.removeListener(_onSatchelChanged);
+    StoreroomState.instance.removeListener(_onSatchelChanged);
     if (_revisionListener != null) {
       TranslationService.instance.revision.removeListener(_revisionListener!);
     }
@@ -256,6 +257,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   Future<void> _initialize() async {
     await AcademyTexts.instance.load();
     await ArtifactsState.instance.load();
+    await StoreroomState.instance.load();
     if (!mounted) return;
     await _precacheAssets();
     // Wait for the book fonts too, so the scroll text never flashes in a
@@ -277,8 +279,10 @@ class _AcademyScreenState extends State<AcademyScreen> {
     if (completed) {
       // Returning visit: everything is already in the satchel.
       ArtifactsState.instance.collectAllGathered();
+      StoreroomState.instance.solve();
       _enterReturningVisit();
     } else {
+      StoreroomState.instance.reset();
       ArtifactsState.instance.gatherMode = true;
       setState(() => _phase = _Phase.unroll);
       _startRustle();
@@ -495,13 +499,13 @@ class _AcademyScreenState extends State<AcademyScreen> {
     if (_showBubble) setState(() => _showBubble = false);
   }
 
-  /// Continue appears only when everything the Academy asks for is in the
-  /// satchel; from then on it stays.
+  /// Continue shows only while the storeroom check is green: exactly the
+  /// needed things are in the satchel. It goes away again if that changes.
   void _onSatchelChanged() {
-    if (!mounted || _continueVisible || !ArtifactsState.instance.canContinue) {
-      return;
-    }
-    setState(() => _continueVisible = true);
+    if (!mounted) return;
+    final ok = StoreroomState.instance.canContinue;
+    if (ok == _continueVisible) return;
+    setState(() => _continueVisible = ok);
     _refreshTopBar();
   }
 

@@ -10,6 +10,13 @@
     "candle_hint": "Tap the candle",
     "spell_banner": "Speak the spell in the right order before the candle burns out!"
   },
+  "pauses_ms": {
+    "after_ripples": 1000,
+    "before_candle": 1000,
+    "after_spell": 1000,
+    "before_notice": 1000,
+    "after_notice": 1000
+  },
   "spell": {
     "heading": "The Crossroads Spell",
     "lines": [

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -76,9 +77,24 @@ class SpellScrollButton extends StatelessWidget {
   }
 }
 
-/// Parchment panel over the scene with the spell lines and a ✕ to close. It
-/// sits in the upper part of the screen so the plaques stay reachable, and
-/// does not stop the candle.
+/// Room kept free at the right of the strip for the Skip button.
+const double kSpellStripRightGap = 96;
+
+/// Where the spell reminder strip opens: a thin band at the very TOP of the
+/// screen (just under the top bar), over the sky. It ends above the plaque
+/// area (the lower half), so it never covers a plaque.
+Rect scrollPanelArea(Size screen, double topInset) {
+  final bottom = math.max(topInset + 60, screen.height * 0.5 - 8);
+  return Rect.fromLTRB(
+    8,
+    topInset,
+    math.max(120, screen.width - kSpellStripRightGap),
+    bottom,
+  );
+}
+
+/// Thin frosted-glass strip with the spell lines in small text and a ✕ to
+/// close. It does not stop the candle, and the plaques stay tappable.
 class SpellScrollPanel extends StatelessWidget {
   const SpellScrollPanel({super.key, required this.lines, required this.onClose});
 
@@ -88,61 +104,80 @@ class SpellScrollPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final top = mq.padding.top + TopBar.barHeight + 8;
-    final maxH = math.max(200.0, mq.size.height * 0.5 - top);
-    return Positioned(
-      top: top,
-      left: 12,
-      right: 12,
-      child: Center(
+    final top = mq.padding.top + TopBar.barHeight + 4;
+    final area = scrollPanelArea(mq.size, top);
+    return Positioned.fromRect(
+      rect: area,
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 520, maxHeight: maxH),
-          child: Material(
-            color: HexColors.parchment,
-            elevation: 8,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: Color(0xFF6B4A2B), width: 2),
-            ),
-            child: Stack(
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 52, 14),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final line in lines)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: SpellLineText(
-                            english: line,
-                            textAlign: TextAlign.left,
-                            hintColor: const Color(0xFF6E6252),
-                            style: HexColors.inkText(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              height: 1.25,
-                            ),
-                          ),
-                        ),
+          constraints: BoxConstraints(maxWidth: 560, maxHeight: area.height),
+          // The strip is as thin as its text; it never grows past the sky.
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withOpacity(0.18),
+                      Colors.black.withOpacity(0.34),
                     ],
                   ),
+                  border: Border.all(
+                      color: HexColors.silver.withOpacity(0.55), width: 1.2),
                 ),
-                Positioned(
-                  right: 2,
-                  top: 2,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.close, color: HexColors.ink),
-                      onPressed: onClose,
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 48, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final line in lines)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: SpellLineText(
+                                english: line,
+                                textAlign: TextAlign.left,
+                                hintColor: HexColors.silverMid,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                  color: HexColors.silverBright,
+                                  shadows: [
+                                    Shadow(color: Colors.black54, blurRadius: 3),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: IconButton(
+                          tooltip: 'Close',
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.close,
+                              size: 20, color: HexColors.silverBright),
+                          onPressed: onClose,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

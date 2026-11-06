@@ -1,12 +1,12 @@
 {
   "scene": "intro_speakers",
-  "note": "Where each speaker's bubble tail points. space 'image' = fractions of the square backdrop (cover transform); space 'screen' = fractions of the screen. side = where the bubble sits relative to the anchor: left, right or above.",
+  "note": "Where each speaker's bubble tail points. space 'image' = fractions of the square backdrop (cover transform); space 'screen' = fractions of the screen. side = where the bubble sits relative to the anchor: left, right, above, or player (bottom centre, tail down, book emblem). face = width and height of the speaker's face as fractions of the screen height, centred on the anchor: no bubble covers it. color = the rim colour of the frosted bubble.",
   "speakers": {
-    "player":        { "space": "screen", "x": 0.50, "y": 1.00, "side": "above", "color": "0xFF6B4A2B" },
-    "player_spell":  { "space": "screen", "x": 0.50, "y": 0.46, "side": "above", "color": "0xFF6B4A2B" },
-    "player_hands":  { "space": "screen", "x": 0.50, "y": 0.36, "side": "above", "color": "0xFF6B4A2B" },
-    "dragon":        { "space": "image",  "x": 0.43, "y": 0.38, "side": "left",  "color": "0xFF4B2E83" },
-    "keeper":        { "space": "image",  "x": 0.72, "y": 0.32, "side": "right", "color": "0xFF556B2F" },
-    "keeper_close":  { "space": "screen", "x": 1.00, "y": 0.30, "side": "left",  "color": "0xFF556B2F" }
+    "player":        { "space": "screen", "x": 0.50, "y": 1.00, "side": "player", "color": "0xFFFFC94D" },
+    "player_spell":  { "space": "screen", "x": 0.50, "y": 1.00, "side": "player", "color": "0xFFFFC94D" },
+    "player_hands":  { "space": "screen", "x": 0.50, "y": 1.00, "side": "player", "color": "0xFFFFC94D" },
+    "dragon":        { "space": "image",  "x": 0.43, "y": 0.38, "side": "left",   "color": "0xFFA97BEA", "face": [0.16, 0.20] },
+    "keeper":        { "space": "image",  "x": 0.72, "y": 0.32, "side": "right",  "color": "0xFF7DBE5A", "face": [0.16, 0.20] },
+    "keeper_close":  { "space": "screen", "x": 1.00, "y": 0.30, "side": "left",   "color": "0xFF7DBE5A", "face": [0.10, 0.20] }
   }
 }

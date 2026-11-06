@@ -1,0 +1,16 @@
+{
+  "images": {
+    "hands_candle": {
+      "width": 1200,
+      "height": 1200,
+      "wick_x": 594.0,
+      "wick_y": 213
+    },
+    "candle": {
+      "width": 512,
+      "height": 512,
+      "wick_x": 248.5,
+      "wick_y": 10
+    }
+  }
+}

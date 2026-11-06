@@ -24,9 +24,11 @@ inclusion: always
 1. A bubble appears **next to the speaking character**, its tail pointing
    at them.
 2. Text **types out letter by letter** with the character's voice sound.
-3. A bubble **never disappears by itself.** The player decides:
+3. Reading time (author's decision, 6 Nov): each line stays on screen for
+   **at least 5 seconds** (longer lines longer: ~2 s + 0.06 s per letter),
+   then the next line follows. The player can go faster:
    - tap while typing → the whole text shows at once;
-   - tap again or ▶ → next line;
+   - tap again or ▶ → next line right away;
    - ✕ in the corner → close the bubble.
 4. **At most 2 short sentences per bubble.** Longer text is split into
    pages (▶). Translations are often longer than English (German ~+30%),
@@ -34,10 +36,17 @@ inclusion: always
    not keep growing.
 5. A bubble **must not hide the scene**:
    - laptop / landscape: max ~40% of the screen width, beside the speaker;
-   - phone portrait: bubbles move to a strip at the bottom of the screen
-     with a small portrait of the speaker on the left.
-6. Style: parchment with dark, easy-to-read text. Baba Yaga — forest style
-   (a twig); the Wizard — starry style.
+   - phone portrait: bubbles stay next to the speaker too, just narrower
+     (max ~80% of the width), and the shared-space rule 7 applies.
+6. Style (author's decision, 6 Nov): **frosted glass** — a translucent
+   blurred panel (like Apple's glass buttons), light silver text that reads
+   well on the dark scenes, a thin coloured rim per speaker: Dragon purple,
+   Forest Keeper green, Baba Yaga red, the Wizard blue, the player (the
+   apprentice) gold. The bubble sits NEXT TO the speaker with a tail pointing
+   at them — never a strip at the bottom with a portrait.
+   The player has no body on screen (first-person view): the player's
+   bubble sits at the bottom centre with its tail pointing down (towards
+   the viewer) and a small glowing book emblem, so it is clear "this is me".
 
 ## Several bubbles at once — they never overlap
 7. Bubbles **share the screen and never cover each other.** When a new

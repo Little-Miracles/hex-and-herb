@@ -5,6 +5,7 @@ import '../data/academy_prefs.dart';
 import '../data/academy_texts.dart';
 import '../data/story_data.dart';
 import '../game/artifacts_state.dart';
+import '../game/storeroom_state.dart';
 import '../game/journal_state.dart';
 import '../theme.dart';
 import 'book_open_sparkles.dart';
@@ -39,6 +40,7 @@ class BookOverlay {
     // The satchel items and the spell text come from data files.
     await Future.wait([
       ArtifactsState.instance.load(),
+      StoreroomState.instance.load(),
       StoryData.instance.load(),
       JournalState.instance.load(),
     ]);
@@ -67,7 +69,7 @@ class BookOverlay {
       // Persist the completed flag once the Academy's things are gathered
       // (best-effort, idempotent). Closing the book earlier does not finish
       // the Academy.
-      if (ArtifactsState.instance.canContinue) AcademyPrefs.markCompleted();
+      if (StoreroomState.instance.canContinue) AcademyPrefs.markCompleted();
     });
   }
 
@@ -374,7 +376,7 @@ class _RightPage extends StatelessWidget {
     final body =
         texts.bookFirstPageLoaded ? texts.bookFirstPage : texts.pageUnavailable;
     final satchel = ArtifactsState.instance;
-    final showNext = satchel.gatherMode && !satchel.allGathered;
+    final showNext = satchel.gatherMode && !StoreroomState.instance.canContinue;
 
     return Stack(
       children: [

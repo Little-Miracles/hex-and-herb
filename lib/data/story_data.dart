@@ -12,6 +12,8 @@ class SpeakerAnchor {
     required this.y,
     required this.side,
     required this.color,
+    this.faceW = 0,
+    this.faceH = 0,
   });
 
   /// True: x/y are fractions of the square backdrop; false: of the screen.
@@ -19,9 +21,17 @@ class SpeakerAnchor {
   final double x;
   final double y;
 
-  /// 'left', 'right' or 'above'.
+  /// 'left', 'right', 'above' or 'player' (bottom centre, tail down).
   final String side;
+
+  /// Rim colour of the bubble.
   final Color color;
+
+  /// The speaker's face as fractions of the screen height (0 = none).
+  final double faceW;
+  final double faceH;
+
+  bool get isPlayer => side == 'player';
 }
 
 /// Loads the crossroads story texts and speaker anchors from
@@ -36,12 +46,16 @@ class StoryData {
   List<String> _spellLines = const [];
   List<String> _decoys = const [];
   Map<String, SpeakerAnchor> _speakers = const {};
+  Map<String, int> _pauses = const {};
   bool _loaded = false;
 
   bool get loaded => _loaded;
   String get spellHeading => _spellHeading;
   List<String> get spellLines => _spellLines;
   List<String> get decoys => _decoys;
+
+  /// A calm pause between story steps, in milliseconds (data).
+  int pauseMs(String key) => _pauses[key] ?? 1000;
 
   String line(String key) => _dialogue[key] ?? key;
 
@@ -63,6 +77,10 @@ class StoryData {
       _dialogue = {
         for (final e in (story['dialogue'] as Map<String, dynamic>).entries)
           e.key: e.value.toString(),
+      };
+      _pauses = {
+        for (final e in ((story['pauses_ms'] as Map<String, dynamic>?) ?? const {}).entries)
+          e.key: (e.value as num).toInt(),
       };
       final spell = story['spell'] as Map<String, dynamic>;
       _spellHeading = spell['heading'].toString();
@@ -88,5 +106,7 @@ class StoryData {
         y: (m['y'] as num).toDouble(),
         side: m['side'].toString(),
         color: Color(int.parse(m['color'].toString())),
+        faceW: m['face'] == null ? 0 : (m['face'][0] as num).toDouble(),
+        faceH: m['face'] == null ? 0 : (m['face'][1] as num).toDouble(),
       );
 }

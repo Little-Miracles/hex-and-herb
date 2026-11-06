@@ -15,6 +15,8 @@ final List<String> kPlayersFrames =
     numberedFrames(kCrossroadsDir, 'players_cards', 30);
 final List<String> kTableclothFrames =
     numberedFrames(kCrossroadsDir, 'tablecloth', 37);
+final List<String> kYagaFlyFrames =
+    numberedFrames(kCrossroadsDir, 'yaga_fly', 42);
 final List<String> kPartyFrames = numberedFrames(kIntroDir, 'party', 30);
 final List<String> kGhostFrames = numberedFrames(kIntroDir, 'ghost_fly', 30);
 const String kHandsBook = '$kCrossroadsDir/hands_book.webp';

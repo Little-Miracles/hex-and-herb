@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/story_data.dart';
+import '../game/bubble_layout.dart';
 import '../game/language_state.dart';
 import '../services/translation_service.dart';
 import '../theme.dart';
@@ -46,304 +49,514 @@ List<String> paginateText(
   return pages;
 }
 
-/// A parchment speech bubble (dialogue.md): types out the text, never closes
-/// by itself. Tap while typing shows all text; tap again or the arrow goes on;
-/// the cross closes. Long text is split into pages that fit the space.
-///
-/// On a portrait phone the bubble becomes a strip at the bottom with a small
-/// badge of the speaker. Otherwise it sits beside the speaker, at most ~40% of
-/// the screen wide, with its tail pointing at [anchor].
-class StoryBubble extends StatefulWidget {
-  const StoryBubble({
-    super.key,
+/// One line of talk to show: who speaks and what. [onDone] is called when the
+/// player moves past the last page, the last page's reading time is over, or
+/// the bubble is closed.
+class BubbleEntry {
+  BubbleEntry({
+    required this.id,
     required this.text,
     required this.anchor,
     required this.onDone,
   });
 
+  final int id;
+
   /// English source text (translated on the fly when needed).
   final String text;
   final SpeakerAnchor anchor;
-
-  /// Called when the player moves past the last page or closes the bubble.
   final VoidCallback onDone;
-
-  @override
-  State<StoryBubble> createState() => _StoryBubbleState();
 }
 
-class _StoryBubbleState extends State<StoryBubble> {
-  static const int _maxLines = 4;
-  static const double _fontSize = 20;
-  static const double _lineHeight = 1.25;
-  static const double _hPad = 16;
-  static const double _bodyH = _maxLines * _fontSize * _lineHeight;
-  static const double _bubbleH = _bodyH + 12 + 44; // text + top pad + arrow row
+/// All speech bubbles of a scene (dialogue.md): frosted glass, next to the
+/// speaker with a tail pointing at them, never covering a speaker's face or
+/// each other. When a new bubble appears the older ones glide aside; one that
+/// finds no room shrinks to a "…" chip that reopens on tap.
+class BubbleStage extends StatefulWidget {
+  const BubbleStage({super.key, required this.entries, this.avoid});
 
+  /// Oldest first.
+  final List<BubbleEntry> entries;
+
+  /// Parts of the scene the player taps (plaques, candle) for a screen size;
+  /// bubbles keep off them when there is any other room.
+  final List<Rect> Function(Size screen)? avoid;
+
+  @override
+  State<BubbleStage> createState() => _BubbleStageState();
+}
+
+class _BubbleStageState extends State<BubbleStage> {
+  /// Ids, oldest first. Tapping a chip moves its id to the end (newest).
+  final List<int> _order = [];
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = widget.entries.map((e) => e.id).toSet();
+    _order.removeWhere((i) => !ids.contains(i));
+    for (final e in widget.entries) {
+      if (!_order.contains(e.id)) _order.add(e.id);
+    }
+    final byId = {for (final e in widget.entries) e.id: e};
+
+    return LayoutBuilder(builder: (context, c) {
+      final size = Size(c.maxWidth, c.maxHeight);
+      final phone = size.width / size.height < 0.65;
+      final top = MediaQuery.of(context).padding.top + TopBar.barHeight + 8;
+      final maxW = phone
+          ? math.min(size.width * 0.8, 380.0)
+          : math.min(size.width * 0.40, 380.0);
+
+      final specs = <BubbleSpec>[];
+      final anchors = <int, Offset>{};
+      final faces = <int, Rect>{};
+      for (final id in _order) {
+        final a = byId[id]!.anchor;
+        final p = a.onImage
+            ? CoverMapper(size).toScreen(a.x, a.y)
+            : Offset(a.x * size.width, a.y * size.height);
+        final face = (a.faceW <= 0 || a.faceH <= 0)
+            ? Rect.zero
+            : Rect.fromCenter(
+                center: p,
+                width: a.faceW * size.height,
+                height: a.faceH * size.height);
+        anchors[id] = p;
+        faces[id] = face;
+        specs.add(BubbleSpec(
+          id: id,
+          anchor: p,
+          side: switch (a.side) {
+            'left' => BubbleSide.left,
+            'right' => BubbleSide.right,
+            'player' => BubbleSide.player,
+            _ => BubbleSide.above,
+          },
+          size: Size(maxW, _BubbleView.height),
+          keepOut: face,
+        ));
+      }
+      final slots = layoutBubbles(size, top, specs,
+          avoid: widget.avoid?.call(size) ?? const []);
+
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final id in _order)
+            if (slots[id] != null)
+              _BubbleView(
+                key: ValueKey(id),
+                entry: byId[id]!,
+                rect: slots[id]!.rect,
+                chip: slots[id]!.chip,
+                anchorPoint: anchors[id]!,
+                face: faces[id]!,
+                onReopen: () => setState(() {
+                  _order
+                    ..remove(id)
+                    ..add(id);
+                }),
+              ),
+        ],
+      );
+    });
+  }
+}
+
+enum _TailSide { none, left, right, top, bottom }
+
+class _BubbleView extends StatefulWidget {
+  const _BubbleView({
+    super.key,
+    required this.entry,
+    required this.rect,
+    required this.chip,
+    required this.anchorPoint,
+    required this.face,
+    required this.onReopen,
+  });
+
+  static const int maxLines = 3;
+  static const double fontSize = 19;
+  static const double lineHeight = 1.25;
+  static const double hPad = 16;
+  static const double bodyH = maxLines * fontSize * lineHeight;
+  static const double height = bodyH + 12 + 44;
+
+  final BubbleEntry entry;
+  final Rect rect;
+  final bool chip;
+  final Offset anchorPoint;
+  final Rect face;
+  final VoidCallback onReopen;
+
+  @override
+  State<_BubbleView> createState() => _BubbleViewState();
+}
+
+class _BubbleViewState extends State<_BubbleView> {
   final TypewriterController _typing = TypewriterController();
   int _page = 0;
   String? _finishedKey;
+  String? _timerKey;
+  Timer? _pageTimer;
   bool _closed = false;
+  // Pages shown at the last build, for the timer callback.
+  int _pageCount = 1;
 
   TextStyle get _style => HexColors.inkText(
-        fontSize: _fontSize,
+        fontSize: _BubbleView.fontSize,
         fontWeight: FontWeight.w600,
-        height: _lineHeight,
-      );
+        height: _BubbleView.lineHeight,
+        color: const Color(0xFFEDEFF5),
+      ).copyWith(shadows: const [Shadow(color: Colors.black54, blurRadius: 3)]);
+
+  @override
+  void dispose() {
+    _pageTimer?.cancel();
+    super.dispose();
+  }
 
   void _finish() {
     if (_closed) return;
     _closed = true;
-    widget.onDone();
+    _pageTimer?.cancel();
+    widget.entry.onDone();
   }
 
-  void _onTap(String key, int pageCount) {
-    if (_finishedKey != key) {
-      _typing.completeNow();
-      return;
-    }
-    if (_page < pageCount - 1) {
+  void _next() {
+    if (_closed) return;
+    if (_page < _pageCount - 1) {
       setState(() => _page++);
     } else {
       _finish();
     }
   }
 
+  void _onTap(String key) {
+    if (_finishedKey != key) {
+      _typing.completeNow();
+      return;
+    }
+    _next();
+  }
+
+  /// Each page stays at least 5 s, longer for longer text; then goes on.
+  void _armTimer(String key, String pageText) {
+    if (_timerKey == key) return;
+    _timerKey = key;
+    _pageTimer?.cancel();
+    _pageTimer = Timer(Duration(milliseconds: bubbleDisplayMs(pageText)), () {
+      if (mounted) _next();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final lang = LanguageScope.of(context).language;
+    final color = widget.entry.anchor.color;
     return ValueListenableBuilder<int>(
       valueListenable: TranslationService.instance.revision,
       builder: (context, _, __) {
-        final shown = TranslationService.instance.t(widget.text, lang.code);
-        return LayoutBuilder(builder: (context, c) {
-          final size = Size(c.maxWidth, c.maxHeight);
-          final stripMode = size.width / size.height < 0.65;
-          final layout = stripMode
-              ? _stripLayout(size)
-              : _sideLayout(size, MediaQuery.of(context).padding.top);
-          final textW = layout.rect.width - _hPad * 2 - (stripMode ? 0 : 0);
-          final pages = paginateText(shown, _style, textW, _maxLines);
-          final page = math.min(_page, pages.length - 1);
-          final key = '$page|${pages[page]}';
-          final finished = _finishedKey == key;
+        final shown =
+            TranslationService.instance.t(widget.entry.text, lang.code);
+        final textW = math.max(120.0, widget.rect.width - _BubbleView.hPad * 2 - 28);
+        final pages =
+            paginateText(shown, _style, textW, _BubbleView.maxLines);
+        _pageCount = pages.length;
+        final page = math.min(_page, pages.length - 1);
+        final key = '$page|${pages[page]}';
+        _armTimer(key, pages[page]);
 
-          return TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 220),
-            builder: (context, t, child) => Opacity(opacity: t, child: child),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                IgnorePointer(
-                  child: CustomPaint(
-                    painter: _BubblePainter(
-                      rect: layout.rect,
-                      tip: layout.tip,
-                      tailSide: layout.tailSide,
-                    ),
-                  ),
-                ),
-                if (stripMode)
-                  Positioned(
-                    left: 12,
-                    top: layout.rect.top + (layout.rect.height - 48) / 2,
-                    child: _Badge(color: widget.anchor.color),
-                  ),
-                Positioned.fromRect(
-                  rect: layout.rect,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () => _onTap(key, pages.length),
-                      child: Stack(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                                _hPad, 12, _hPad, 0),
-                            child: SizedBox(
-                              height: _bodyH,
-                              child: ClipRect(
-                                child: TypewriterText(
-                                  key: ValueKey(key),
-                                  text: pages[page],
-                                  controller: _typing,
-                                  style: _style,
-                                  onFinished: () {
-                                    if (mounted) {
-                                      setState(() => _finishedKey = key);
-                                    }
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            right: 4,
-                            bottom: 0,
-                            child: _BubbleButton(
-                              icon: Icons.play_arrow_rounded,
-                                              visible: finished,
-                              onTap: () => _onTap(key, pages.length),
-                            ),
-                          ),
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: _BubbleButton(
-                              icon: Icons.close,
-                              visible: true,
-                              onTap: _finish,
-                            ),
-                          ),
+        return TweenAnimationBuilder<Rect?>(
+          tween: RectTween(end: widget.rect),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          builder: (context, animated, _) {
+            final rect = animated ?? widget.rect;
+            if (widget.chip) return _chip(rect, color);
+            return _bubble(rect, color, key, pages, page);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _chip(Rect rect, Color color) => Positioned.fromRect(
+        rect: rect,
+        child: Semantics(
+          button: true,
+          label: 'Show speech',
+          child: GestureDetector(
+            onTap: widget.onReopen,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                color: Colors.black54,
+                border: Border.all(color: color, width: 1.5),
+              ),
+              child: const Center(
+                child: Icon(Icons.more_horiz, color: Color(0xFFEDEFF5)),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _bubble(
+      Rect rect, Color color, String key, List<String> pages, int page) {
+    final tail = _tailSide(rect);
+    final tip = _tip(rect, tail);
+    final finished = _finishedKey == key;
+    final player = widget.entry.anchor.isPlayer;
+    return Positioned.fill(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 220),
+        builder: (context, t, child) => Opacity(opacity: t, child: child),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Frosted glass: blur what is behind the bubble shape.
+            IgnorePointer(
+              child: ClipPath(
+                clipper: _BubbleClipper(rect, tip, tail),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withOpacity(0.20),
+                          Colors.black.withOpacity(0.34),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          );
-        });
-      },
+            IgnorePointer(
+              child: CustomPaint(
+                painter: _RimPainter(rect, tip, tail, color),
+              ),
+            ),
+            Positioned.fromRect(
+              rect: rect,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => _onTap(key),
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                            _BubbleView.hPad + (player ? 8 : 0),
+                            12,
+                            _BubbleView.hPad + 28,
+                            0),
+                        child: SizedBox(
+                          height: _BubbleView.bodyH,
+                          child: ClipRect(
+                            child: TypewriterText(
+                              key: ValueKey(key),
+                              text: pages[page],
+                              controller: _typing,
+                              style: _style,
+                              onFinished: () {
+                                if (mounted) {
+                                  setState(() => _finishedKey = key);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 4,
+                        bottom: 0,
+                        child: _BubbleButton(
+                          icon: Icons.play_arrow_rounded,
+                          visible: finished,
+                          onTap: _next,
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: _BubbleButton(
+                          icon: Icons.close,
+                          visible: true,
+                          onTap: _finish,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (player)
+              Positioned(
+                left: rect.left - 6,
+                top: rect.top - 10,
+                child: const _BookEmblem(),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
-  _BubbleLayout _stripLayout(Size size) {
-    final rect = Rect.fromLTWH(
-      76,
-      size.height - _bubbleH - 16,
-      size.width - 76 - 12,
-      _bubbleH,
-    );
-    return _BubbleLayout(rect, null, _TailSide.none);
+  /// Which side of the bubble the tail leaves from, toward the speaker.
+  _TailSide _tailSide(Rect rect) {
+    final a = widget.anchorPoint;
+    if (widget.entry.anchor.isPlayer) return _TailSide.bottom;
+    final face = widget.face.isEmpty ? Rect.fromLTWH(a.dx, a.dy, 0, 0) : widget.face;
+    if (face.left >= rect.right) return _TailSide.right;
+    if (face.right <= rect.left) return _TailSide.left;
+    if (face.top >= rect.bottom) return _TailSide.bottom;
+    if (face.bottom <= rect.top) return _TailSide.top;
+    return _TailSide.none;
   }
 
-  _BubbleLayout _sideLayout(Size size, double safeTop) {
-    final a = widget.anchor;
-    final Offset p = a.onImage
-        ? CoverMapper(size).toScreen(a.x, a.y)
-        : Offset(a.x * size.width, a.y * size.height);
-    final maxW = math.min(size.width * 0.40, 380.0);
-    const minW = 220.0;
-    const gap = 28.0;
-    final topLimit = safeTop + TopBar.barHeight + 8;
-    final bottomLimit = size.height - 12;
-    double left, top;
-    double width;
-    _TailSide tail;
-    Offset tip;
-    switch (a.side) {
-      case 'left':
-        width = (p.dx - gap - 8).clamp(minW, maxW);
-        left = math.max(8.0, p.dx - gap - width);
-        top = (p.dy - _bubbleH / 2)
-            .clamp(topLimit, math.max(topLimit, bottomLimit - _bubbleH));
-        tail = _TailSide.right;
-        tip = Offset(p.dx - 6, p.dy);
-      case 'right':
-        left = math.min(p.dx + gap, size.width - 8 - minW);
-        width = (size.width - 8 - left).clamp(minW, maxW);
-        top = (p.dy - _bubbleH / 2)
-            .clamp(topLimit, math.max(topLimit, bottomLimit - _bubbleH));
-        tail = _TailSide.left;
-        tip = Offset(p.dx + 6, p.dy);
-      default: // above
-        width = maxW.clamp(minW, size.width - 16);
-        left = (p.dx - width / 2).clamp(8.0, size.width - 8 - width);
-        final bottom = math.min(p.dy - gap, bottomLimit);
-        top = math.max(topLimit, bottom - _bubbleH);
-        tail = _TailSide.bottom;
-        tip = Offset(p.dx, math.min(p.dy - 4, size.height - 4));
+  Offset _tip(Rect rect, _TailSide side) {
+    final a = widget.anchorPoint;
+    final f = widget.face;
+    final hasFace = !f.isEmpty;
+    switch (side) {
+      case _TailSide.right:
+        return Offset(hasFace ? f.left + 4 : a.dx - 6, a.dy);
+      case _TailSide.left:
+        return Offset(hasFace ? f.right - 4 : a.dx + 6, a.dy);
+      case _TailSide.bottom:
+        if (widget.entry.anchor.isPlayer) {
+          // The player has no body: the tail points down toward the viewer.
+          return Offset(a.dx, math.min(a.dy, rect.bottom + 30));
+        }
+        return Offset(a.dx, hasFace ? f.top + 4 : a.dy - 4);
+      case _TailSide.top:
+        return Offset(a.dx, hasFace ? f.bottom - 4 : a.dy + 4);
+      case _TailSide.none:
+        return a;
     }
-    return _BubbleLayout(Rect.fromLTWH(left, top, width, _bubbleH), tip, tail);
   }
 }
 
-enum _TailSide { none, left, right, bottom }
-
-class _BubbleLayout {
-  const _BubbleLayout(this.rect, this.tip, this.tailSide);
-  final Rect rect;
-  final Offset? tip;
-  final _TailSide tailSide;
+/// Rounded body plus a tail to [tip], as one path.
+Path _bubblePath(Rect rect, Offset tip, _TailSide side) {
+  final path = Path()
+    ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(18)));
+  const half = 14.0;
+  switch (side) {
+    case _TailSide.right:
+      final y = tip.dy.clamp(rect.top + 24, rect.bottom - 24).toDouble();
+      path.addPolygon([
+        Offset(rect.right - 2, y - half),
+        tip,
+        Offset(rect.right - 2, y + half),
+      ], true);
+    case _TailSide.left:
+      final y = tip.dy.clamp(rect.top + 24, rect.bottom - 24).toDouble();
+      path.addPolygon([
+        Offset(rect.left + 2, y - half),
+        tip,
+        Offset(rect.left + 2, y + half),
+      ], true);
+    case _TailSide.bottom:
+      final x = tip.dx.clamp(rect.left + 28, rect.right - 28).toDouble();
+      path.addPolygon([
+        Offset(x - half, rect.bottom - 2),
+        tip,
+        Offset(x + half, rect.bottom - 2),
+      ], true);
+    case _TailSide.top:
+      final x = tip.dx.clamp(rect.left + 28, rect.right - 28).toDouble();
+      path.addPolygon([
+        Offset(x - half, rect.top + 2),
+        tip,
+        Offset(x + half, rect.top + 2),
+      ], true);
+    case _TailSide.none:
+      break;
+  }
+  return path;
 }
 
-class _BubblePainter extends CustomPainter {
-  const _BubblePainter({
-    required this.rect,
-    required this.tip,
-    required this.tailSide,
-  });
-
+class _BubbleClipper extends CustomClipper<Path> {
+  const _BubbleClipper(this.rect, this.tip, this.side);
   final Rect rect;
-  final Offset? tip;
-  final _TailSide tailSide;
+  final Offset tip;
+  final _TailSide side;
+
+  @override
+  Path getClip(Size size) => _bubblePath(rect, tip, side);
+
+  @override
+  bool shouldReclip(_BubbleClipper old) =>
+      old.rect != rect || old.tip != tip || old.side != side;
+}
+
+/// The thin coloured rim and a soft outer glow.
+class _RimPainter extends CustomPainter {
+  const _RimPainter(this.rect, this.tip, this.side, this.color);
+  final Rect rect;
+  final Offset tip;
+  final _TailSide side;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final body = RRect.fromRectAndRadius(rect, const Radius.circular(18));
-    final path = Path()..addRRect(body);
-    final t = tip;
-    if (t != null && tailSide != _TailSide.none) {
-      const half = 14.0;
-      switch (tailSide) {
-        case _TailSide.right:
-          final y = t.dy.clamp(rect.top + 24, rect.bottom - 24);
-          path.addPolygon([
-            Offset(rect.right - 2, y - half),
-            t,
-            Offset(rect.right - 2, y + half),
-          ], true);
-        case _TailSide.left:
-          final y = t.dy.clamp(rect.top + 24, rect.bottom - 24);
-          path.addPolygon([
-            Offset(rect.left + 2, y - half),
-            t,
-            Offset(rect.left + 2, y + half),
-          ], true);
-        case _TailSide.bottom:
-          final x = t.dx.clamp(rect.left + 28, rect.right - 28);
-          path.addPolygon([
-            Offset(x - half, rect.bottom - 2),
-            t,
-            Offset(x + half, rect.bottom - 2),
-          ], true);
-        case _TailSide.none:
-          break;
-      }
-    }
-    canvas.drawShadow(path, Colors.black, 6, true);
-    canvas.drawPath(path, Paint()..color = HexColors.parchment);
+    final path = _bubblePath(rect, tip, side);
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = const Color(0xFF6B4A2B),
+        ..strokeWidth = 4
+        ..color = color.withOpacity(0.28)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = color.withOpacity(0.95),
     );
   }
 
   @override
-  bool shouldRepaint(_BubblePainter old) =>
-      old.rect != rect || old.tip != tip || old.tailSide != tailSide;
+  bool shouldRepaint(_RimPainter old) =>
+      old.rect != rect ||
+      old.tip != tip ||
+      old.side != side ||
+      old.color != color;
 }
 
-/// Small round portrait stand-in of the speaker for the phone strip.
-class _Badge extends StatelessWidget {
-  const _Badge({required this.color});
-  final Color color;
+/// A small glowing book: "this is me" for the player's bubble.
+class _BookEmblem extends StatelessWidget {
+  const _BookEmblem();
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 48,
-        height: 48,
+        width: 30,
+        height: 30,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: color,
-          border: Border.all(color: HexColors.parchment, width: 2),
+          color: const Color(0xFF2A2140),
+          border: Border.all(color: HexColors.goldenGlow, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: HexColors.goldenGlow.withOpacity(0.7),
+              blurRadius: 12,
+              spreadRadius: 1,
+            ),
+          ],
         ),
+        child: const Icon(Icons.menu_book_rounded,
+            size: 18, color: HexColors.goldenGlow),
       );
 }
 
@@ -369,7 +582,7 @@ class _BubbleButton extends StatelessWidget {
           height: 44,
           child: IconButton(
             padding: EdgeInsets.zero,
-            icon: Icon(icon, color: HexColors.ink, size: 24),
+            icon: Icon(icon, color: const Color(0xFFEDEFF5), size: 24),
             onPressed: onTap,
           ),
         ),

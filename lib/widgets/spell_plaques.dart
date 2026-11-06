@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -7,11 +9,17 @@ import '../theme.dart';
 import 'spell_line_text.dart';
 import 'top_bar.dart';
 
-/// The 7 spell plaques: parchment strips (at least 44 px high) in the LOWER
-/// half of the screen only, so the waking crossroads above stays visible.
-/// Wide screens use two columns on either side of the candle; a portrait phone
-/// uses one column with the candle at its right edge.
-/// Correct lines glow and fly up; a wrong one flashes dull and shakes.
+/// Top edge of the plaque area: the LOWER half of the screen only, so the
+/// waking crossroads above stays visible. The phone candle and scroll button
+/// sit just above this line.
+double spellPlaquesTop(Size screen, double safeTop) =>
+    math.max(screen.height * 0.5, safeTop + TopBar.barHeight + 8);
+
+/// The 7 spell plaques: frosted-glass strips (at least 44 px high, like the
+/// speech bubbles) in the LOWER half of the screen only. Wide screens use two
+/// columns on either side of the candle; a portrait phone uses one full-width
+/// column (the candle and scroll button sit above it).
+/// Correct lines glow gold and fly up; a wrong one flashes red and shakes.
 class SpellPlaques extends StatelessWidget {
   const SpellPlaques({
     super.key,
@@ -43,8 +51,8 @@ class SpellPlaques extends StatelessWidget {
   final Widget banner;
   final bool showBanner;
 
-  /// Width kept free for the candle (centre on wide screens, right edge on a
-  /// portrait phone).
+  /// Width kept free for the candle in the middle of a wide screen. Not used
+  /// on a portrait phone, where the candle sits above the plaques.
   final double candleSlot;
 
   @override
@@ -52,11 +60,16 @@ class SpellPlaques extends StatelessWidget {
     return Positioned.fill(child: LayoutBuilder(builder: (context, c) {
       final phone = c.maxWidth / c.maxHeight < 0.65;
       final safeTop = MediaQuery.of(context).padding.top;
-      final top = math.max(c.maxHeight * 0.5, safeTop + TopBar.barHeight + 8);
+      final top = spellPlaquesTop(Size(c.maxWidth, c.maxHeight), safeTop);
       final fontSize = phone ? 16.0 : (c.maxWidth < 900 ? 17.0 : 19.0);
       final shown = game.shown;
 
-      Widget plaque(int i) => Padding(
+      // A used plaque flies up, then its slot collapses so the rest slide
+      // together (no empty plaque is left).
+      Widget plaque(int i) => _PlaqueSlot(
+            key: ValueKey('${game.attempt}-$i'),
+            done: game.isDone(i),
+            child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: _Plaque(
               index: i,
@@ -69,7 +82,7 @@ class SpellPlaques extends StatelessWidget {
               shake: shake,
               onTap: () => onTap(i),
             ),
-          );
+          ));
 
       Widget column(Iterable<int> indexes) =>
           Column(mainAxisSize: MainAxisSize.min, children: [
@@ -78,10 +91,7 @@ class SpellPlaques extends StatelessWidget {
 
       final all = List<int>.generate(shown.length, (i) => i);
       final Widget body = phone
-          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: column(all)),
-              SizedBox(width: candleSlot),
-            ])
+          ? column(all)
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: column(all.take(4))),
               SizedBox(width: candleSlot),
@@ -109,6 +119,62 @@ class SpellPlaques extends StatelessWidget {
       );
     }));
   }
+}
+
+/// Keeps a plaque's place until it has flown away, then collapses its height
+/// (animated). If the plaque comes back (a wrong tap steps the spell back) the
+/// slot opens again.
+class _PlaqueSlot extends StatefulWidget {
+  const _PlaqueSlot({super.key, required this.done, required this.child});
+
+  final bool done;
+  final Widget child;
+
+  @override
+  State<_PlaqueSlot> createState() => _PlaqueSlotState();
+}
+
+class _PlaqueSlotState extends State<_PlaqueSlot> {
+  static const Duration _flight = Duration(milliseconds: 650);
+  Timer? _timer;
+  bool _collapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _collapsed = widget.done;
+  }
+
+  @override
+  void didUpdateWidget(_PlaqueSlot old) {
+    super.didUpdateWidget(old);
+    if (widget.done == old.done) return;
+    _timer?.cancel();
+    if (widget.done) {
+      _timer = Timer(_flight, () {
+        if (mounted) setState(() => _collapsed = true);
+      });
+    } else {
+      setState(() => _collapsed = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+        alignment: Alignment.topCenter,
+        clipBehavior: Clip.none, // keep the glow and shadow of the plaque
+        child: _collapsed
+            ? const SizedBox(width: double.infinity, height: 0)
+            : widget.child,
+      );
 }
 
 class _Plaque extends StatelessWidget {
@@ -157,7 +223,7 @@ class _Plaque extends StatelessWidget {
             child: _PlaqueBody(
               item: item,
               glow: done,
-              dull: wrong,
+              wrong: wrong,
               fontSize: fontSize,
               onTap: onTap,
             ),
@@ -172,54 +238,90 @@ class _PlaqueBody extends StatelessWidget {
   const _PlaqueBody({
     required this.item,
     required this.glow,
-    required this.dull,
+    required this.wrong,
     required this.fontSize,
     required this.onTap,
   });
 
   final SpellItem item;
   final bool glow;
-  final bool dull;
+  final bool wrong;
   final double fontSize;
   final VoidCallback onTap;
 
+  static const double _radius = 12;
+
   @override
   Widget build(BuildContext context) {
-    final colors = dull
-        ? const [Color(0xFF9A948A), Color(0xFF7C766C)]
-        : const [Color(0xFFF7E9C9), Color(0xFFE0CB9C)];
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            gradient: LinearGradient(
-              colors: colors,
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-            border: Border.all(color: const Color(0xFF6B4A2B), width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: glow
-                    ? HexColors.goldenGlow.withOpacity(0.9)
-                    : Colors.black.withOpacity(0.45),
-                blurRadius: glow ? 22 : 8,
-                spreadRadius: glow ? 4 : 0,
+    final rim = glow
+        ? HexColors.goldenGlow
+        : wrong
+            ? const Color(0xFFFF5A4D)
+            : HexColors.silver.withOpacity(0.55);
+    final shape = BorderRadius.circular(_radius);
+    // The gold glow sits behind the glass; no dark shadow, because it would
+    // show through the translucent panel.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: shape,
+        boxShadow: glow
+            ? [
+                BoxShadow(
+                  color: HexColors.goldenGlow.withOpacity(0.85),
+                  blurRadius: 22,
+                  spreadRadius: 3,
+                ),
+              ]
+            : const [],
+      ),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: shape,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  (glow
+                          ? HexColors.goldenGlow
+                          : wrong
+                              ? const Color(0xFFFF3B30)
+                              : Colors.white)
+                      .withOpacity(glow || wrong ? 0.42 : 0.20),
+                  (wrong ? const Color(0xFF7A0F0A) : Colors.black)
+                      .withOpacity(glow ? 0.20 : 0.34),
+                ],
               ),
-            ],
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Center(
-                child: SpellLineText(
-                  english: item.text,
-                  style: HexColors.inkText(fontSize: fontSize, fontWeight: FontWeight.w700),
+              border: Border.all(color: rim, width: glow || wrong ? 1.8 : 1.2),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: shape,
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Center(
+                      child: SpellLineText(
+                        english: item.text,
+                        hintColor: HexColors.silverMid,
+                        style: TextStyle(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w700,
+                          color: HexColors.silverBright,
+                          shadows: const [
+                            Shadow(color: Colors.black54, blurRadius: 3),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

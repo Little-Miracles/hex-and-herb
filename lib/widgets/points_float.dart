@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../game/journal_state.dart';
 import '../theme.dart';
+import 'top_bar.dart';
 
-/// Shows a small "+10" (etc.) that floats up and fades whenever the journal
-/// awards points. Meant to sit on top of the book button; it never takes taps.
+/// Shows a big golden "+10" (etc.) whenever the journal awards points. It
+/// floats up from the centre-top of the screen and fades. It lives in the root
+/// overlay, so it sits above the scene and the book, and never takes taps.
+/// Kept inside the book button only as the listener (one per screen).
 class PointsFloat extends StatefulWidget {
   const PointsFloat({super.key});
 
@@ -13,7 +16,8 @@ class PointsFloat extends StatefulWidget {
 }
 
 class _PointsFloatState extends State<PointsFloat> {
-  final List<PointsAward> _active = [];
+  /// Awards already on screen, so two listeners never show the same one twice.
+  static final Set<int> _shown = {};
 
   @override
   void initState() {
@@ -29,42 +33,42 @@ class _PointsFloatState extends State<PointsFloat> {
 
   void _onAward() {
     final award = JournalState.instance.lastAward.value;
-    if (award == null || !mounted) return;
-    setState(() => _active.add(award));
-  }
-
-  void _remove(PointsAward award) {
-    if (mounted) setState(() => _active.remove(award));
+    if (award == null || !mounted || !_shown.add(award.serial)) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => PointsRise(
+        points: award.points,
+        onDone: () {
+          entry.remove();
+          entry.dispose();
+        },
+      ),
+    );
+    overlay.insert(entry);
   }
 
   @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (final a in _active)
-            _Rise(key: ValueKey(a.serial), award: a, onDone: () => _remove(a)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-class _Rise extends StatefulWidget {
-  const _Rise({super.key, required this.award, required this.onDone});
+/// The floating number itself: starts centre-top just below the top bar, rises
+/// and fades.
+class PointsRise extends StatefulWidget {
+  const PointsRise({super.key, required this.points, required this.onDone});
 
-  final PointsAward award;
+  final int points;
   final VoidCallback onDone;
 
   @override
-  State<_Rise> createState() => _RiseState();
+  State<PointsRise> createState() => _PointsRiseState();
 }
 
-class _RiseState extends State<_Rise> with SingleTickerProviderStateMixin {
+class _PointsRiseState extends State<PointsRise>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: const Duration(milliseconds: 2200),
   )..forward().whenComplete(widget.onDone);
 
   @override
@@ -75,32 +79,48 @@ class _RiseState extends State<_Rise> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, __) {
-        final t = _c.value;
-        // Starts a little below the book button and floats up toward it,
-        // fading out in the last third.
-        final opacity = t < 0.65 ? 1.0 : (1 - (t - 0.65) / 0.35).clamp(0.0, 1.0);
-        return Positioned(
-          right: 4,
-          top: 78 - 38 * Curves.easeOut.transform(t),
-          child: Opacity(
-            opacity: opacity,
-            child: Text(
-              '+${widget.award.points}',
-              style: HexColors.inkText(
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                color: HexColors.goldenGlow,
-              ).copyWith(shadows: const [
-                Shadow(color: Colors.black, blurRadius: 6),
-                Shadow(color: Colors.black, blurRadius: 2),
-              ]),
+    final top = MediaQuery.of(context).padding.top + TopBar.barHeight + 12;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          final opacity =
+              t < 0.6 ? 1.0 : (1 - (t - 0.6) / 0.4).clamp(0.0, 1.0);
+          // Pops in slightly, then rises about 80 px.
+          final pop = t < 0.12 ? 0.6 + 0.4 * (t / 0.12) : 1.0;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: Transform.translate(
+              offset: Offset(0, top + 90 * (1 - Curves.easeOut.transform(t))),
+              child: Opacity(
+                opacity: opacity,
+                child: Transform.scale(
+                  scale: pop,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Text(
+                      '+${widget.points}',
+                      style: HexColors.inkText(
+                        fontSize: 56,
+                        fontWeight: FontWeight.w900,
+                        color: HexColors.goldenGlow,
+                      ).copyWith(
+                        decoration: TextDecoration.none,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 10),
+                          Shadow(color: Colors.black, blurRadius: 3),
+                          Shadow(color: Colors.black, offset: Offset(2, 2)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
