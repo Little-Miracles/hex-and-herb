@@ -1,0 +1,14 @@
+# Tasks: crossroads-intro-and-spell
+
+- [x] 1. Data: `crossroads_story.json`, `intro_speakers.json`, loaders, pubspec asset folders
+- [x] 2. Spell logic `SpellGame` + `SpellProgress`
+- [x] 3. Property tests for the spell logic
+- [x] 4. Helpers: frame lists, preload, evict, `CoverFrames`, `CoverMapper`
+- [x] 5. Effects: ghost flight, drop and ripples, veil fold
+- [x] 6. `StoryBubble` with paging (dialogue.md)
+- [x] 7. `CandleTimer`, `SpellPlaques`, `SpellLineText`
+- [x] 8. Rewrite `IntroScreen` as the new step script (footprints and owl kept)
+- [x] 9. Book: "The spell" on the Tonight tab
+- [x] 10. `CrossroadsScreen`: last players frame, data-driven positions, code-drawn signposts and pumpkin, pull-back zoom
+- [x] 11. `flutter analyze`, `flutter test`, `flutter build web --release`
+- [ ] 12. Manual playthrough in Chrome (laptop and phone portrait) by the author

@@ -1,16 +1,31 @@
+// The async story checks `mounted` and `_skipped` (see `_go`) before every
+// use of `context`; the lint cannot see through that helper.
+// ignore_for_file: use_build_context_synchronously
+
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/scheduler.dart';
 
 import '../data/dialogue_service.dart';
+import '../data/story_data.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
+import '../game/frame_cache.dart';
+import '../game/spell_game.dart';
+import '../game/spell_progress.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/frame_animation.dart';
-import '../widgets/globe_button.dart';
+import '../widgets/book_button.dart';
+import '../widgets/candle_timer.dart';
+import '../widgets/cover_frames.dart';
+import '../widgets/intro_effects.dart';
+import '../widgets/spell_plaques.dart';
+import '../widgets/story_bubble.dart';
+import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
+import 'crossroads_screen.dart';
 
 // ── Firefly data ─────────────────────────────────────────────────────────────
 const List<_FireflyDef> _kFireflies = [
@@ -44,12 +59,6 @@ final TweenSequence<double> _kOwlOpacity = TweenSequence([
   TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0), weight: 18),
 ]);
 
-// ── Party frames (party_01 … party_30) ───────────────────────────────────────
-final List<String> _kPartyFrames = List.generate(
-  30,
-  (i) => 'assets/images/intro/party_${(i + 1).toString().padLeft(2, '0')}.webp',
-);
-
 // ── Glowing footprints ───────────────────────────────────────────────────────
 /// The eight step times (seconds) of footsteps.mp3, so a footprint appears on
 /// each step even when the sound is muted. Mirrors STEP_TIMES in
@@ -68,16 +77,25 @@ const double _kFootShrink    = 0.78;  // each next print is 0.78x the previous
 const double _kFootFadeInMs  = 150.0; // quick fade in
 const double _kFootFadeOutMs = 1600.0;// slow fade out
 
-/// Sequential steps of the intro cinematic.
+/// Steps of the intro story. Each step preloads its frames before it starts.
 enum IntroStep {
-  darkness,    // black screen + footsteps audio (5000 ms)
-  ghostReveal, // ghost fades in (1000 ms)
-  sceneReveal, // crossroads bg fades in (2000 ms)
-  party,       // party_01–30 plays once at 6 fps (~5 s) → fadeToPath
-  fadeToPath,  // 500 ms fade-out → CrossroadsScreen
+  darkness, // black screen, footsteps, glowing footprints, owl
+  ghost,    // the ghost flies in, loops and flies away into the footprints
+  ripples,  // a drop falls; rings clear the dark until the crossroads shows
+  arrival,  // the player speaks
+  spell,    // the candle spell game
+  veil,     // the scene folds like an accordion
+  cards,    // the Dragon and the Forest Keeper play cards (loop)
+  party,    // they jump up and wave
+  noticed,  // Dragon and Forest Keeper speak
+  hands,    // the player lifts the book and speaks
+  tablecloth, // the book falls, Baba Yaga's tablecloth drops on the stump
 }
 
-/// Cinematic intro: darkness → ghost reveal → scene reveal → party → crossroads.
+const String _kWake1 = '$kCrossroadsDir/crossroads_wake_01.webp';
+
+/// Cinematic intro: darkness, ghost guide, ripples, the spell game, the veil,
+/// the card players, the tablecloth, then the crossroads.
 class IntroScreen extends StatefulWidget {
   const IntroScreen({super.key});
 
@@ -85,152 +103,404 @@ class IntroScreen extends StatefulWidget {
   State<IntroScreen> createState() => _IntroScreenState();
 }
 
+class _BubbleRequest {
+  _BubbleRequest(this.id, this.speaker, this.text, this.done);
+  final int id;
+  final String speaker;
+  final String text;
+  final Completer<void> done;
+}
+
 class _IntroScreenState extends State<IntroScreen>
     with TickerProviderStateMixin {
   IntroStep _step = IntroStep.darkness;
 
-  late final AnimationController _ghostFade; // 0→1, 1000 ms
-  late final AnimationController _sceneFade; // 0→1, 2000 ms
-  late final AnimationController _exitFade;  // 1→0,  500 ms
-  late final AnimationController _ambient;   // repeating 4 s — fireflies
-  late final AnimationController _owlBlink;  // forward-once, 950 ms
+  late final AnimationController _ambient;    // repeating 4 s: fireflies, float
+  late final AnimationController _flicker;    // repeating 1 s: candle flame
+  late final AnimationController _owlBlink;
   late final Animation<double>   _owlOpacity;
-  late final AnimationController _footsteps; // darkness clock, 5000 ms
+  late final AnimationController _footsteps;  // darkness clock, 5000 ms
+  late final AnimationController _ghost;      // 2.2 s
+  late final AnimationController _ripple;     // 3 s
+  late final AnimationController _veil;       // 2.5 s
+  late final AnimationController _handsRise;  // 1.2 s
+  late final AnimationController _handsDrop;  // 0.9 s
+  late final AnimationController _clothFade;  // 0.3 s
+  late final AnimationController _shake;      // 0.45 s, wrong tap
+  late final Ticker _candleTicker;
 
-  Timer? _darknessTimer;
   Timer? _owlShowTimer;
-  Timer? _owlHideTimer;
+  Timer? _frameTimer;
+  Timer? _wrongTimer;
 
   AudioState? _audioState;
+  int _oldCacheBytes = 0;
+  bool _skipped = false;
+
+  // Preloading (one future per step, started a step ahead).
+  Future<void>? _ghostPre;
+  Future<void>? _wakePre;
+  Future<void>? _playersPre;
+  Future<void>? _partyPre;
+  Future<void>? _clothPre;
+
+  // Speech bubble.
+  _BubbleRequest? _bubble;
+  int _bubbleId = 0;
+
+  // Spell game.
+  SpellGame? _game;
+  final ValueNotifier<double> _candle = ValueNotifier<double>(1);
+  final ValueNotifier<int> _wakeFrame = ValueNotifier<int>(1);
+  int _wakeTarget = 1;
+  int? _wrongIndex;
+  bool _burning = false;
+  bool _loading = false;
+  bool _wakeReady = false;
+  Duration _lastTick = Duration.zero;
+  Completer<void>? _spellWon;
+
+  bool get _go => mounted && !_skipped;
 
   @override
   void initState() {
     super.initState();
 
-    _ghostFade = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    )..addStatusListener(_onGhostFadeStatus);
-
-    _sceneFade = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..addStatusListener(_onSceneFadeStatus);
-
-    _exitFade = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-      value: 1.0,
-    )..addStatusListener(_onExitFadeStatus);
-
     _ambient = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 4000),
-    )..repeat();
-
+      vsync: this, duration: const Duration(milliseconds: 4000))
+      ..repeat();
+    _flicker = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1000))
+      ..repeat();
     _owlBlink = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 950),
-    );
+      vsync: this, duration: const Duration(milliseconds: 950));
     _owlOpacity = _kOwlOpacity.animate(_owlBlink);
-
-    // Runs across the whole darkness step; its value * 5000 is the elapsed
-    // milliseconds used to time and fade the footprints.
     _footsteps = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 5000),
-    );
+      vsync: this, duration: const Duration(milliseconds: 5000));
+    _ghost = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2200));
+    _ripple = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 3000));
+    _veil = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2500));
+    _handsRise = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1200));
+    _handsDrop = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+    _clothFade = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 300));
+    _shake = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 450));
+    _candleTicker = createTicker(_onCandleTick);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _enterDarkness());
+    // Many 1024 px frames are alive during the spell: allow a bigger cache for
+    // the length of the intro (frames are evicted again step by step).
+    final cache = PaintingBinding.instance.imageCache;
+    _oldCacheBytes = cache.maximumSizeBytes;
+    cache.maximumSizeBytes = 400 * 1024 * 1024;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
-  // ── State machine ──────────────────────────────────────────────────────────
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audioState = AudioStateScope.of(context);
+  }
 
-  void _enterDarkness() {
-    AudioService.instance
-        .play('assets/audio/footsteps.mp3', _audioState!)
-        .ignore();
+  // ── Helpers ────────────────────────────────────────────────────────────────
 
-    // Glowing footprints walk away on the same timing as the audio, so they
-    // appear whether or not the sound is muted.
+  void _sound(String name) {
+    final state = _audioState;
+    if (state == null || !_go) return;
+    AudioService.instance.play('assets/audio/$name.mp3', state).ignore();
+  }
+
+  Future<void> _wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+
+  Future<void> _play(AnimationController c) async {
+    try {
+      await c.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      // Disposed (skip or leaving): the caller checks _go.
+    }
+  }
+
+  void _enter(IntroStep step) {
+    if (!_go) return;
+    setState(() => _step = step);
+  }
+
+  Future<void> _say(String speaker, String key) async {
+    if (!_go) return;
+    final done = Completer<void>();
+    setState(() => _bubble = _BubbleRequest(
+        ++_bubbleId, speaker, StoryData.instance.line(key), done));
+    await done.future;
+    if (_go) await _wait(150);
+  }
+
+  void _bubbleClosed(_BubbleRequest request) {
+    if (!mounted || _bubble?.id != request.id) return;
+    setState(() => _bubble = null);
+    if (!request.done.isCompleted) request.done.complete();
+  }
+
+  // ── The story ──────────────────────────────────────────────────────────────
+
+  Future<void> _run() async {
+    await StoryData.instance.load();
+    if (!_go) return;
+
+    // Start loading the ghost while the player walks in the dark.
+    _ghostPre = preloadFrames(context, [...kGhostFrames, _kWake1]);
+    _wakePre = _ghostPre!.then((_) {
+      if (!mounted || _skipped) return null;
+      return preloadFrames(context, kWakeFrames);
+    }).then((_) => _wakeReady = true);
+
+    // 1. Darkness, footsteps, footprints, owl: unchanged.
+    _sound('footsteps');
     _footsteps.forward(from: 0.0);
-
-    _darknessTimer = Timer(const Duration(milliseconds: 5000), () {
-      if (!mounted) return;
-      _advance(IntroStep.ghostReveal);
-    });
-
     _owlShowTimer = Timer(const Duration(milliseconds: 2150), () {
-      if (!mounted) return;
-      _owlBlink.forward(from: 0.0);
+      if (_go) _owlBlink.forward(from: 0.0);
     });
+    await _wait(5000);
+    if (!_go) return;
+
+    // 2. Ghost guide.
+    await _ghostPre;
+    if (!_go) return;
+    _enter(IntroStep.ghost);
+    _sound('ghost_whoosh');
+    await _play(_ghost);
+    if (!_go) return;
+
+    // 3. Drop and ripples.
+    _enter(IntroStep.ripples);
+    _sound('drop_ripple');
+    await _play(_ripple);
+    if (!_go) return;
+
+    // 4. The player speaks.
+    _enter(IntroStep.arrival);
+    await _say('player', 'player_arrival');
+    if (!_go) return;
+
+    // 5. The spell game.
+    await _runSpell();
+    if (!_go) return;
+
+    // 6. The veil folds.
+    _enter(IntroStep.veil);
+    _sound('veil_shimmer');
+    _partyPre = _playersPre!.then((_) {
+      if (!mounted || _skipped) return null;
+      return preloadFrames(context, kPartyFrames);
+    });
+    await _play(_veil);
+    if (!_go) return;
+    _enter(IntroStep.cards);
+    _sound('cards_shuffle');
+    _clothPre = _partyPre!.then((_) {
+      if (!mounted || _skipped) return null;
+      return preloadFrames(context, [kHandsBook, ...kTableclothFrames]);
+    });
+    await _wait(2800);
+    await _partyPre;
+    if (!_go) return;
+
+    // 7. Noticed: they jump up and wave, then speak.
+    final partyDone = Completer<void>();
+    _partyDone = partyDone;
+    _enter(IntroStep.party);
+    await partyDone.future;
+    if (!_go) return;
+    evictFrames([...kPlayersFrames.take(29), ...kPartyFrames.take(29)]);
+    _enter(IntroStep.noticed);
+    await _say('dragon', 'dragon_noticed');
+    await _say('keeper', 'keeper_noticed');
+    await _clothPre;
+    if (!_go) return;
+    _enter(IntroStep.hands);
+    await _play(_handsRise);
+    await _say('player_hands', 'player_apprentice_1');
+    await _say('player_hands', 'player_apprentice_2');
+    if (!_go) return;
+
+    // 8. Baba Yaga's tablecloth: the book falls, the cloth drops.
+    await _play(_handsDrop);
+    if (!_go) return;
+    final clothDone = Completer<void>();
+    _clothDone = clothDone;
+    _clothFade.forward(from: 0.0);
+    _enter(IntroStep.tablecloth);
+    await clothDone.future;
+    await _say('keeper_close', 'keeper_tablecloth');
+    if (!_go) return;
+
+    // 9. The camera pulls back to the whole crossroads.
+    _goCrossroads(zoom: true);
   }
 
-  void _onGhostFadeStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _advance(IntroStep.sceneReveal);
-  }
+  Completer<void>? _partyDone;
+  Completer<void>? _clothDone;
 
-  void _onSceneFadeStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) {
-      AudioService.instance
-          .play('assets/audio/crowd_laughter.mp3', _audioState!)
-          .ignore();
-      _advance(IntroStep.party);
+  // ── The spell game ─────────────────────────────────────────────────────────
+
+  Future<void> _runSpell() async {
+    final story = StoryData.instance;
+    final game = SpellGame(lines: story.spellLines, decoyPool: story.decoys);
+    _game = game;
+    SpellProgress.instance
+      ..bookShowsSpell = true
+      ..attempts = game.attempt;
+
+    if (!_wakeReady) {
+      setState(() => _loading = true);
+      await _wakePre;
+      if (!_go) return;
+      setState(() => _loading = false);
     }
+
+    _wakeFrame.value = 1;
+    _wakeTarget = 1;
+    _candle.value = 1;
+    _spellWon = Completer<void>();
+    _enter(IntroStep.spell);
+    _lastTick = Duration.zero;
+    _candleTicker.start();
+    _frameTimer = Timer.periodic(
+        const Duration(milliseconds: 125), (_) => _stepWakeFrame());
+
+    await _spellWon!.future;
+    if (!mounted || _skipped) return;
+
+    // Hold the red moon for a moment while the next scene loads.
+    evictFrames(kWakeFrames.take(39));
+    _playersPre = preloadFrames(context, kPlayersFrames);
+    await _wait(1800);
+    await _playersPre;
+    _frameTimer?.cancel();
+    _candleTicker.stop();
   }
 
-  void _onExitFadeStatus(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed) {
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, Routes.crossroads);
-    }
-  }
-
-  void _advance(IntroStep next) {
+  /// Moves the shown crossroads frame toward the target, 8 frames a second
+  /// (faster after the candle went out, so the rewind stays short).
+  void _stepWakeFrame() {
     if (!mounted) return;
-    setState(() => _step = next);
-    switch (next) {
-      case IntroStep.ghostReveal:
-        _ghostFade.forward(from: 0.0);
-      case IntroStep.sceneReveal:
-        _sceneFade.forward(from: 0.0);
-      case IntroStep.party:
-        break; // FrameAnimationWidget.onComplete drives the next advance
-      case IntroStep.fadeToPath:
-        _exitFade.reverse(from: 1.0);
-      case IntroStep.darkness:
+    final diff = _wakeTarget - _wakeFrame.value;
+    if (diff == 0) return;
+    final step = math.max(1, diff.abs() ~/ 8);
+    _wakeFrame.value += diff.sign * math.min(step, diff.abs());
+  }
+
+  void _onCandleTick(Duration elapsed) {
+    final game = _game;
+    if (game == null || _burning) return;
+    final dt = (elapsed - _lastTick).inMilliseconds;
+    _lastTick = elapsed;
+    game.tick(dt);
+    _candle.value = game.candleFraction;
+    if (game.burnedOut) _onBurnout();
+  }
+
+  void _onPlaque(int index) {
+    final game = _game;
+    if (game == null || _burning || _step != IntroStep.spell) return;
+    switch (game.tap(index)) {
+      case SpellTap.correct:
+        _sound('spell_line_${game.progress}');
+        _wakeTarget = game.frameIndex;
+        _candle.value = game.candleFraction;
+        setState(() {});
+        if (game.won && !(_spellWon?.isCompleted ?? true)) {
+          _spellWon!.complete();
+        }
+      case SpellTap.wrong:
+        _sound('spell_wrong');
+        _wakeTarget = game.frameIndex;
+        _candle.value = game.candleFraction;
+        _wrongTimer?.cancel();
+        _shake.forward(from: 0.0);
+        setState(() => _wrongIndex = index);
+        _wrongTimer = Timer(const Duration(milliseconds: 450), () {
+          if (mounted) setState(() => _wrongIndex = null);
+        });
+        if (game.burnedOut) _onBurnout();
+      case SpellTap.ignored:
         break;
     }
   }
 
-  // ── Skip & cleanup ─────────────────────────────────────────────────────────
+  Future<void> _onBurnout() async {
+    final game = _game;
+    if (game == null || _burning) return;
+    _burning = true;
+    _sound('candle_out');
+    _wakeTarget = 1;
+    setState(() {});
+    await _wait(1600);
+    if (!_go) return;
+    game.restart();
+    SpellProgress.instance.attempts = game.attempt;
+    _wakeTarget = game.frameIndex;
+    _candle.value = 1;
+    _lastTick = Duration.zero;
+    _candleTicker.stop();
+    _candleTicker.start();
+    setState(() {
+      _burning = false;
+      _wrongIndex = null;
+    });
+  }
 
-  void _stopAllControllers() {
-    _ghostFade.stop();
-    _sceneFade.stop();
-    _exitFade.stop();
-    _footsteps.stop();
-    _darknessTimer?.cancel();  _darknessTimer = null;
-    _owlShowTimer?.cancel();   _owlShowTimer  = null;
-    _owlHideTimer?.cancel();   _owlHideTimer  = null;
+  // ── Leaving ────────────────────────────────────────────────────────────────
+
+  void _goCrossroads({required bool zoom}) {
+    if (!mounted) return;
+    _skipped = true;
+    _candleTicker.stop();
+    _frameTimer?.cancel();
+    // Keep only what the crossroads needs for its pull-back.
+    evictFrames([
+      ...kWakeFrames,
+      ...kPartyFrames,
+      ...kPlayersFrames.take(29),
+      ...kTableclothFrames.take(36),
+      kHandsBook,
+    ]);
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        settings: const RouteSettings(name: Routes.crossroads),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => CrossroadsScreen(zoomOut: zoom),
+      ),
+    );
   }
 
   void _onSkip() {
-    _stopAllControllers();
-    Navigator.pushReplacementNamed(context, Routes.crossroads);
+    AudioService.instance.stop().ignore();
+    _goCrossroads(zoom: false);
   }
 
   @override
   void dispose() {
-    _ghostFade.dispose();
-    _sceneFade.dispose();
-    _exitFade.dispose();
-    _ambient.dispose();
-    _owlBlink.dispose();
-    _footsteps.dispose();
-    _darknessTimer?.cancel();
+    _skipped = true;
+    for (final c in [
+      _ambient, _flicker, _owlBlink, _footsteps, _ghost, _ripple, _veil,
+      _handsRise, _handsDrop, _clothFade, _shake,
+    ]) {
+      c.dispose();
+    }
+    _candleTicker.dispose();
+    _candle.dispose();
+    _wakeFrame.dispose();
     _owlShowTimer?.cancel();
-    _owlHideTimer?.cancel();
+    _frameTimer?.cancel();
+    _wrongTimer?.cancel();
+    PaintingBinding.instance.imageCache.maximumSizeBytes = _oldCacheBytes;
     super.dispose();
   }
 
@@ -238,79 +508,37 @@ class _IntroScreenState extends State<IntroScreen>
 
   @override
   Widget build(BuildContext context) {
-    _audioState = AudioStateScope.of(context);
+    final safeTop = MediaQuery.of(context).padding.top;
+    final game = _game;
+    final spellOn = _step == IntroStep.spell && game != null;
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: AnimatedBuilder(
-        animation: _exitFade,
-        builder: (context, child) => Opacity(
-          opacity: _exitFade.value,
-          child: child,
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // ── Crossroads bg — fades in during sceneReveal ──────────────
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          _sceneLayer(),
+
+          // Ghost guide.
+          if (_step == IntroStep.ghost)
             AnimatedBuilder(
-              animation: _sceneFade,
-              builder: (_, __) => Opacity(
-                opacity: _sceneFade.value,
-                child: FrameAnimationWidget(
-                  frames: const ['assets/images/intro/crossroads_bg.webp'],
-                  fps: 4,
-                  loop: false,
-                  placeholderColor: HexColors.deepPurple,
-                  placeholderLabel: 'Crossroads Scene',
+              animation: _ghost,
+              builder: (_, __) => GhostFlight(t: _ghost.value),
+            ),
+
+          // Glowing footprints — darkness only.
+          if (_step == IntroStep.darkness)
+            AnimatedBuilder(
+              animation: _footsteps,
+              builder: (_, __) => CustomPaint(
+                painter: _FootprintsPainter(
+                  elapsedMs: _footsteps.value * 5000.0,
                 ),
               ),
             ),
 
-            // ── Ghost — fades in during ghostReveal, stays after ─────────
-            if (_step != IntroStep.darkness)
-              AnimatedBuilder(
-                animation: _ghostFade,
-                builder: (_, __) => Opacity(
-                  opacity: _ghostFade.value,
-                  child: FrameAnimationWidget(
-                    frames: const [
-                      'assets/images/intro/ghost_glow_01.webp',
-                      'assets/images/intro/ghost_glow_02.webp',
-                      'assets/images/intro/ghost_glow_03.webp',
-                      'assets/images/intro/ghost_glow_04.webp',
-                    ],
-                    fps: 6,
-                    loop: false,
-                    placeholderColor: Colors.white,
-                    placeholderLabel: 'Ghost',
-                  ),
-                ),
-              ),
-
-            // ── Party — plays once (30 frames, 6 fps), full-screen cover ─
-            if (_step == IntroStep.party)
-              FrameAnimationWidget(
-                frames: _kPartyFrames,
-                fps: 6,
-                loop: false,
-                fit: BoxFit.cover,
-                onComplete: () => _advance(IntroStep.fadeToPath),
-                placeholderColor: HexColors.ghostGlowDim,
-                placeholderLabel: 'Party Animation',
-              ),
-
-            // ── Glowing footprints — darkness only ───────────────────────
-            if (_step == IntroStep.darkness)
-              AnimatedBuilder(
-                animation: _footsteps,
-                builder: (_, __) => CustomPaint(
-                  painter: _FootprintsPainter(
-                    elapsedMs: _footsteps.value * 5000.0,
-                  ),
-                ),
-              ),
-
-            // ── Fireflies — whole intro ───────────────────────────────────
+          // Fireflies — while the dark is clearing.
+          if (_step.index <= IntroStep.arrival.index)
             AnimatedBuilder(
               animation: _ambient,
               builder: (_, __) => CustomPaint(
@@ -318,42 +546,191 @@ class _IntroScreenState extends State<IntroScreen>
               ),
             ),
 
-            // ── Owl eyes ─────────────────────────────────────────────────
-            AnimatedBuilder(
-              animation: _owlOpacity,
-              builder: (_, __) {
-                final opacity = _owlOpacity.value;
-                if (opacity <= 0.0) return const SizedBox.shrink();
-                return CustomPaint(
-                  painter: _OwlEyesPainter(opacity: opacity),
-                );
-              },
-            ),
+          // Owl eyes.
+          AnimatedBuilder(
+            animation: _owlOpacity,
+            builder: (_, __) {
+              final opacity = _owlOpacity.value;
+              if (opacity <= 0.0) return const SizedBox.shrink();
+              return CustomPaint(painter: _OwlEyesPainter(opacity: opacity));
+            },
+          ),
 
-            // ── Corner controls — top-right ───────────────────────────────
-            const Positioned(
-              top: 8,
-              right: 8,
-              child: CornerControls(),
+          // Spell plaques + candle.
+          if (spellOn) ...[
+            SpellPlaques(
+              game: game,
+              ambient: _ambient,
+              shake: _shake,
+              wrongIndex: _wrongIndex,
+              fadeOut: _burning,
+              onTap: _onPlaque,
             ),
-
-            // ── Skip button — bottom-right ────────────────────────────────
             Positioned(
-              bottom: 16,
-              right: 16,
-              child: TextButton(
-                onPressed: _onSkip,
-                child: Text(
-                  DialogueService.instance.get('intro.skip_button'),
+              left: 0,
+              right: 0,
+              bottom: 8,
+              child: Center(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _candle,
+                  builder: (_, fraction, __) => CandleTimer(
+                    fraction: fraction,
+                    flicker: _flicker,
+                    lit: !_burning,
+                  ),
                 ),
               ),
             ),
           ],
-        ),
+
+          // The player's hands with the book.
+          if (_step == IntroStep.hands || _step == IntroStep.tablecloth)
+            _handsLayer(),
+
+          // Simple loading state while the next frames are decoded.
+          if (_loading)
+            const Center(
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: HexColors.ghostGlow,
+                ),
+              ),
+            ),
+
+          // Speech bubble.
+          if (_bubble != null) _bubbleWidget(_bubble!),
+
+          // Shared top bar: globe + sound (left), book (right).
+          const TopBar(bookButton: BookButton()),
+
+          // Skip — right edge, just under the top bar.
+          Positioned(
+            top: safeTop + TopBar.barHeight,
+            right: 8,
+            child: TextButton(
+              onPressed: _onSkip,
+              child: Text(DialogueService.instance.get('intro.skip_button')),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _bubbleWidget(_BubbleRequest request) => StoryBubble(
+        key: ValueKey(request.id),
+        text: request.text,
+        anchor: StoryData.instance.speaker(request.speaker),
+        onDone: () => _bubbleClosed(request),
+      );
+
+  Widget _sceneLayer() {
+    switch (_step) {
+      case IntroStep.darkness:
+      case IntroStep.ghost:
+        return const SizedBox.shrink();
+      case IntroStep.ripples:
+        return AnimatedBuilder(
+          animation: _ripple,
+          builder: (_, __) => DropRipples(
+            t: _ripple.value,
+            child: const CoverImage(path: _kWake1),
+          ),
+        );
+      case IntroStep.arrival:
+        return const CoverImage(path: _kWake1);
+      case IntroStep.spell:
+        return ValueListenableBuilder<int>(
+          valueListenable: _wakeFrame,
+          builder: (_, frame, __) => CoverImage(path: kWakeFrames[frame - 1]),
+        );
+      case IntroStep.veil:
+        return AnimatedBuilder(
+          animation: _veil,
+          builder: (_, __) => VeilFold(
+            t: _veil.value,
+            from: kWakeFrames.last,
+            to: kPlayersFrames.first,
+          ),
+        );
+      case IntroStep.cards:
+        return CoverFrames(
+          key: const ValueKey('cards'),
+          frames: kPlayersFrames,
+          fps: 6,
+          loop: true,
+        );
+      case IntroStep.party:
+        return CoverFrames(
+          key: const ValueKey('party'),
+          frames: kPartyFrames,
+          fps: 6,
+          onComplete: () {
+            if (!(_partyDone?.isCompleted ?? true)) _partyDone!.complete();
+          },
+        );
+      case IntroStep.noticed:
+      case IntroStep.hands:
+        return CoverImage(path: kPartyFrames.last);
+      case IntroStep.tablecloth:
+        return Stack(fit: StackFit.expand, children: [
+          CoverImage(path: kPartyFrames.last),
+          FadeTransition(
+            opacity: _clothFade,
+            child: CoverFrames(
+              key: const ValueKey('cloth'),
+              frames: kTableclothFrames,
+              fps: 8,
+              onComplete: () {
+                if (!(_clothDone?.isCompleted ?? true)) _clothDone!.complete();
+              },
+            ),
+          ),
+        ]);
+    }
+  }
+
+  /// First-person hands with the book: rise from the bottom edge (ease, 1.2 s),
+  /// then tilt and slip down out of the frame (the book falls).
+  Widget _handsLayer() {
+    return LayoutBuilder(builder: (context, c) {
+      final strip = c.maxWidth / c.maxHeight < 0.65;
+      final side = math.min(c.maxHeight * 0.8, c.maxWidth * 1.2);
+      return AnimatedBuilder(
+        animation: Listenable.merge([_handsRise, _handsDrop]),
+        builder: (_, __) {
+          final rise = Curves.easeOutCubic.transform(_handsRise.value);
+          final drop = Curves.easeIn.transform(_handsDrop.value);
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: strip ? 190 : 0),
+              child: Transform.translate(
+                offset: Offset(drop * side * 0.15, ((1 - rise) + drop * 1.4) * side),
+                child: Transform.rotate(
+                  angle: drop * 0.7,
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      kHandsBook,
+                      width: side,
+                      height: side,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    });
+  }
 }
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Firefly painter
@@ -395,7 +772,9 @@ class _OwlEyesPainter extends CustomPainter {
   const _OwlEyesPainter({required this.opacity});
   final double opacity;
 
-  static const double _eyeSpacing = 14.0;
+  /// Eye scale: ×3 bigger than the first version (author's request, 5 Nov).
+  static const double _k = 3.0;
+  static const double _eyeSpacing = 14.0 * _k;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -404,20 +783,20 @@ class _OwlEyesPainter extends CustomPainter {
 
     final glowPaint = Paint()
       ..color = Color.fromRGBO(255, 220, 60, opacity * 0.35)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-    canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 10, glowPaint);
-    canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 10, glowPaint);
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10 * _k);
+    canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 10 * _k, glowPaint);
+    canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 10 * _k, glowPaint);
 
     final irisPaint = Paint()
       ..color = Color.fromRGBO(255, 200, 20, opacity * 0.85)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
-    canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 5, irisPaint);
-    canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 5, irisPaint);
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2 * _k);
+    canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 5 * _k, irisPaint);
+    canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 5 * _k, irisPaint);
 
     final pupilPaint = Paint()
       ..color = Color.fromRGBO(10, 5, 0, opacity);
-    canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 2, pupilPaint);
-    canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 2, pupilPaint);
+    canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 2 * _k, pupilPaint);
+    canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 2 * _k, pupilPaint);
   }
 
   @override

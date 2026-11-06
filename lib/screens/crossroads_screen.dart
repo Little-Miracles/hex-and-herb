@@ -1,187 +1,180 @@
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/dialogue_service.dart';
+import '../data/scene_data.dart';
 import '../main.dart';
-import '../theme.dart';
 import '../widgets/book_button.dart';
-import '../widgets/placeholder_asset.dart';
+import '../widgets/cover_frames.dart';
+import '../widgets/crossroads_props.dart';
 import '../widgets/top_bar.dart';
-import '../widgets/tr_text.dart';
 
 /// The interactive crossroads path-selection screen.
 ///
-/// Three path affordances:
+/// The backdrop is the last frame of the card players (Dragon and Forest
+/// Keeper at the stump), covering the whole screen. Positions come from
+/// `assets/data/scenes/crossroads.json`. Three path affordances:
 /// - Left   → Wizard's Workshop  ([Routes.wizard])
 /// - Right  → Baba Yaga's Hut   ([Routes.yaga])
-/// - Centre → Wrong path: tapping returns the player to [Routes.title]
-///            (stack cleared so Back doesn't bring them back here).
+/// - Centre → the far glowing pumpkin, the wrong path: back to the title
+///            (stack cleared so Back doesn't bring the player here).
 ///
-/// All text is loaded from [DialogueService]. Missing art assets fall back to
-/// [PlaceholderWidget] with the colours from the asset manifest.
-class CrossroadsScreen extends StatelessWidget {
-  const CrossroadsScreen({super.key});
+/// When [zoomOut] is true (coming from the intro) the camera starts close on
+/// the tablecloth and pulls back to the whole crossroads.
+class CrossroadsScreen extends StatefulWidget {
+  const CrossroadsScreen({super.key, this.zoomOut = false});
+
+  final bool zoomOut;
 
   @override
-  Widget build(BuildContext context) {
-    final dialogue = DialogueService.instance;
-
-    return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          // Fixed logical scene size; FittedBox scales it to any viewport.
-          const sceneWidth  = 800.0;
-          const sceneHeight = 600.0;
-
-          return FittedBox(
-            fit: BoxFit.contain,
-            alignment: Alignment.center,
-            child: SizedBox(
-              width: sceneWidth,
-              height: sceneHeight,
-              child: Stack(
-                children: [
-                  // ── Background ──────────────────────────────────────────
-                  Positioned.fill(
-                    child: Image.asset(
-                      'assets/images/intro/crossroads_bg.webp',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const PlaceholderWidget(
-                        color: HexColors.deepPurple,
-                        label: 'Crossroads Scene',
-                      ),
-                    ),
-                  ),
-
-                  // ── Left path — Wizard ──────────────────────────────────
-                  Positioned(
-                    left: 60,
-                    bottom: 80,
-                    child: _PathSign(
-                      label: dialogue.get('crossroads.wizard_sign'),
-                      assetPath: 'assets/images/intro/wizard_sign.webp',
-                      onTap: () =>
-                          Navigator.pushNamed(context, Routes.wizard),
-                      placeholderColor: HexColors.blue,
-                      placeholderLabel: 'Wizard Sign',
-                    ),
-                  ),
-
-                  // ── Right path — Baba Yaga ──────────────────────────────
-                  Positioned(
-                    right: 60,
-                    bottom: 80,
-                    child: _PathSign(
-                      label: dialogue.get('crossroads.yaga_sign'),
-                      assetPath: 'assets/images/intro/yaga_sign.webp',
-                      onTap: () =>
-                          Navigator.pushNamed(context, Routes.yaga),
-                      placeholderColor: HexColors.green,
-                      placeholderLabel: 'Yaga Sign',
-                    ),
-                  ),
-
-                  // ── Centre path — wrong path, returns to title ──────────
-                  Positioned(
-                    bottom: 80,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: GestureDetector(
-                        onTap: () => Navigator.pushNamedAndRemoveUntil(
-                          context,
-                          Routes.title,
-                          (_) => false,
-                        ),
-                        child: Image.asset(
-                          'assets/images/intro/pumpkin_glow.webp',
-                          width: 120,
-                          height: 120,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) =>
-                              const PlaceholderWidget(
-                            color: HexColors.ghostGlowDim,
-                            label: 'Wrong Path',
-                            width: 120,
-                            height: 120,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // ── Shared top bar: globe + sound (left), book (right) ─
-                  // Added last so it sits on top of the scene (9.1, 9.2).
-                  const TopBar(bookButton: BookButton()),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  State<CrossroadsScreen> createState() => _CrossroadsScreenState();
 }
 
-// ── Private widget ─────────────────────────────────────────────────────────
+class _CrossroadsScreenState extends State<CrossroadsScreen>
+    with TickerProviderStateMixin {
+  static const String _cloth = 'assets/images/crossroads/tablecloth_37.webp';
 
-/// A tappable path sign: sign image (or placeholder) with an overlaid text
-/// label. [onTap] is invoked when the player taps the sign.
-class _PathSign extends StatelessWidget {
-  const _PathSign({
-    required this.label,
-    required this.assetPath,
-    required this.onTap,
-    required this.placeholderColor,
-    required this.placeholderLabel,
-  });
+  late final AnimationController _zoom;
+  late final AnimationController _pulse;
+  SceneDef? _scene;
 
-  final String label;
-  final String assetPath;
-  final VoidCallback onTap;
-  final Color placeholderColor;
-  final String placeholderLabel;
+  @override
+  void initState() {
+    super.initState();
+    _zoom = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+      value: widget.zoomOut ? 0.0 : 1.0,
+    );
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+    SceneDef.load('assets/data/scenes/crossroads.json').then((def) {
+      if (!mounted) return;
+      setState(() => _scene = def);
+      _start(def);
+    });
+  }
+
+  Future<void> _start(SceneDef def) async {
+    await precacheImage(AssetImage(def.backdrop), context).catchError((_) {});
+    if (!mounted) return;
+    if (widget.zoomOut) _zoom.forward();
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  void _openPath(String? id) {
+    switch (id) {
+      case 'path_wizard':
+        Navigator.pushNamed(context, Routes.wizard);
+      case 'path_yaga':
+        Navigator.pushNamed(context, Routes.yaga);
+      case 'path_wrong':
+        Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 160,
-        height: 100,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.asset(
-                assetPath,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => PlaceholderWidget(
-                  color: placeholderColor,
-                  label: placeholderLabel,
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Center(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    shadows: [
-                      Shadow(
-                        offset: Offset(1, 1),
-                        blurRadius: 3,
-                        color: Colors.black,
+    final scene = _scene;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: scene == null
+          ? const SizedBox.expand()
+          : LayoutBuilder(builder: (context, c) {
+              final size = Size(c.maxWidth, c.maxHeight);
+              final mapper = CoverMapper(size);
+              final layout = sceneLayoutFor(size.width / size.height);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  _camera(scene),
+                  AnimatedBuilder(
+                    animation: _zoom,
+                    builder: (_, child) => Opacity(
+                      opacity: ((_zoom.value - 0.75) / 0.25).clamp(0.0, 1.0),
+                      child: IgnorePointer(
+                        ignoring: _zoom.value < 1.0,
+                        child: child,
                       ),
-                    ],
+                    ),
+                    child: Stack(
+                      children: [
+                        for (final item in scene.itemsFor(layout))
+                          _prop(item, mapper),
+                      ],
+                    ),
                   ),
-                ),
+                  // Shared top bar: globe + sound (left), book (right).
+                  const TopBar(bookButton: BookButton()),
+                ],
+              );
+            }),
+    );
+  }
+
+  /// Backdrop + (while arriving) the tablecloth close-up it pulls back from.
+  Widget _camera(SceneDef scene) {
+    return AnimatedBuilder(
+      animation: _zoom,
+      builder: (_, __) {
+        final t = Curves.easeInOut.transform(_zoom.value);
+        final scale = 1.0 + 0.9 * (1 - t);
+        final clothOpacity = (1 - t / 0.6).clamp(0.0, 1.0);
+        return Stack(fit: StackFit.expand, children: [
+          Transform.scale(
+            scale: scale,
+            alignment: const Alignment(0.0, 0.15),
+            child: CoverImage(path: scene.backdrop),
+          ),
+          if (clothOpacity > 0)
+            Opacity(
+              opacity: clothOpacity,
+              child: Transform.scale(
+                scale: 1.0 - 0.25 * t,
+                child: const CoverImage(path: _cloth),
               ),
             ),
-          ],
-        ),
-      ),
+        ]);
+      },
     );
+  }
+
+  Widget _prop(SceneItem item, CoverMapper mapper) {
+    final p = mapper.toScreen(item.x, item.y);
+    final h = item.size * mapper.side;
+    switch (item.draw) {
+      case 'signpost':
+        final w = (h < 70 ? 70.0 : h) * 1.6;
+        final hh = h < 70 ? 70.0 : h;
+        return Positioned(
+          left: p.dx - w / 2,
+          top: p.dy - hh,
+          child: Signpost(
+            label: DialogueService.instance.get(item.label ?? ''),
+            pointsLeft: item.id == 'sign_wizard',
+            height: h,
+            onTap: () => _openPath(item.onTap),
+          ),
+        );
+      case 'pumpkin':
+        final s = h < 44 ? 44.0 : h;
+        return Positioned(
+          left: p.dx - s / 2,
+          top: p.dy - s * 0.8,
+          child: GlowingPumpkin(
+            glow: _pulse,
+            size: h,
+            onTap: () => _openPath(item.onTap),
+          ),
+        );
+    }
+    return const SizedBox.shrink();
   }
 }

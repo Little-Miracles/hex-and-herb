@@ -1,0 +1,92 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// Where a speaker's bubble tail points and on which side the bubble sits.
+@immutable
+class SpeakerAnchor {
+  const SpeakerAnchor({
+    required this.onImage,
+    required this.x,
+    required this.y,
+    required this.side,
+    required this.color,
+  });
+
+  /// True: x/y are fractions of the square backdrop; false: of the screen.
+  final bool onImage;
+  final double x;
+  final double y;
+
+  /// 'left', 'right' or 'above'.
+  final String side;
+  final Color color;
+}
+
+/// Loads the crossroads story texts and speaker anchors from
+/// `assets/data/crossroads_story.json` and `assets/data/scenes/intro_speakers.json`.
+/// The author's text lives only in the JSON.
+class StoryData {
+  StoryData._();
+  static final StoryData instance = StoryData._();
+
+  Map<String, String> _dialogue = const {};
+  String _spellHeading = '';
+  List<String> _spellLines = const [];
+  List<String> _decoys = const [];
+  Map<String, SpeakerAnchor> _speakers = const {};
+  bool _loaded = false;
+
+  bool get loaded => _loaded;
+  String get spellHeading => _spellHeading;
+  List<String> get spellLines => _spellLines;
+  List<String> get decoys => _decoys;
+
+  String line(String key) => _dialogue[key] ?? key;
+
+  SpeakerAnchor speaker(String id) =>
+      _speakers[id] ??
+      const SpeakerAnchor(
+          onImage: false,
+          x: 0.5,
+          y: 1.0,
+          side: 'above',
+          color: Color(0xFF6B4A2B));
+
+  Future<void> load() async {
+    if (_loaded) return;
+    try {
+      final story = jsonDecode(
+              await rootBundle.loadString('assets/data/crossroads_story.json'))
+          as Map<String, dynamic>;
+      _dialogue = {
+        for (final e in (story['dialogue'] as Map<String, dynamic>).entries)
+          e.key: e.value.toString(),
+      };
+      final spell = story['spell'] as Map<String, dynamic>;
+      _spellHeading = spell['heading'].toString();
+      _spellLines = [for (final s in spell['lines'] as List) s.toString()];
+      _decoys = [for (final s in spell['decoys'] as List) s.toString()];
+
+      final sp = jsonDecode(await rootBundle
+          .loadString('assets/data/scenes/intro_speakers.json'))
+          as Map<String, dynamic>;
+      _speakers = {
+        for (final e in (sp['speakers'] as Map<String, dynamic>).entries)
+          e.key: _parseSpeaker(e.value as Map<String, dynamic>),
+      };
+      _loaded = true;
+    } catch (e) {
+      debugPrint('[StoryData] could not load story data: $e');
+    }
+  }
+
+  static SpeakerAnchor _parseSpeaker(Map<String, dynamic> m) => SpeakerAnchor(
+        onImage: m['space'] == 'image',
+        x: (m['x'] as num).toDouble(),
+        y: (m['y'] as num).toDouble(),
+        side: m['side'].toString(),
+        color: Color(int.parse(m['color'].toString())),
+      );
+}

@@ -1,0 +1,40 @@
+import 'package:flutter/widgets.dart';
+
+/// `assets/images/<dir>/<prefix>_01.webp` ... `<prefix>_<count>.webp`.
+List<String> numberedFrames(String dir, String prefix, int count) => [
+      for (var i = 1; i <= count; i++)
+        '$dir/${prefix}_${i.toString().padLeft(2, '0')}.webp',
+    ];
+
+const String kCrossroadsDir = 'assets/images/crossroads';
+const String kIntroDir = 'assets/images/intro';
+
+final List<String> kWakeFrames =
+    numberedFrames(kCrossroadsDir, 'crossroads_wake', 40);
+final List<String> kPlayersFrames =
+    numberedFrames(kCrossroadsDir, 'players_cards', 30);
+final List<String> kTableclothFrames =
+    numberedFrames(kCrossroadsDir, 'tablecloth', 37);
+final List<String> kPartyFrames = numberedFrames(kIntroDir, 'party', 30);
+final List<String> kGhostFrames = numberedFrames(kIntroDir, 'ghost_fly', 30);
+const String kHandsBook = '$kCrossroadsDir/hands_book.webp';
+
+/// Decodes [paths] into the image cache a few at a time (kind to old laptops).
+/// Missing files are skipped silently.
+Future<void> preloadFrames(BuildContext context, List<String> paths) async {
+  const batch = 6;
+  for (var i = 0; i < paths.length; i += batch) {
+    if (!context.mounted) return;
+    await Future.wait([
+      for (final p in paths.skip(i).take(batch))
+        precacheImage(AssetImage(p), context).catchError((_) {}),
+    ]);
+  }
+}
+
+/// Frees decoded frames that are no longer needed.
+void evictFrames(Iterable<String> paths) {
+  for (final p in paths) {
+    AssetImage(p).evict();
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "dialogue": {
+    "player_arrival": "Phew… I made it. Now the spell — I must not forget the words!",
+    "dragon_noticed": "Well, well! Look who wandered into our card game past midnight.",
+    "keeper_noticed": "Traveller, you have disturbed us. What do you want from us?",
+    "player_apprentice_1": "Forgive me! I am an apprentice of the Hex & Herb Academy.",
+    "player_apprentice_2": "I must fill my own book before dawn. Will you help me?",
+    "keeper_tablecloth": "My winning hand! Under a tablecloth!"
+  },
+  "spell": {
+    "heading": "The spell",
+    "lines": [
+      "By candle bright and Hallowe'en night,",
+      "I part the fog to call the light.",
+      "Awaken, spirits, hear my plea —",
+      "Bend, ancient paths, and set them free!",
+      "By fire and shadow, so mote it be!"
+    ],
+    "decoys": [
+      "By salt and pepper, bake a pie!",
+      "Wake up, socks, and dance with me!",
+      "Abracadabra, where is my broom?",
+      "Turn this pumpkin into cheese!"
+    ]
+  }
+}

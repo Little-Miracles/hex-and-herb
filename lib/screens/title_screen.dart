@@ -38,7 +38,7 @@ class _TitleScreenState extends State<TitleScreen> {
 
   Future<void> _precacheIntroFirst() async {
     await precacheImage(
-      const AssetImage('assets/images/intro/ghost_glow_01.webp'),
+      const AssetImage('assets/images/intro/ghost_fly_01.webp'),
       context,
     );
   }

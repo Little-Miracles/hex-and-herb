@@ -3,8 +3,11 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../data/academy_prefs.dart';
 import '../data/academy_texts.dart';
+import '../data/story_data.dart';
+import '../game/spell_progress.dart';
 import '../theme.dart';
 import 'book_open_sparkles.dart';
+import 'spell_line_text.dart';
 import 'top_bar.dart';
 import 'tr_text.dart';
 
@@ -338,15 +341,50 @@ class _RightPage extends StatelessWidget {
     final body =
         texts.bookFirstPageLoaded ? texts.bookFirstPage : texts.pageUnavailable;
 
+    final story = StoryData.instance;
+    final showSpell = SpellProgress.instance.bookShowsSpell && story.loaded;
+
     return ClipRect(
       child: SingleChildScrollView(
-        child: Text(
-          body,
-          style: HexColors.inkText(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            height: 1.4,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              body,
+              style: HexColors.inkText(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+            if (showSpell) ...[
+              const SizedBox(height: 18),
+              Text(
+                story.spellHeading,
+                style: HexColors.inkText(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              // The spell stays in English; a small grey translation shows
+              // under each line in other languages.
+              for (final line in story.spellLines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: SpellLineText(
+                    english: line,
+                    textAlign: TextAlign.left,
+                    hintColor: const Color(0xFF6E6252),
+                    style: HexColors.inkText(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+            ],
+          ],
         ),
       ),
     );
