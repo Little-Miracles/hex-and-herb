@@ -37,4 +37,8 @@ Frames are 1024 px, about 4 MB decoded. The image cache limit is raised to 400 M
 
 ## Book
 
-`_RightPage` shows the "The spell" heading and the 5 lines under the Tonight text once `SpellProgress.bookShowsSpell` is set (when the spell game starts). Lines use `SpellLineText`.
+The spell lives in the Satchel tab (`SatchelPage`, heading "The Crossroads Spell"); the Tonight tab shows only the greeting. See `satchel-and-candle`.
+
+## Candle and plaques (updated)
+
+`SpellGame` has `light()`: until it is called, `tick` does nothing and taps are ignored. `IntroStep.candle` comes before `spell`. `CandleTimer` draws `candle.webp` with the wax half squashed toward the holder as it melts, plus the code-drawn `Flame`. `SpellPlaques` lays out in the lower half: two columns around the candle on wide screens, one column with the candle at the right edge on a portrait phone.

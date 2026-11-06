@@ -5,10 +5,12 @@
     "keeper_noticed": "Traveller, you have disturbed us. What do you want from us?",
     "player_apprentice_1": "Forgive me! I am an apprentice of the Hex & Herb Academy.",
     "player_apprentice_2": "I must fill my own book before dawn. Will you help me?",
-    "keeper_tablecloth": "My winning hand! Under a tablecloth!"
+    "keeper_tablecloth": "My winning hand! Under a tablecloth!",
+    "candle_hint": "Tap the candle",
+    "spell_banner": "Speak the spell in the right order before the candle burns out!"
   },
   "spell": {
-    "heading": "The spell",
+    "heading": "The Crossroads Spell",
     "lines": [
       "By candle bright and Hallowe'en night,",
       "I part the fog to call the light.",

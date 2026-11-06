@@ -4,10 +4,10 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/academy_prefs.dart';
 import '../data/academy_texts.dart';
 import '../data/story_data.dart';
-import '../game/spell_progress.dart';
+import '../game/satchel_state.dart';
 import '../theme.dart';
 import 'book_open_sparkles.dart';
-import 'spell_line_text.dart';
+import 'satchel_page.dart';
 import 'top_bar.dart';
 import 'tr_text.dart';
 
@@ -34,6 +34,16 @@ class BookOverlay {
     if (isOpen) return; // 9.6 guard
     isOpen = true;
 
+    // The satchel items and the spell text come from data files.
+    await Future.wait([
+      SatchelState.instance.load(),
+      StoryData.instance.load(),
+    ]);
+    if (!context.mounted) {
+      isOpen = false;
+      return;
+    }
+
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: false, // only the ✕ closes (7.9, 7.10)
@@ -51,8 +61,10 @@ class BookOverlay {
       },
     ).whenComplete(() {
       isOpen = false;
-      // Persist the completed flag on any close (best-effort, idempotent).
-      AcademyPrefs.markCompleted();
+      // Persist the completed flag once the Academy's things are gathered
+      // (best-effort, idempotent). Closing the book earlier does not finish
+      // the Academy.
+      if (SatchelState.instance.canContinue) AcademyPrefs.markCompleted();
     });
   }
 
@@ -81,7 +93,7 @@ class _BookOverlayPage extends StatefulWidget {
   State<_BookOverlayPage> createState() => _BookOverlayPageState();
 }
 
-enum _BookTab { tonight, recipes }
+enum _BookTab { tonight, satchel, recipes }
 
 class _BookOverlayPageState extends State<_BookOverlayPage> {
   // Tonight is the active tab when the overlay opens (7.4).
@@ -204,7 +216,10 @@ class _OpenBook extends StatelessWidget {
             // ── Right-page text (a real widget, translating Text) ─────────
             Positioned.fromRect(
               rect: rightPage,
-              child: _RightPage(activeTab: activeTab),
+              child: _RightPage(
+                activeTab: activeTab,
+                onNext: () => onSelectTab(_BookTab.satchel),
+              ),
             ),
 
             // ── Ribbon tabs hanging from the top of the right page ────────
@@ -223,6 +238,14 @@ class _OpenBook extends StatelessWidget {
                     selected: activeTab == _BookTab.tonight,
                     maxWidth: ribbonMaxWidth,
                     onTap: () => onSelectTab(_BookTab.tonight),
+                  ),
+                  const SizedBox(width: 12),
+                  _RibbonTab(
+                    label: 'Satchel',
+                    color: const Color(0xFF5A3C20),
+                    selected: activeTab == _BookTab.satchel,
+                    maxWidth: ribbonMaxWidth,
+                    onTap: () => onSelectTab(_BookTab.satchel),
                   ),
                   const SizedBox(width: 12),
                   _RibbonTab(
@@ -325,9 +348,13 @@ class _BookGeometry {
 /// The scrollable page content over the right page. Kept a real widget so
 /// text, recipes or pictures can be placed here later (req 7).
 class _RightPage extends StatelessWidget {
-  const _RightPage({required this.activeTab});
+  const _RightPage({required this.activeTab, required this.onNext});
 
   final _BookTab activeTab;
+
+  /// Turns to the Satchel page (the arrow on the first page while the Academy
+  /// asks the player to gather things).
+  final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -335,21 +362,22 @@ class _RightPage extends StatelessWidget {
       // Empty tab, no error (7.7).
       return const SizedBox.expand();
     }
+    if (activeTab == _BookTab.satchel) {
+      return const SatchelPage();
+    }
 
     final texts = AcademyTexts.instance;
     // On load failure stay open and show the data-driven message (7.6, 7.8).
     final body =
         texts.bookFirstPageLoaded ? texts.bookFirstPage : texts.pageUnavailable;
+    final satchel = SatchelState.instance;
+    final showNext = satchel.gatherMode && !satchel.allGathered;
 
-    final story = StoryData.instance;
-    final showSpell = SpellProgress.instance.bookShowsSpell && story.loaded;
-
-    return ClipRect(
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
+    return Stack(
+      children: [
+        ClipRect(
+          child: SingleChildScrollView(
+            child: Text(
               body,
               style: HexColors.inkText(
                 fontSize: 18,
@@ -357,36 +385,23 @@ class _RightPage extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            if (showSpell) ...[
-              const SizedBox(height: 18),
-              Text(
-                story.spellHeading,
-                style: HexColors.inkText(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              // The spell stays in English; a small grey translation shows
-              // under each line in other languages.
-              for (final line in story.spellLines)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: SpellLineText(
-                    english: line,
-                    textAlign: TextAlign.left,
-                    hintColor: const Color(0xFF6E6252),
-                    style: HexColors.inkText(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                    ),
-                  ),
-                ),
-            ],
-          ],
+          ),
         ),
-      ),
+        if (showNext)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: IconButton(
+                icon: const Icon(Icons.play_arrow_rounded,
+                    color: HexColors.ink, size: 32),
+                onPressed: onNext,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

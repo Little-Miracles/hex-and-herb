@@ -16,6 +16,9 @@ enum SpellTap { correct, wrong, ignored }
 
 /// Pure game logic of the crossroads spell (no widgets, no timers).
 ///
+/// The candle starts burning only after [light] (the player taps the candle);
+/// before that, ticks do nothing and taps are ignored.
+///
 /// The player must tap the spell lines in order. A wrong tap steps the
 /// progress back by one and costs [penaltyMs] of candle. The crossroads
 /// picture follows the progress: [framesPerLine] frames per correct line.
@@ -47,11 +50,18 @@ class SpellGame {
   final int totalFrames;
   final int decoyCount;
 
+  bool _lit = false;
   int _progress = 0;
   int _attempt = 1;
   int _candleLeftMs = 0;
   List<SpellItem> _shown = const [];
   List<String> _decoys = const [];
+
+  /// True once the candle has been lit.
+  bool get lit => _lit;
+
+  /// Lights the candle: the timer may run from now on.
+  void light() => _lit = true;
 
   /// Correct lines tapped so far (0..lines.length).
   int get progress => _progress;
@@ -71,8 +81,8 @@ class SpellGame {
   List<SpellItem> get shown => _shown;
 
   bool get won => _progress >= _lines.length;
-  bool get burnedOut => !won && _candleLeftMs <= 0;
-  bool get running => !won && !burnedOut;
+  bool get burnedOut => _lit && !won && _candleLeftMs <= 0;
+  bool get running => _lit && !won && !burnedOut;
 
   /// 1-based frame of the crossroads_wake animation to show.
   int get frameIndex => (_progress * framesPerLine + 1).clamp(1, totalFrames);

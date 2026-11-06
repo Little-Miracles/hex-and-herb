@@ -9,6 +9,7 @@ import '../data/academy_texts.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/language_state.dart';
+import '../game/satchel_state.dart';
 import '../main.dart';
 import '../services/translation_service.dart';
 import '../theme.dart';
@@ -213,6 +214,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   @override
   void initState() {
     super.initState();
+    SatchelState.instance.addListener(_onSatchelChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
@@ -234,6 +236,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
   @override
   void dispose() {
+    SatchelState.instance.removeListener(_onSatchelChanged);
     if (_revisionListener != null) {
       TranslationService.instance.revision.removeListener(_revisionListener!);
     }
@@ -252,6 +255,8 @@ class _AcademyScreenState extends State<AcademyScreen> {
 
   Future<void> _initialize() async {
     await AcademyTexts.instance.load();
+    await SatchelState.instance.load();
+    if (!mounted) return;
     await _precacheAssets();
     // Wait for the book fonts too, so the scroll text never flashes in a
     // fallback font on a black screen before the backdrop (manual fix, 5 Nov).
@@ -270,8 +275,11 @@ class _AcademyScreenState extends State<AcademyScreen> {
     _showTopBar();
 
     if (completed) {
+      // Returning visit: everything is already in the satchel.
+      SatchelState.instance.collectAllGathered();
       _enterReturningVisit();
     } else {
+      SatchelState.instance.gatherMode = true;
       setState(() => _phase = _Phase.unroll);
       _startRustle();
     }
@@ -485,10 +493,16 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// persistent Continue button and keep it from then on.
   void _onBookFirstTap() {
     if (_showBubble) setState(() => _showBubble = false);
-    if (!_continueVisible) {
-      setState(() => _continueVisible = true);
-      _refreshTopBar();
+  }
+
+  /// Continue appears only when everything the Academy asks for is in the
+  /// satchel; from then on it stays.
+  void _onSatchelChanged() {
+    if (!mounted || _continueVisible || !SatchelState.instance.canContinue) {
+      return;
     }
+    setState(() => _continueVisible = true);
+    _refreshTopBar();
   }
 
   /// Continue (Bugfix 2.8): close the book if open, save the completed flag,
@@ -499,6 +513,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
       BookOverlay.close(context);
     }
     AcademyPrefs.markCompleted();
+    SatchelState.instance.gatherMode = false;
     _leftViaContinue = true;
     AudioService.instance.fadeOut(_kMusicFade);
     _topBarEntry?.remove();

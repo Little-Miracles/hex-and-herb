@@ -6,8 +6,4 @@ class SpellProgress {
   /// 1 = first try, 2 = second try, ... (the attempt that is running now, or
   /// the one that was won).
   int attempts = 0;
-
-  /// True once the player has reached the spell: the book's Tonight tab then
-  /// shows "The spell".
-  bool bookShowsSpell = false;
 }

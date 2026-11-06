@@ -27,6 +27,7 @@ flutter:
     - assets/images/intro/
     - assets/images/academy/
     - assets/images/crossroads/
+    - assets/images/items/
     - assets/audio/
     - assets/data/
     - assets/data/scenes/

@@ -18,6 +18,7 @@ final List<String> kTableclothFrames =
 final List<String> kPartyFrames = numberedFrames(kIntroDir, 'party', 30);
 final List<String> kGhostFrames = numberedFrames(kIntroDir, 'ghost_fly', 30);
 const String kHandsBook = '$kCrossroadsDir/hands_book.webp';
+const String kHandsCandle = '$kCrossroadsDir/hands_candle.webp';
 
 /// Decodes [paths] into the image cache a few at a time (kind to old laptops).
 /// Missing files are skipped silently.

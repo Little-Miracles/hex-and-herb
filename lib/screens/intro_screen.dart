@@ -13,6 +13,7 @@ import '../data/story_data.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/frame_cache.dart';
+import '../game/satchel_state.dart';
 import '../game/spell_game.dart';
 import '../game/spell_progress.dart';
 import '../main.dart';
@@ -20,7 +21,9 @@ import '../theme.dart';
 import '../widgets/book_button.dart';
 import '../widgets/candle_timer.dart';
 import '../widgets/cover_frames.dart';
+import '../widgets/flame.dart';
 import '../widgets/intro_effects.dart';
+import '../widgets/sparkle_burst.dart';
 import '../widgets/spell_plaques.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
@@ -83,6 +86,7 @@ enum IntroStep {
   ghost,    // the ghost flies in, loops and flies away into the footprints
   ripples,  // a drop falls; rings clear the dark until the crossroads shows
   arrival,  // the player speaks
+  candle,   // hands lift the candle; the player taps it to light it
   spell,    // the candle spell game
   veil,     // the scene folds like an accordion
   cards,    // the Dragon and the Forest Keeper play cards (loop)
@@ -126,6 +130,9 @@ class _IntroScreenState extends State<IntroScreen>
   late final AnimationController _handsRise;  // 1.2 s
   late final AnimationController _handsDrop;  // 0.9 s
   late final AnimationController _clothFade;  // 0.3 s
+  late final AnimationController _candleRise;  // 1.2 s
+  late final AnimationController _candleLower; // 0.9 s
+  late final AnimationController _flash;       // 0.6 s, sparkle on lighting
   late final AnimationController _shake;      // 0.45 s, wrong tap
   late final Ticker _candleTicker;
 
@@ -157,6 +164,11 @@ class _IntroScreenState extends State<IntroScreen>
   bool _burning = false;
   bool _loading = false;
   bool _wakeReady = false;
+  bool _candleLit = false;   // the flame on the hands' candle
+  bool _hintShown = false;   // "Tap the candle"
+  bool _banner = false;      // spell hint banner
+  Timer? _bannerTimer;
+  Completer<void>? _candleTapped;
   Duration _lastTick = Duration.zero;
   Completer<void>? _spellWon;
 
@@ -189,6 +201,12 @@ class _IntroScreenState extends State<IntroScreen>
       vsync: this, duration: const Duration(milliseconds: 900));
     _clothFade = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 300));
+    _candleRise = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1200));
+    _candleLower = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+    _flash = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 600));
     _shake = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 450));
     _candleTicker = createTicker(_onCandleTick);
@@ -250,10 +268,14 @@ class _IntroScreenState extends State<IntroScreen>
 
   Future<void> _run() async {
     await StoryData.instance.load();
+    // Normally collected in the Academy; keeps the spell in the satchel if the
+    // intro is opened directly.
+    await SatchelState.instance.load();
+    SatchelState.instance.collectAllGathered();
     if (!_go) return;
 
     // Start loading the ghost while the player walks in the dark.
-    _ghostPre = preloadFrames(context, [...kGhostFrames, _kWake1]);
+    _ghostPre = preloadFrames(context, [...kGhostFrames, _kWake1, kHandsCandle]);
     _wakePre = _ghostPre!.then((_) {
       if (!mounted || _skipped) return null;
       return preloadFrames(context, kWakeFrames);
@@ -285,6 +307,10 @@ class _IntroScreenState extends State<IntroScreen>
     // 4. The player speaks.
     _enter(IntroStep.arrival);
     await _say('player', 'player_arrival');
+    if (!_go) return;
+
+    // 4b. The player's turn: light the candle (the timer starts only then).
+    await _lightCandle();
     if (!_go) return;
 
     // 5. The spell game.
@@ -346,15 +372,38 @@ class _IntroScreenState extends State<IntroScreen>
   Completer<void>? _partyDone;
   Completer<void>? _clothDone;
 
+  // ── Lighting the candle ────────────────────────────────────────────────────
+
+  Future<void> _lightCandle() async {
+    final tapped = Completer<void>();
+    _candleTapped = tapped;
+    _enter(IntroStep.candle);
+    await _play(_candleRise);
+    if (!_go) return;
+    setState(() => _hintShown = true);
+    await tapped.future;
+    if (!_go) return;
+    await _wait(900); // enjoy the flame
+    if (!_go) return;
+    setState(() => _hintShown = false);
+    await _play(_candleLower);
+  }
+
+  void _onCandleTap() {
+    final tapped = _candleTapped;
+    if (_step != IntroStep.candle || !_hintShown || _candleLit) return;
+    setState(() => _candleLit = true);
+    _flash.forward(from: 0.0);
+    if (tapped != null && !tapped.isCompleted) tapped.complete();
+  }
+
   // ── The spell game ─────────────────────────────────────────────────────────
 
   Future<void> _runSpell() async {
     final story = StoryData.instance;
     final game = SpellGame(lines: story.spellLines, decoyPool: story.decoys);
     _game = game;
-    SpellProgress.instance
-      ..bookShowsSpell = true
-      ..attempts = game.attempt;
+    SpellProgress.instance.attempts = game.attempt;
 
     if (!_wakeReady) {
       setState(() => _loading = true);
@@ -367,7 +416,12 @@ class _IntroScreenState extends State<IntroScreen>
     _wakeTarget = 1;
     _candle.value = 1;
     _spellWon = Completer<void>();
+    game.light(); // the candle was lit: the timer starts now
     _enter(IntroStep.spell);
+    setState(() => _banner = true);
+    _bannerTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _banner = false);
+    });
     _lastTick = Duration.zero;
     _candleTicker.start();
     _frameTimer = Timer.periodic(
@@ -469,6 +523,7 @@ class _IntroScreenState extends State<IntroScreen>
       ...kPlayersFrames.take(29),
       ...kTableclothFrames.take(36),
       kHandsBook,
+      kHandsCandle,
     ]);
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
@@ -490,7 +545,8 @@ class _IntroScreenState extends State<IntroScreen>
     _skipped = true;
     for (final c in [
       _ambient, _flicker, _owlBlink, _footsteps, _ghost, _ripple, _veil,
-      _handsRise, _handsDrop, _clothFade, _shake,
+      _handsRise, _handsDrop, _clothFade, _shake, _candleRise, _candleLower,
+      _flash,
     ]) {
       c.dispose();
     }
@@ -500,6 +556,7 @@ class _IntroScreenState extends State<IntroScreen>
     _owlShowTimer?.cancel();
     _frameTimer?.cancel();
     _wrongTimer?.cancel();
+    _bannerTimer?.cancel();
     PaintingBinding.instance.imageCache.maximumSizeBytes = _oldCacheBytes;
     super.dispose();
   }
@@ -556,7 +613,7 @@ class _IntroScreenState extends State<IntroScreen>
             },
           ),
 
-          // Spell plaques + candle.
+          // Spell plaques (lower half) + the melting candle at the bottom.
           if (spellOn) ...[
             SpellPlaques(
               game: game,
@@ -565,23 +622,15 @@ class _IntroScreenState extends State<IntroScreen>
               wrongIndex: _wrongIndex,
               fadeOut: _burning,
               onTap: _onPlaque,
+              showBanner: _banner,
+              banner: _bannerBox(),
+              candleSlot: _candleSlot(context),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 8,
-              child: Center(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _candle,
-                  builder: (_, fraction, __) => CandleTimer(
-                    fraction: fraction,
-                    flicker: _flicker,
-                    lit: !_burning,
-                  ),
-                ),
-              ),
-            ),
+            _candleTimerWidget(context),
           ],
+
+          // The candle in the player's hands.
+          if (_step == IntroStep.candle) _candleHandsLayer(),
 
           // The player's hands with the book.
           if (_step == IntroStep.hands || _step == IntroStep.tablecloth)
@@ -620,6 +669,168 @@ class _IntroScreenState extends State<IntroScreen>
     );
   }
 
+  bool _isPhone(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    return size.width / size.height < 0.65;
+  }
+
+  double _candleSide(BuildContext context) => _isPhone(context) ? 130 : 180;
+
+  /// Width the plaque columns keep free for the candle.
+  double _candleSlot(BuildContext context) => _isPhone(context) ? 96 : 150;
+
+  /// The lit candle at the bottom of the screen: centre on wide screens, right
+  /// edge on a portrait phone.
+  Widget _candleTimerWidget(BuildContext context) {
+    final phone = _isPhone(context);
+    return Positioned(
+      left: phone ? null : 0,
+      right: phone ? 0 : 0,
+      bottom: 0,
+      child: Align(
+        alignment: phone ? Alignment.bottomRight : Alignment.bottomCenter,
+        child: ValueListenableBuilder<double>(
+          valueListenable: _candle,
+          builder: (_, fraction, __) => CandleTimer(
+            fraction: fraction,
+            flicker: _flicker,
+            lit: !_burning,
+            size: _candleSide(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bannerBox() => DecoratedBox(
+        decoration: BoxDecoration(
+          color: HexColors.parchment.withOpacity(0.92),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF6B4A2B), width: 1.5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(
+            StoryData.instance.line('spell_banner'),
+            textAlign: TextAlign.center,
+            style: HexColors.inkText(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+
+  /// First-person hands with the unlit candle: rise from the bottom edge (same
+  /// slide-up as the book), a pulsing hint above the wick, a code-drawn flame
+  /// after the tap, then the hands lower out of the frame.
+  Widget _candleHandsLayer() {
+    return LayoutBuilder(builder: (context, c) {
+      final strip = c.maxWidth / c.maxHeight < 0.65;
+      final side = math.min(c.maxHeight * 0.8, c.maxWidth * 1.2);
+      // Wick tip on hands_candle.webp (1200 px): 49.7% across, 18% down.
+      final wick = Offset(side * 0.497, side * 0.18);
+      return AnimatedBuilder(
+        animation: Listenable.merge([_candleRise, _candleLower, _ambient]),
+        builder: (_, __) {
+          final rise = Curves.easeOutCubic.transform(_candleRise.value);
+          final lower = Curves.easeIn.transform(_candleLower.value);
+          final pulse = 0.5 + 0.5 * math.sin(_ambient.value * math.pi * 2 * 2);
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: strip ? 120 : 0),
+              child: Transform.translate(
+                offset: Offset(0, ((1 - rise) + lower * 1.2) * side),
+                child: SizedBox(
+                  width: side,
+                  height: side,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Image.asset(
+                            kHandsCandle,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                      // Tap area around the candle.
+                      Positioned(
+                        left: side * 0.30,
+                        top: side * 0.10,
+                        width: side * 0.40,
+                        height: side * 0.55,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _onCandleTap,
+                        ),
+                      ),
+                      if (_candleLit)
+                        Positioned(
+                          left: wick.dx - side * 0.09 * 0.9,
+                          top: wick.dy - side * 0.09 * 1.6 + side * 0.01,
+                          child: IgnorePointer(
+                            child: Flame(flicker: _flicker, height: side * 0.09),
+                          ),
+                        ),
+                      if (_candleLit)
+                        Positioned(
+                          left: wick.dx - side * 0.15,
+                          top: wick.dy - side * 0.15 - side * 0.05,
+                          child: AnimatedBuilder(
+                            animation: _flash,
+                            builder: (_, __) => SparkleBurst(
+                              t: _flash.value,
+                              radius: side * 0.15,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      if (_hintShown && !_candleLit)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: wick.dy - side * 0.12 - 8 * pulse,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: Opacity(
+                                opacity: 0.65 + 0.35 * pulse,
+                                child: Transform.scale(
+                                  scale: 0.94 + 0.1 * pulse,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: HexColors.parchment,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: const Color(0xFF6B4A2B), width: 2),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 8),
+                                      child: Text(
+                                        StoryData.instance.line('candle_hint'),
+                                        style: HexColors.inkText(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    });
+  }
+
   Widget _bubbleWidget(_BubbleRequest request) => StoryBubble(
         key: ValueKey(request.id),
         text: request.text,
@@ -641,6 +852,7 @@ class _IntroScreenState extends State<IntroScreen>
           ),
         );
       case IntroStep.arrival:
+      case IntroStep.candle:
         return const CoverImage(path: _kWake1);
       case IntroStep.spell:
         return ValueListenableBuilder<int>(

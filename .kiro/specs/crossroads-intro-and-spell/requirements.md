@@ -4,16 +4,17 @@ Rebuild the intro after the Academy into a short story with a real mini-game (th
 
 ## Requirements
 
-1. **Order.** The intro runs: darkness (footsteps, footprints, owl, unchanged) → ghost guide → drop and ripples → player speaks → spell game → veil folds → card players → noticed (party, Dragon, Forest Keeper, hands with book) → tablecloth → camera pulls back to the crossroads. The old `ghost_glow` fade-in step is removed.
+1. **Order.** The intro runs: darkness (footsteps, footprints, owl, unchanged) → ghost guide → drop and ripples → player speaks → the player lights the candle (see `satchel-and-candle`) → spell game → veil folds → card players → noticed (party, Dragon, Forest Keeper, hands with book) → tablecloth → camera pulls back to the crossroads. The old `ghost_glow` fade-in step is removed.
 2. **Ghost guide.** `ghost_fly_01…30` flies in large, makes a small loop and flies away into the footprints' vanishing point, getting smaller (uniform scale + move). Sound `ghost_whoosh`.
 3. **Drop and ripples.** A glowing drop falls where the ghost vanished; rings spread from there and each ring clears the dark (growing circular reveal, about 3 s) until `crossroads_wake_01` fills the screen. Sound `drop_ripple`. Drawn in code.
 4. **Bubbles follow dialogue.md.** Typed letter by letter, never close by themselves, tap completes then advances, ▶ advances, ✕ closes, at most 2 short sentences, long (translated) text is split into pages by the available space, max about 40% of the screen width beside the speaker, a strip with a speaker badge at the bottom on a portrait phone. One speaker at a time.
 5. **Spell game.**
    - 5 spell lines in order plus 2 decoys picked at random from 4 per attempt; the 7 lines are shuffled and shown as large tappable plaques (at least 48 px high).
-   - Timer is a candle at the bottom (about 35 s), drawn in code (shrinking wax, flickering flame).
+   - Timer is the lit candle at the bottom (about 35 s): the candle picture melts as time passes and a code-drawn flame flickers. It starts only after the player lit the candle.
+   - The 7 plaques sit in the lower half of the screen only, so the waking crossroads stays visible (see `satchel-and-candle`).
    - Correct next line: plaque glows and flies up, `spell_line_N` plays, `crossroads_wake` goes forward 8 frames.
    - Wrong tap (decoy or wrong order): plaque flashes dull and shakes, `spell_wrong` plays, the picture goes back 8 frames (not below frame 01), progress steps back by one, the candle loses 5 s.
-   - The spell is written in the book (Tonight tab, heading "The spell"); the candle keeps burning while the book is open.
+   - The spell is in the book's Satchel tab under "The Crossroads Spell" (the Tonight tab keeps only the greeting); the candle keeps burning while the book is open.
    - Candle out: `candle_out` plays, picture returns to frame 01, everything is reshuffled with a new decoy pair, a new candle starts. No game over. The attempt number is remembered (`SpellProgress.attempts`).
    - Success: frame 40 (red moon) stays for a moment, then the veil.
    - Spell lines and decoys stay English; in other languages the translation shows in small grey text under each line. Everything else is translated as usual.

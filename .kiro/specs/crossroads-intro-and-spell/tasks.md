@@ -12,3 +12,4 @@
 - [x] 10. `CrossroadsScreen`: last players frame, data-driven positions, code-drawn signposts and pumpkin, pull-back zoom
 - [x] 11. `flutter analyze`, `flutter test`, `flutter build web --release`
 - [ ] 12. Manual playthrough in Chrome (laptop and phone portrait) by the author
+- [x] 13. Updated by `satchel-and-candle`: candle lighting step, melting candle timer, plaques in the lower half, spell moved to the Satchel tab

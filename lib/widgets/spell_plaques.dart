@@ -7,9 +7,11 @@ import '../theme.dart';
 import 'spell_line_text.dart';
 import 'top_bar.dart';
 
-/// The 7 spell plaques: large floating parchment strips (at least 48 px high).
+/// The 7 spell plaques: parchment strips (at least 44 px high) in the LOWER
+/// half of the screen only, so the waking crossroads above stays visible.
+/// Wide screens use two columns on either side of the candle; a portrait phone
+/// uses one column with the candle at its right edge.
 /// Correct lines glow and fly up; a wrong one flashes dull and shakes.
-/// Short screens use two columns so nothing is cut off.
 class SpellPlaques extends StatelessWidget {
   const SpellPlaques({
     super.key,
@@ -19,6 +21,9 @@ class SpellPlaques extends StatelessWidget {
     required this.wrongIndex,
     required this.fadeOut,
     required this.onTap,
+    required this.banner,
+    required this.showBanner,
+    required this.candleSlot,
   });
 
   final SpellGame game;
@@ -34,49 +39,75 @@ class SpellPlaques extends StatelessWidget {
   final bool fadeOut;
   final ValueChanged<int> onTap;
 
+  /// The hint banner above the plaques; fades when [showBanner] is false.
+  final Widget banner;
+  final bool showBanner;
+
+  /// Width kept free for the candle (centre on wide screens, right edge on a
+  /// portrait phone).
+  final double candleSlot;
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final top = MediaQuery.of(context).padding.top + TopBar.barHeight + 8;
-      const bottom = 120.0; // room for the candle
-      final availH = c.maxHeight - top - bottom;
-      final count = game.shown.length;
-      const itemH = 62.0;
-      final twoCols = availH < count * itemH && c.maxWidth >= 560;
-      final cols = twoCols ? 2 : 1;
-      final itemW = math.min(
-        560.0,
-        (c.maxWidth - 24 - (cols - 1) * 12) / cols,
-      );
-      return Padding(
-        padding: EdgeInsets.only(top: top, bottom: bottom),
-        child: Center(
-          child: SingleChildScrollView(
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < count; i++)
-                  SizedBox(
-                    width: itemW,
-                    child: _Plaque(
-                      index: i,
-                      item: game.shown[i],
-                      done: game.isDone(i),
-                      wrong: wrongIndex == i,
-                      hidden: fadeOut,
-                      ambient: ambient,
-                      shake: shake,
-                      onTap: () => onTap(i),
-                    ),
-                  ),
-              ],
+    return Positioned.fill(child: LayoutBuilder(builder: (context, c) {
+      final phone = c.maxWidth / c.maxHeight < 0.65;
+      final safeTop = MediaQuery.of(context).padding.top;
+      final top = math.max(c.maxHeight * 0.5, safeTop + TopBar.barHeight + 8);
+      final fontSize = phone ? 16.0 : (c.maxWidth < 900 ? 17.0 : 19.0);
+      final shown = game.shown;
+
+      Widget plaque(int i) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _Plaque(
+              index: i,
+              item: shown[i],
+              done: game.isDone(i),
+              wrong: wrongIndex == i,
+              hidden: fadeOut,
+              fontSize: fontSize,
+              ambient: ambient,
+              shake: shake,
+              onTap: () => onTap(i),
             ),
+          );
+
+      Widget column(Iterable<int> indexes) =>
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final i in indexes) plaque(i),
+          ]);
+
+      final all = List<int>.generate(shown.length, (i) => i);
+      final Widget body = phone
+          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: column(all)),
+              SizedBox(width: candleSlot),
+            ])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: column(all.take(4))),
+              SizedBox(width: candleSlot),
+              Expanded(child: column(all.skip(4))),
+            ]);
+
+      return Padding(
+        padding: EdgeInsets.fromLTRB(10, top, 10, 6),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 600),
+                opacity: showBanner ? 1 : 0,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: banner,
+                ),
+              ),
+              body,
+            ],
           ),
         ),
       );
-    });
+    }));
   }
 }
 
@@ -87,6 +118,7 @@ class _Plaque extends StatelessWidget {
     required this.done,
     required this.wrong,
     required this.hidden,
+    required this.fontSize,
     required this.ambient,
     required this.shake,
     required this.onTap,
@@ -97,6 +129,7 @@ class _Plaque extends StatelessWidget {
   final bool done;
   final bool wrong;
   final bool hidden;
+  final double fontSize;
   final Animation<double> ambient;
   final Animation<double> shake;
   final VoidCallback onTap;
@@ -125,6 +158,7 @@ class _Plaque extends StatelessWidget {
               item: item,
               glow: done,
               dull: wrong,
+              fontSize: fontSize,
               onTap: onTap,
             ),
           ),
@@ -139,12 +173,14 @@ class _PlaqueBody extends StatelessWidget {
     required this.item,
     required this.glow,
     required this.dull,
+    required this.fontSize,
     required this.onTap,
   });
 
   final SpellItem item;
   final bool glow;
   final bool dull;
+  final double fontSize;
   final VoidCallback onTap;
 
   @override
@@ -177,13 +213,13 @@ class _PlaqueBody extends StatelessWidget {
             ],
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: Center(
                 child: SpellLineText(
                   english: item.text,
-                  style: HexColors.inkText(fontSize: 21, fontWeight: FontWeight.w700),
+                  style: HexColors.inkText(fontSize: fontSize, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
