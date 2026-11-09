@@ -338,6 +338,8 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                 child: SizedBox(
                   width: 100,
                   child: Stack(
+                    // Tight 100 px for the card, so the mark sits on it.
+                    fit: StackFit.passthrough,
                     clipBehavior: Clip.none,
                     children: [
                       _card(
@@ -357,11 +359,15 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                         ),
                       ),
                       // Kitchen-checklist mark: green check = needed,
-                      // red cross = not needed.
+                      // red cross = not needed. It is a tap target too:
+                      // tapping it takes the item out again.
                       Positioned(
                         right: 2,
                         top: 2,
-                        child: IgnorePointer(
+                        child: GestureDetector(
+                          key: ValueKey('satchel_mark_${item.id}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _onItemTap(item.id),
                           child: SatchelBadge(
                               ok: _state.isNeeded(item.id), size: 22),
                         ),

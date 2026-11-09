@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w;
 
+import '../data/recipe_data.dart';
 import '../game/journal_state.dart';
+import '../game/recipe_store.dart';
 import '../theme.dart';
+import 'recipe_section.dart';
 import 'tr_text.dart';
+
+const String _kRecipeId = 'vodyanoy_elixir';
 
 /// The Tonight page: the score at the top, the greeting text, then the journal
 /// entries (check mark + text + points) that appear as the player progresses.
@@ -15,9 +20,11 @@ class JournalPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final journal = JournalState.instance;
+    final store = RecipeStore.instance;
     return AnimatedBuilder(
-      animation: journal,
+      animation: Listenable.merge([journal, store]),
       builder: (context, _) {
+        final recipe = RecipeData.instance.recipe(_kRecipeId);
         return ClipRect(
           child: SingleChildScrollView(
             child: Column(
@@ -45,6 +52,10 @@ class JournalPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 for (final e in journal.entries) _EntryRow(entry: e),
+                if (recipe != null && store.isKnown(_kRecipeId)) ...[
+                  const SizedBox(height: 8),
+                  RecipeSection(recipe: recipe, store: store),
+                ],
               ],
             ),
           ),

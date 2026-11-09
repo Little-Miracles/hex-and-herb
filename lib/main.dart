@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'data/dialogue_service.dart';
 import 'data/progress_reset.dart';
 import 'game/audio_state.dart';
 import 'game/journal_state.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Development mode: debug builds forget all saved progress on every start, so each run begins at the title; release builds keep it.
   if (kDebugMode) await resetSavedProgress();
+  await DialogueService.instance.load();
   await JournalState.instance.load();
   final audioState = AudioState();
   await audioState.init();

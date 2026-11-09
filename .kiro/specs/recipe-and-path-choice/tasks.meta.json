@@ -1,0 +1,635 @@
+{
+  "pbtResults": {
+    "6.4 Property and example tests for recipe data": {
+      "status": "passed",
+      "lastRunTimestamp": 1794253217056
+    },
+    "6.2 Property test for journal tasks": {
+      "status": "passed",
+      "lastRunTimestamp": 1794253230912
+    },
+    "6.10 Extend the bubble layout property test": {
+      "status": "passed",
+      "lastRunTimestamp": 1794253689363
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the data files for Scene 6": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252664862
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252675962
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252807252
+      }
+    ],
+    "1.2 Create `lib/data/recipe_data.dart`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665043
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252675280
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252807424
+      }
+    ],
+    "1.3 Create `lib/game/recipe_store.dart` and update progress reset": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665151
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252675587
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252807648
+      }
+    ],
+    "1.4 Extract the book painter into `lib/widgets/book_painter.dart`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665331
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252675725
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252807761
+      }
+    ],
+    "1.5 Create `RecipeCheckbox` and `RecipePage`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665446
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253034226
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253142495
+      }
+    ],
+    "1.6 Show the recipe on the Tonight page and open it from anywhere": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665546
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253144261
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253283672
+      }
+    ],
+    "1.7 Camera focus and the Scene 6 story flow in `CrossroadsScreen`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665640
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253345351
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253601475
+      }
+    ],
+    "1.8 Journal tasks, Vodyanoy hurry and the Apprentice line": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665812
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253605843
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253724708
+      }
+    ],
+    "2. Checkpoint - Scene 6 works": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665899
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794255020162
+      }
+    ],
+    "3.1 Scene data: paths, light points, pumpkins, snouts": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252665983
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252807854
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253023543
+      }
+    ],
+    "3.2 Create `lib/game/path_choice.dart`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666069
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252808117
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253024177
+      }
+    ],
+    "3.3 Clip and light widgets": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666160
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253033990
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253142177
+      }
+    ],
+    "3.4 Create `lib/widgets/swaying_signpost.dart`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666346
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253034321
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253142630
+      }
+    ],
+    "3.5 Wire path choice into `CrossroadsScreen`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666466
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253728459
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253908400
+      }
+    ],
+    "4. Checkpoint - path choice works": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666549
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794255020433
+      }
+    ],
+    "5.1 Make the text loaders key-safe": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666639
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252808673
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253024932
+      }
+    ],
+    "5.2 Add `DialogueLabel` and use it on every screen": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666729
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253912773
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254059451
+      }
+    ],
+    "6.1 Property tests for `PathChoice`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252666884
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253034783
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253143506
+      }
+    ],
+    "6.2 Property test for journal tasks": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667031
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253145069
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253283866
+      }
+    ],
+    "6.3 Property tests for `RecipeStore`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667130
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253145913
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253283414
+      }
+    ],
+    "6.4 Property and example tests for recipe data": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667223
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253146672
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253283976
+      }
+    ],
+    "6.5 Property test for the dialogue fallback": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667341
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253147119
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253284588
+      }
+    ],
+    "6.6 Property and example tests for scene paths": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667436
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253346036
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253601681
+      }
+    ],
+    "6.7 Widget test: Scene 6 and the book": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667516
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254173890
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254807871
+      }
+    ],
+    "6.8 Widget test: path choice": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667661
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254173640
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254807713
+      }
+    ],
+    "6.9 Widget test: signpost label": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667775
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254174114
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254807971
+      }
+    ],
+    "6.10 Extend the bubble layout property test": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667879
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253606645
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253724496
+      }
+    ],
+    "7.1 Create `lib/game/ambient_rules.dart`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252667962
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252809296
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253025679
+      }
+    ],
+    "7.2 Public pumpkin painter and ivory candle": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252668049
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253034525
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253142797
+      }
+    ],
+    "7.3 Create `lib/widgets/ambient_life.dart`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252668140
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253346929
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253601956
+      }
+    ],
+    "7.4 Wire ambient life into `CrossroadsScreen`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252668224
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254064788
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254167575
+      }
+    ],
+    "7.5 Property test for ambient rules": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252668317
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253290852
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253340628
+      }
+    ],
+    "8.1 Add the 9 November section to `devpost/build-log.md`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252668408
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254174920
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254808410
+      }
+    ],
+    "9.1 Run `flutter analyze` and `flutter test`": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794252668506
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254814033
+      },
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794255015176
+      }
+    ],
+    "1. Scene 6: the recipe is written into the player's book": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253724949
+      }
+    ],
+    "3. Path choice with the author's clips": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794253908648
+      }
+    ],
+    "5. Text-key fix": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254059676
+      }
+    ],
+    "7. Ambient life (last feature)": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254167802
+      }
+    ],
+    "8. Build log": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794254808699
+      }
+    ],
+    "9. Final check": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794255015375
+      }
+    ],
+    "6. Tests": [
+      {
+        "executionId": "16c6a586-c28b-4144-9531-3edf5daca7f2",
+        "chatSessionId": "sess_81fa3840-cfb8-4df9-b3ee-e2ccfb9e1f81",
+        "timestamp": 1794255028531
+      }
+    ]
+  }
+}

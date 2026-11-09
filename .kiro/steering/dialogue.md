@@ -13,6 +13,16 @@ inclusion: always
   ("talk blips"), played while their text types out:
   Baba Yaga — a grumbly "hm-hm"; Dragon — a low rumble; Ghost — a soft
   "oo-oo"; Wizard — a bright chime-like mutter; others get their own.
+- Update (9 Nov): the voice sound is a short clip (0.6 to 0.9 s) that plays
+  **once** when the speaker's bubble starts typing, not looped. Which sound
+  belongs to which speaker is data (`voices` in `assets/data/dialogue.json`).
+  Baba Yaga uses `laugh_witch_cackle`, the skeletons `laugh_skeleton_giggle`.
+- Update (9 Nov, later): `voices` is `{ "<speaker>": { "start", "loop" } }`.
+  The start sound plays once; a speaker with a `loop` (Dragon, Forest Keeper,
+  Vodyanoy) then hears it quietly (~0.5) on the SAME player for as long as the
+  bubble is on screen; it stops when the bubble closes, is skipped or the next
+  speaker starts. The apprentice (human) has no loop: `lineSounds` in
+  `dialogue.json` gives some lines one human sound ("hm", "oh", a sigh).
 - All voice sounds obey the sound on/off toggle.
 - **One speaker at a time.** A character's voice sound plays only while
   their text is typing and stops when it finishes. The next character

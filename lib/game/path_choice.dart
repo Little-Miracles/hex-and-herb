@@ -1,0 +1,77 @@
+/// Decides what a tap on a crossroads sign does. Pure Dart, no UI.
+library;
+
+/// Where the path choice is.
+enum PathPhase { locked, waiting, lifting, clip, leaving, done }
+
+/// What the screen must do after a tap.
+enum PathTapResult { ignored, startedLightPath, openedCentre }
+
+class PathChoice {
+  static const String yaga = 'path_yaga';
+  static const String wizard = 'path_wizard';
+  static const String centre = 'path_wrong';
+
+  PathPhase _phase = PathPhase.locked;
+  String? _chosen;
+  int _lightPathsStarted = 0;
+  int _clipsStarted = 0;
+  int _routesStarted = 0;
+
+  PathPhase get phase => _phase;
+
+  /// 'path_yaga', 'path_wizard' or null.
+  String? get chosen => _chosen;
+
+  int get lightPathsStarted => _lightPathsStarted;
+  int get clipsStarted => _clipsStarted;
+  int get routesStarted => _routesStarted;
+
+  /// The story is over: the player may choose.
+  void unlock() {
+    if (_phase == PathPhase.locked) _phase = PathPhase.waiting;
+  }
+
+  /// A tap on a sign or on the centre sign.
+  PathTapResult tap(String id) {
+    if (_phase != PathPhase.waiting) return PathTapResult.ignored;
+    if (id == yaga || id == wizard) {
+      _chosen = id;
+      _phase = PathPhase.lifting;
+      _lightPathsStarted++;
+      return PathTapResult.startedLightPath;
+    }
+    if (id == centre) {
+      _phase = PathPhase.done;
+      return PathTapResult.openedCentre;
+    }
+    return PathTapResult.ignored;
+  }
+
+  /// The light path reached the forest: start the clip (once).
+  void lightReachedForest() {
+    if (_phase != PathPhase.lifting) return;
+    _phase = PathPhase.clip;
+    _clipsStarted++;
+  }
+
+  /// No frame could be decoded: skip the clip and leave right away (once).
+  void clipSkipped() {
+    if (_phase != PathPhase.lifting) return;
+    _phase = PathPhase.leaving;
+    _routesStarted++;
+  }
+
+  /// The last frame was shown: start the route change (once).
+  void clipFinished() {
+    if (_phase != PathPhase.clip) return;
+    _phase = PathPhase.leaving;
+    _routesStarted++;
+  }
+
+  /// The route has been pushed.
+  void routeOpened() {
+    if (_phase != PathPhase.leaving) return;
+    _phase = PathPhase.done;
+  }
+}

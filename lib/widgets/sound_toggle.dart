@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data/dialogue_service.dart';
 import '../game/audio_state.dart';
+import 'dialogue_label.dart';
 
 /// A sound on/off toggle button displayed on every game-start screen.
 ///
@@ -29,25 +29,25 @@ class SoundToggleWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final audioState = AudioStateScope.of(context);
-    final tooltip = DialogueService.instance
-        .get(audioState.isSoundOn ? 'sound.on' : 'sound.off');
-
     final size = iconSize ?? 24.0;
     final tapTarget = size < 44.0 ? 44.0 : size + 8.0;
 
     return SizedBox(
       width: tapTarget,
       height: tapTarget,
-      child: IconButton(
-        tooltip: tooltip,
-        icon: Icon(
-          audioState.isSoundOn ? Icons.volume_up : Icons.volume_off,
-          color: iconColor,
-          size: size,
+      child: DialogueLabel(
+        textKey: audioState.isSoundOn ? 'sound.on' : 'sound.off',
+        builder: (context, tooltip) => IconButton(
+          tooltip: tooltip,
+          icon: Icon(
+            audioState.isSoundOn ? Icons.volume_up : Icons.volume_off,
+            color: iconColor,
+            size: size,
+          ),
+          onPressed: () => AudioStateScope.of(context).toggle(),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
         ),
-        onPressed: () => AudioStateScope.of(context).toggle(),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
       ),
     );
   }

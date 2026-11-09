@@ -35,6 +35,12 @@ class AudioStateScope extends InheritedNotifier<AudioState> {
   }) : super(notifier: notifier);
 
   /// Returns the [AudioState] from the nearest [AudioStateScope] ancestor.
+  static AudioState? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<AudioStateScope>()
+        ?.notifier;
+  }
+
   static AudioState of(BuildContext context) {
     return context
         .dependOnInheritedWidgetOfExactType<AudioStateScope>()!

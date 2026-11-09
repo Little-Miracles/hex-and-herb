@@ -20,14 +20,26 @@ class DialogueService {
   /// Null until [load] completes successfully; set to `{}` on malformed JSON.
   Map<String, String>? _cache;
 
+  /// Becomes true when [load] has finished (also after a failure), so labels
+  /// built earlier can rebuild with the loaded texts.
+  final ValueNotifier<bool> ready = ValueNotifier<bool>(false);
+
   /// Loads `assets/data/dialogue.json` and caches the decoded map.
   ///
   /// Safe to call multiple times — subsequent calls are no-ops if the cache is
   /// already populated.  On any error (missing file, malformed JSON) the cache
-  /// is set to an empty map so [get] falls back to returning key strings.
+  /// is set to an empty map so [get] uses the caller's fallback.
   Future<void> load() async {
     if (_cache != null) return;
 
+    try {
+      await _loadInto();
+    } finally {
+      ready.value = true;
+    }
+  }
+
+  Future<void> _loadInto() async {
     try {
       final raw = await rootBundle.loadString('assets/data/dialogue.json');
       final decoded = jsonDecode(raw);
@@ -43,7 +55,8 @@ class DialogueService {
 
       _cache = {
         for (final entry in decoded.entries)
-          entry.key.toString(): entry.value.toString(),
+          // Only texts; objects such as "voices" are read by VoiceService.
+          if (entry.value is String) entry.key.toString(): entry.value as String,
       };
     } on FormatException catch (e) {
       debugPrint(
@@ -67,25 +80,21 @@ class DialogueService {
     }
   }
 
-  /// Returns the localised string for [key].
-  ///
-  /// Falls back to [key] itself when:
-  /// - [load] has not been called yet (`_cache` is null), or
-  /// - the key is absent from the loaded map.
+  /// Returns the text for [key]. Never returns the key itself: a miss (or
+  /// texts not loaded yet) gives [fallback], or '' when there is none.
   ///
   /// Every cache miss is logged via [debugPrint].
-  String get(String key) {
-    if (_cache == null) {
+  String get(String key, {String? fallback}) {
+    final cache = _cache;
+    if (cache == null) {
       debugPrint('[DialogueService] Miss (cache not loaded): $key');
-      return key;
+      return fallback ?? '';
     }
-
-    final value = _cache![key];
+    final value = cache[key];
     if (value == null) {
       debugPrint('[DialogueService] Miss (key not found): $key');
-      return key;
+      return fallback ?? '';
     }
-
     return value;
   }
 
@@ -93,11 +102,13 @@ class DialogueService {
   @visibleForTesting
   void resetForTesting() {
     _cache = null;
+    ready.value = false;
   }
 
   /// Injects an arbitrary cache map. Intended for use in tests only.
   @visibleForTesting
   void setCacheForTesting(Map<String, String> cache) {
     _cache = Map.of(cache);
+    ready.value = true;
   }
 }

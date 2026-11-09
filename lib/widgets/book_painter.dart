@@ -1,0 +1,242 @@
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+
+/// Shared geometry for the open-book spread, so the painter and the widget
+/// layout agree on the spine position, page extents and the cover edge.
+///
+/// The spine is pushed left (near a third of the width) and the left page is
+/// drawn from the spine leftwards past x=0 — anything left of the paint area
+/// is simply cut by the screen edge, which is what makes the book look pushed
+/// off the left of the screen. The cover sticks out past the pages on the top,
+/// bottom and right only (the left side is off-screen).
+class BookGeometry {
+  BookGeometry({
+    required this.width,
+    required this.height,
+    required this.spineX,
+    required this.outerRight,
+    required this.leftPageX,
+    required this.pageTop,
+    required this.pageBottom,
+    required this.coverTop,
+    required this.coverBottom,
+    required this.coverRight,
+  });
+
+  factory BookGeometry.of(double w, double h, {double spine = 0.37}) {
+    // Cover sticks out ~12px top/bottom/right of the pages.
+    const double coverOut = 12;
+    // Keep the right cover edge within a small right margin (req: fit).
+    final double coverRight = w - 16;
+    final double outerRight = coverRight - coverOut; // right page outer edge
+    // Spine at [spine] of the width (default ~37%); the left page runs well
+    // past x=0 (off-screen).
+    final double spineX = w * spine;
+    final double leftPageX = spineX - (outerRight - spineX) * 1.25;
+
+    final double coverTop = h * 0.015;
+    final double coverBottom = h - h * 0.015;
+    final double pageTop = coverTop + coverOut;
+    final double pageBottom = coverBottom - coverOut;
+
+    return BookGeometry(
+      width: w,
+      height: h,
+      spineX: spineX,
+      outerRight: outerRight,
+      leftPageX: leftPageX,
+      pageTop: pageTop,
+      pageBottom: pageBottom,
+      coverTop: coverTop,
+      coverBottom: coverBottom,
+      coverRight: coverRight,
+    );
+  }
+
+  final double width;
+  final double height;
+
+  /// X of the spine/gutter.
+  final double spineX;
+
+  /// Outer (right) edge of the right page.
+  final double outerRight;
+
+  /// Outer (left) edge of the left page — usually negative (off-screen).
+  final double leftPageX;
+
+  final double pageTop;
+  final double pageBottom;
+
+  final double coverTop;
+  final double coverBottom;
+
+  /// Outer (right) edge of the cover.
+  final double coverRight;
+}
+
+/// Draws the open-book spread entirely in code, directly on the dimmed barrier
+/// (no opaque frame or box behind it). The book is pushed off the left edge of
+/// the screen: the left page runs past x=0 and is cut by the screen edge.
+///
+/// Layers, back to front:
+///  1. A dark leather cover that sticks out past the pages at the top, bottom
+///     and right (not the left — that side is off-screen), with a thin silver
+///     edge line.
+///  2. Stacked page-edge lines along the bottom and right for visible
+///     thickness.
+///  3. The two parchment pages with an aged gradient, gently curved top and
+///     bottom edges, bending down into the spine.
+///  4. The spine: a sharp dark line with a soft shadow on both sides.
+class OpenBookPainter extends CustomPainter {
+  OpenBookPainter({required this.geometry});
+
+  final BookGeometry geometry;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = geometry;
+
+    // ── 1. Leather cover (behind the pages) ─────────────────────────────────
+    // Sticks out top/bottom/right; its left side is off the screen, so draw it
+    // from a negative x to the cover's right edge.
+    final Rect coverRect = Rect.fromLTRB(
+      g.leftPageX - 12,
+      g.coverTop,
+      g.coverRight,
+      g.coverBottom,
+    );
+    final RRect cover = RRect.fromRectAndCorners(
+      coverRect,
+      topRight: const Radius.circular(12),
+      bottomRight: const Radius.circular(12),
+    );
+    canvas.drawRRect(cover, Paint()..color = const Color(0xFF1A1328));
+    // Thin silver edge line on the visible (top/right/bottom) sides.
+    canvas.drawRRect(
+      cover.deflate(1.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = HexColors.silver.withOpacity(0.45),
+    );
+
+    // ── 2. Page-edge thickness lines along bottom + right of the right page ─
+    final Paint edgePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0xFFB9A57E).withOpacity(0.8);
+    for (int i = 1; i <= 3; i++) {
+      final double o = i * 2.0;
+      // Right side.
+      canvas.drawLine(
+        Offset(g.outerRight + o, g.pageTop + 6),
+        Offset(g.outerRight + o, g.pageBottom - 6),
+        edgePaint,
+      );
+      // Bottom side.
+      canvas.drawLine(
+        Offset(g.spineX, g.pageBottom + o),
+        Offset(g.outerRight, g.pageBottom + o),
+        edgePaint,
+      );
+    }
+
+    // ── 3. The two pages, curving down into the spine ───────────────────────
+    final Path rightPage = _pagePath(
+      spineX: g.spineX,
+      outerX: g.outerRight,
+      top: g.pageTop,
+      bottom: g.pageBottom,
+    );
+    final Path leftPage = _pagePath(
+      spineX: g.spineX,
+      outerX: g.leftPageX,
+      top: g.pageTop,
+      bottom: g.pageBottom,
+    );
+
+    final Shader rightShader = const LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [
+        Color(0xFFCDB894), // near the spine (shadowed)
+        Color(0xFFF2E2C2), // open field
+        Color(0xFFD7C49E), // outer/right edge (shadowed)
+      ],
+      stops: [0.0, 0.5, 1.0],
+    ).createShader(
+      Rect.fromLTRB(g.spineX, g.pageTop, g.outerRight, g.pageBottom),
+    );
+    canvas.drawPath(rightPage, Paint()..shader = rightShader);
+
+    final Shader leftShader = const LinearGradient(
+      begin: Alignment.centerRight, // darker toward the spine
+      end: Alignment.centerLeft,
+      colors: [Color(0xFFCDB894), Color(0xFFE6D5B0)],
+    ).createShader(
+      Rect.fromLTRB(g.leftPageX, g.pageTop, g.spineX, g.pageBottom),
+    );
+    canvas.drawPath(leftPage, Paint()..shader = leftShader);
+
+    // ── 4. Spine: a sharp dark line with a soft shadow on both sides ────────
+    final double spread = g.width * 0.05;
+    final Paint gutter = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          Colors.black.withOpacity(0.0),
+          Colors.black.withOpacity(0.30),
+          Colors.black.withOpacity(0.0),
+        ],
+      ).createShader(
+        Rect.fromLTWH(g.spineX - spread, g.pageTop, spread * 2, g.pageBottom - g.pageTop),
+      );
+    canvas.drawRect(
+      Rect.fromLTWH(g.spineX - spread, g.pageTop, spread * 2, g.pageBottom - g.pageTop),
+      gutter,
+    );
+    // The crisp spine line itself.
+    canvas.drawLine(
+      Offset(g.spineX, g.pageTop + 4),
+      Offset(g.spineX, g.pageBottom - 4),
+      Paint()
+        ..strokeWidth = 1.5
+        ..color = const Color(0xFF3A2A16).withOpacity(0.7),
+    );
+  }
+
+  /// A single page path from the spine out to [outerX]. The top and bottom
+  /// edges dip DOWN toward the spine (both pages bend into the gutter) and bow
+  /// gently at the outer edge, so the open book looks three-dimensional.
+  Path _pagePath({
+    required double spineX,
+    required double outerX,
+    required double top,
+    required double bottom,
+  }) {
+    final double midX = (spineX + outerX) / 2;
+    final double span = (outerX - spineX).abs();
+    final double bow = span * 0.05; // outer-edge bow
+    final double dip = (bottom - top) * 0.05; // dip into the spine
+
+    return Path()
+      // Start at the spine, slightly lowered (the page dips into the gutter).
+      ..moveTo(spineX, top + dip)
+      // Top edge: rises to the outer edge.
+      ..quadraticBezierTo(midX, top - bow * 0.3, outerX, top + bow * 0.5)
+      // Outer edge.
+      ..lineTo(outerX, bottom - bow * 0.5)
+      // Bottom edge: comes back down into the spine.
+      ..quadraticBezierTo(midX, bottom + bow * 0.3, spineX, bottom - dip)
+      ..close();
+  }
+
+  @override
+  bool shouldRepaint(covariant OpenBookPainter oldDelegate) =>
+      oldDelegate.geometry.spineX != geometry.spineX ||
+      oldDelegate.geometry.width != geometry.width ||
+      oldDelegate.geometry.height != geometry.height;
+}

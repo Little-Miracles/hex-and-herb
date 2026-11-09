@@ -100,7 +100,7 @@ class _PointsRiseState extends State<PointsRise>
                   child: Material(
                     type: MaterialType.transparency,
                     child: Text(
-                      '+${widget.points}',
+                      widget.points > 0 ? '+${widget.points}' : '+',
                       style: HexColors.inkText(
                         fontSize: 56,
                         fontWeight: FontWeight.w900,

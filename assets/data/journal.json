@@ -3,6 +3,9 @@
   "entries": [
     { "id": "forest_walk", "text": "Walked through the dark forest", "points": [10] },
     { "id": "crossroads_reached", "text": "Reached the magic crossroads", "points": [10] },
-    { "id": "spell", "text": "Task: speak the Crossroads Spell", "done_text": "Spoke the Crossroads Spell", "points": [30, 20, 10] }
+    { "id": "spell", "text": "Task: speak the Crossroads Spell", "done_text": "Spoke the Crossroads Spell", "points": [30, 20, 10] },
+    { "id": "guest_vodyanoy", "text": "Task: warm up the Water Spirit", "done_text": "Warmed up the Water Spirit", "points": [30] },
+    { "id": "yaga_base", "text": "Find the herbal base at Baba Yaga's", "points": [] },
+    { "id": "magician_essence", "text": "Find the essence at the Magician's", "points": [] }
   ]
 }

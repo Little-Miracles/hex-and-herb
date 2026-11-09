@@ -32,7 +32,7 @@ The rule that never changes: **every magic potion hides a real recipe.**
 | What we decided | What we noticed | Why it matters |
 |---|---|---|
 | We wrote the **full script first** (12 scenes, all lines in English) | The first screens were built before we knew the whole game, and we had to redo parts | Kiro's work goes into building, not into guessing. While we wait for the hackathon credits, we prepare everything Kiro needs |
-| The player is a **first-year student of Hex & Herb Academy** who must create their own recipe book | "An empty family book" did not explain why the book is different for every player | Everyone gets their own book; the motivation is clear in one sentence |
+| The player is a **first-year apprentice of Hex & Herb Academy** who must create their own recipe book | "An empty family book" did not explain why the book is different for every player | Everyone gets their own book; the motivation is clear in one sentence |
 | Story order: Academy → dark forest with glowing footprints → empty crossroads → a spell → the veil "wipes away" like a misty mirror → Dragon and Forest Keeper play cards → Baba Yaga flies by and drops her tablecloth on their game → the book appears | The card players needed a reason to stop and notice you | The first joke ("My winning hand! Under a tablecloth!") happens before any rules |
 | Main loop: a guest arrives at the crossroads → **the player decides** where to take them: Baba Yaga (forest folk) or the Wizard (Halloween spirits) → search the cupboards against a timer while a skeleton or a bat steals things → brew → the guest changes from "before" to "after" → a recipe card | Guests do not say where to go; the player must read the trouble | The choice is the game. A wrong door costs points and a grumpy line |
 | MVP guests: **Vodyanoy + Kikimora** (Baba Yaga), **Mummy + Ghost** (Wizard). 12 more guests are drawn for later | 16 guests do not fit into the hackathon time | Two guests per path are enough for the choice to matter |
@@ -75,3 +75,14 @@ The rule that never changes: **every magic potion hides a real recipe.**
 | **Kiro features used today**: four new specs (`crossroads-intro-and-spell`, `satchel-and-candle`, `book-journal-artifacts`, `storeroom-bubbles-polish`); the "Analyze on save" hook ran on every save; property-based tests for the spell game, the satchel, the journal and the score | — | 63 tests in total |
 | **Art and sound made outside Kiro (disclosed)**: the crossroads waking up (Canva); the hands with the book and the hands with the candle (Gemini + Canva, background removed by the author by hand); items (Gemini/Canva); Baba Yaga flying and the laughter (Gemini video; six laugh variations made in code from one AI laugh track); all other sounds made in code (Python) | The author's AI assistant cut frames, removed green backgrounds and made the sounds | Judges can see what Kiro built and what came from other tools |
 | **One manual code fix** by the author's AI assistant, not by Kiro: the owl's eyes made three times bigger | A small visual fix was faster by hand than a new spec | Listed so the split between Kiro and hand work stays honest |
+
+## 9 November — the recipe goes into the book, the path choice gets clips
+
+| What we decided | What we noticed | Why it matters |
+|---|---|---|
+| **Voice sounds are made in code.** Each speaker has a start sound that plays once, and some speakers also have a quiet loop while their bubble is on screen. The apprentice uses the human sounds "hm", "oh" and "sigh" | No voice-over, so every character needs its own sound | Sounds stay original and the speaker is clear without a recorded voice |
+| **Vodyanoy was made in 3D from the author's video**: 40 frames, background removed | — | The first guest has his own look |
+| **The guest card, the candle and the pumpkins are drawn in code** in front of the guest | — | They are part of the scene, not baked into a picture |
+| **The recipe is written into the book** | — | The real recipe is the prize, and it lives in the player's own book |
+| **The path choice uses the author's Canva clips** | — | The choice of path plays as a short film made by the author |
+| **The signposts are drawn in code** so that they translate | — | The signs follow the language the player picked |

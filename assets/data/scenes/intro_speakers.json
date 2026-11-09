@@ -7,6 +7,8 @@
     "player_hands":  { "space": "screen", "x": 0.50, "y": 1.00, "side": "player", "color": "0xFFFFC94D" },
     "dragon":        { "space": "image",  "x": 0.43, "y": 0.38, "side": "left",   "color": "0xFFA97BEA", "face": [0.16, 0.20] },
     "keeper":        { "space": "image",  "x": 0.72, "y": 0.32, "side": "right",  "color": "0xFF7DBE5A", "face": [0.16, 0.20] },
+    "dragon_road":   { "space": "image",  "x": 0.41, "y": 0.43, "side": "left",   "color": "0xFFA97BEA", "face": [0.16, 0.20] },
+    "keeper_road":   { "space": "image",  "x": 0.68, "y": 0.42, "side": "right",  "color": "0xFF7DBE5A", "face": [0.16, 0.20] },
     "keeper_close":  { "space": "screen", "x": 1.00, "y": 0.30, "side": "left",   "color": "0xFF7DBE5A", "face": [0.10, 0.20] }
   }
 }

@@ -107,7 +107,8 @@ double _scrollFontSize(_Layout layout) {
 Rect _coverRect(Rect imageFrac, Size screen) {
   // A square source scaled with cover fills the larger screen side; the
   // smaller side is centered and the overflow is cropped symmetrically.
-  final double side = screen.width > screen.height ? screen.width : screen.height;
+  final double side =
+      screen.width > screen.height ? screen.width : screen.height;
   final double dx = (screen.width - side) / 2; // ≤ 0 (crop) or 0
   final double dy = (screen.height - side) / 2;
 
@@ -467,9 +468,8 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// Academy state changes.
   Widget _buildTopBar() {
     return TopBar(
-      continueSlot: _continueVisible
-          ? _AcademyContinue(onPressed: _onContinue)
-          : null,
+      continueSlot:
+          _continueVisible ? _AcademyContinue(onPressed: _onContinue) : null,
       bookButton: _bookInCorner
           ? BookButton(onFirstTap: _onBookFirstTap, onOpen: _onBookOpen)
           : null,
@@ -547,24 +547,24 @@ class _AcademyScreenState extends State<AcademyScreen> {
         opacity: _stageVisible ? 1.0 : 0.0,
         duration: const Duration(milliseconds: 300),
         child: LayoutBuilder(
-        builder: (context, constraints) {
-          final size = Size(constraints.maxWidth, constraints.maxHeight);
-          final layout = _layoutFor(size.width / size.height);
+          builder: (context, constraints) {
+            final size = Size(constraints.maxWidth, constraints.maxHeight);
+            final layout = _layoutFor(size.width / size.height);
 
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              _buildStage(size, layout),
-              _buildSkipButton(),
-              // The globe, sound, book and Continue all live in the shared
-              // TopBar, which the Academy screen hosts in the root overlay so
-              // it floats above the book dialog (layout addendum). Only the
-              // "Open your book" bubble (pointing up at the book slot) sits on
-              // the stage here.
-              if (_showBubble) _buildSpeechBubble(size),
-            ],
-          );
-        },
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                _buildStage(size, layout),
+                _buildSkipButton(),
+                // The globe, sound, book and Continue all live in the shared
+                // TopBar, which the Academy screen hosts in the root overlay so
+                // it floats above the book dialog (layout addendum). Only the
+                // "Open your book" bubble (pointing up at the book slot) sits on
+                // the stage here.
+                if (_showBubble) _buildSpeechBubble(size),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -748,7 +748,8 @@ class _SpeechBubble extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: HexColors.parchmentDark, width: 1.5),
           boxShadow: const [
-            BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 2)),
+            BoxShadow(
+                color: Colors.black38, blurRadius: 8, offset: Offset(0, 2)),
           ],
         ),
         child: Text(

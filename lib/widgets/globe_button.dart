@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data/dialogue_service.dart';
 import '../data/languages.dart';
 import '../game/language_state.dart';
+import 'dialogue_label.dart';
 import 'sound_toggle.dart';
 
 /// A language picker button displayed next to the sound toggle on every
@@ -33,20 +33,21 @@ class GlobeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tooltip = DialogueService.instance.get('language.tooltip');
-
     final size = iconSize ?? 24.0;
     final tapTarget = size < 44.0 ? 44.0 : size + 8.0;
 
     return SizedBox(
       width: tapTarget,
       height: tapTarget,
-      child: IconButton(
-        tooltip: tooltip,
-        icon: Icon(Icons.language, color: iconColor, size: size),
-        onPressed: () => _openPicker(context),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
+      child: DialogueLabel(
+        textKey: 'language.tooltip',
+        builder: (context, tooltip) => IconButton(
+          tooltip: tooltip,
+          icon: Icon(Icons.language, color: iconColor, size: size),
+          onPressed: () => _openPicker(context),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
       ),
     );
   }
@@ -68,7 +69,7 @@ class GlobeButton extends StatelessWidget {
     // Show a brief hint if the choice could not be persisted (10.7).
     if (!context.mounted) return;
     if (languageState.lastSaveFailed) {
-      final hint = DialogueService.instance.get('language.not_saved');
+      final hint = DialogueLabel.resolve('language.not_saved');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(hint)),
       );

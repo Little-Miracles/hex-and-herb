@@ -8,14 +8,35 @@
     "keeper_tablecloth": "My winning hand! Under a tablecloth!",
     "forgot_words": "Hmm… I forgot the words. The spell is in my satchel!",
     "candle_hint": "Tap the candle",
-    "spell_banner": "Speak the spell in the right order before the candle burns out!"
+    "spell_banner": "Speak the spell in the right order before the candle burns out!",
+    "rules_1": "Ha! Baba Yaga never lets me finish a game… Fine. Listen to me, apprentice.",
+    "rules_2": "Tonight guests will come to this crossroads, each with a trouble of their own.",
+    "rules_3": "Every remedy needs two parts: a herbal base and an essence.",
+    "rules_4": "Herbs, roots and aloe — Baba Yaga keeps them in her hut. Take the right path.",
+    "rules_5": "Oils, juices and starlight drops — the Magician guards them in his tower. The left path is his.",
+    "rules_6": "Bring both parts back here, and we'll mix the potion together on this stump.",
+    "rules_7": "Every guest you heal gives your book a new recipe page. But hurry — the book must be full before dawn!",
+    "rules_8": "Right to Baba Yaga, left to the Magician… I'll remember!",
+    "guest_hush": "Hush! Do you hear that? Our first guest is coming.",
+    "vodyanoy_hello": "Brrr… Good evening, good folk! I'm freezing in my swamp and feel as slow as an old log. Will you help me?",
+    "dragon_reply": "Of course I will — this is my crossroads, and no guest leaves it cold!",
+    "keeper_elixir_intro": "A frozen Water Spirit… I know just the thing — a Morning Elixir.",
+    "keeper_book_remembers": "Your book will remember it. From Baba Yaga: aloe, ginger, turmeric, thyme, marjoram and rosemary.",
+    "dragon_magician_part": "From the Magician: lemon, flaxseed oil and honey. And the warm water — leave that to me!",
+    "vodyanoy_hurry": "Please hurry… brrr…",
+    "player_where_first": "Hm… I can see the recipe. Where shall I go first?"
   },
   "pauses_ms": {
     "after_ripples": 1000,
     "before_candle": 1000,
     "after_spell": 1000,
     "before_notice": 1000,
-    "after_notice": 1000
+    "after_notice": 1000,
+    "after_pullback": 800,
+    "before_guest": 1200,
+    "after_window": 600,
+    "after_focus": 400,
+    "after_fly": 500
   },
   "spell": {
     "heading": "The Crossroads Spell",

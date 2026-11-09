@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 
-import '../data/dialogue_service.dart';
 import '../widgets/book_button.dart';
+import '../widgets/dialogue_label.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
 
@@ -21,15 +21,16 @@ class WizardPlaceholderScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  DialogueService.instance.get('wizard.coming_soon'),
-                  textAlign: TextAlign.center,
+                DialogueLabel(
+                  textKey: 'wizard.coming_soon',
+                  builder: (_, t) => Text(t, textAlign: TextAlign.center),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    DialogueService.instance.get('placeholder.back_button'),
+                  child: DialogueLabel(
+                    textKey: 'placeholder.back_button',
+                    builder: (_, t) => Text(t),
                   ),
                 ),
               ],

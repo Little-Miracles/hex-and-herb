@@ -57,7 +57,15 @@ class StoryData {
   /// A calm pause between story steps, in milliseconds (data).
   int pauseMs(String key) => _pauses[key] ?? 1000;
 
-  String line(String key) => _dialogue[key] ?? key;
+  /// The text for [key], or '' (logged) when it is missing; never the key.
+  String line(String key) {
+    final text = _dialogue[key];
+    if (text == null) {
+      debugPrint('[StoryData] Miss (key not found): $key');
+      return '';
+    }
+    return text;
+  }
 
   SpeakerAnchor speaker(String id) =>
       _speakers[id] ??

@@ -1,0 +1,16 @@
+{
+  "labels": {
+    "trouble": "Trouble:",
+    "needs": "Needs:",
+    "reward": "Reward:"
+  },
+  "vodyanoy": {
+    "name": "Vodyanoy — the Water Spirit",
+    "trouble": "Frozen and sluggish",
+    "statLabel": "Warmth needed",
+    "stat": 3,
+    "statIcon": "🔥",
+    "needs": "Herbal base (Baba Yaga) + essence (Magician)",
+    "reward": 30
+  }
+}

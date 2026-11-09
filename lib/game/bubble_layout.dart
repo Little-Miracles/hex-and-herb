@@ -18,6 +18,7 @@ class BubbleSpec {
     required this.side,
     required this.size,
     this.keepOut = Rect.zero,
+    this.heightFor,
   });
 
   final int id;
@@ -31,6 +32,10 @@ class BubbleSpec {
 
   /// The speaker's face: no bubble may cover it. [Rect.zero] for none.
   final Rect keepOut;
+
+  /// The height the text needs at a given width. A narrower bubble is taller,
+  /// so the layout asks again for every width it tries. Null: [size] height.
+  final double Function(double width)? heightFor;
 }
 
 /// Where a bubble ended up. A [chip] is a small "…" button for a bubble that
@@ -125,12 +130,13 @@ Rect? _place(BubbleSpec s, Rect bounds, List<Rect> placed, List<Rect> faces,
             BubbleSide.above,
           ].where((e) => e != s.side),
         ];
-  final h = s.size.height;
   final a = s.anchor;
   // The speaker's face may be bigger than the anchor point: keep clear of it.
-  final face = s.keepOut.isEmpty ? Rect.fromCircle(center: a, radius: 4) : s.keepOut;
+  final face =
+      s.keepOut.isEmpty ? Rect.fromCircle(center: a, radius: 4) : s.keepOut;
 
   for (final w in widths) {
+    final h = s.heightFor?.call(w) ?? s.size.height;
     for (final side in order) {
       for (final shift in _shifts(h)) {
         Rect r;

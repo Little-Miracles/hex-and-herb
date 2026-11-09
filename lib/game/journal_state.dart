@@ -46,7 +46,8 @@ class JournalEntry {
   String get text => done ? (def.doneText ?? def.text) : def.text;
 }
 
-/// "+10" floating near the book button.
+/// "+10" floating near the book button. [points] 0 shows a plain "+" (a new
+/// task was added).
 @immutable
 class PointsAward {
   const PointsAward(this.serial, this.points);
@@ -97,11 +98,13 @@ class JournalState extends ChangeNotifier {
   bool has(String id) => entry(id) != null;
 
   /// Adds [id] as an open task (no points). False if it is already there.
-  bool open(String id) {
+  /// With [announce] the book shows a floating "+" (a [PointsAward] of 0).
+  bool open(String id, {bool announce = false}) {
     final def = _defs[id];
     if (def == null || has(id)) return false;
     _entries.add(JournalEntry(def));
     _changed();
+    if (announce) lastAward.value = PointsAward(++_serial, 0);
     return true;
   }
 

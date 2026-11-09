@@ -8,7 +8,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 
-import '../data/dialogue_service.dart';
 import '../data/image_anchors.dart';
 import '../data/story_data.dart';
 import '../game/audio_service.dart';
@@ -18,11 +17,13 @@ import '../game/frame_cache.dart';
 import '../game/artifacts_state.dart';
 import '../game/spell_game.dart';
 import '../game/spell_progress.dart';
+import '../game/voice_service.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/book_button.dart';
 import '../widgets/candle_timer.dart';
 import '../widgets/cover_frames.dart';
+import '../widgets/dialogue_label.dart';
 import '../widgets/wick_flame.dart';
 import '../widgets/intro_effects.dart';
 import '../widgets/sparkle_burst.dart';
@@ -35,20 +36,29 @@ import 'crossroads_screen.dart';
 
 // ── Firefly data ─────────────────────────────────────────────────────────────
 const List<_FireflyDef> _kFireflies = [
-  _FireflyDef(bx: 0.12, by: 0.30, ax: 0.06, ay: 0.04, fx: 1.0, fy: 1.3, phase: 0.00),
-  _FireflyDef(bx: 0.28, by: 0.55, ax: 0.04, ay: 0.07, fx: 0.7, fy: 1.1, phase: 0.17),
-  _FireflyDef(bx: 0.55, by: 0.20, ax: 0.05, ay: 0.05, fx: 1.4, fy: 0.9, phase: 0.33),
-  _FireflyDef(bx: 0.70, by: 0.65, ax: 0.07, ay: 0.03, fx: 0.9, fy: 1.5, phase: 0.50),
-  _FireflyDef(bx: 0.85, by: 0.40, ax: 0.04, ay: 0.06, fx: 1.2, fy: 0.8, phase: 0.67),
-  _FireflyDef(bx: 0.42, by: 0.75, ax: 0.06, ay: 0.04, fx: 0.8, fy: 1.2, phase: 0.83),
+  _FireflyDef(
+      bx: 0.12, by: 0.30, ax: 0.06, ay: 0.04, fx: 1.0, fy: 1.3, phase: 0.00),
+  _FireflyDef(
+      bx: 0.28, by: 0.55, ax: 0.04, ay: 0.07, fx: 0.7, fy: 1.1, phase: 0.17),
+  _FireflyDef(
+      bx: 0.55, by: 0.20, ax: 0.05, ay: 0.05, fx: 1.4, fy: 0.9, phase: 0.33),
+  _FireflyDef(
+      bx: 0.70, by: 0.65, ax: 0.07, ay: 0.03, fx: 0.9, fy: 1.5, phase: 0.50),
+  _FireflyDef(
+      bx: 0.85, by: 0.40, ax: 0.04, ay: 0.06, fx: 1.2, fy: 0.8, phase: 0.67),
+  _FireflyDef(
+      bx: 0.42, by: 0.75, ax: 0.06, ay: 0.04, fx: 0.8, fy: 1.2, phase: 0.83),
 ];
 
 @immutable
 class _FireflyDef {
   const _FireflyDef({
-    required this.bx, required this.by,
-    required this.ax, required this.ay,
-    required this.fx, required this.fy,
+    required this.bx,
+    required this.by,
+    required this.ax,
+    required this.ay,
+    required this.fx,
+    required this.fy,
     required this.phase,
   });
   final double bx, by, ax, ay, fx, fy, phase;
@@ -70,33 +80,40 @@ final TweenSequence<double> _kOwlOpacity = TweenSequence([
 /// each step even when the sound is muted. Mirrors STEP_TIMES in
 /// tool/make_footsteps.py.
 const List<double> _kStepTimesMs = [
-  200, 720, 1240, 1760, 2280, 2800, 3320, 3840,
+  200,
+  720,
+  1240,
+  1760,
+  2280,
+  2800,
+  3320,
+  3840,
 ];
 
 /// Perspective + timing constants for the footprint trail.
-const double _kFootVanishX   = 0.50;  // vanishing point, fraction of width
-const double _kFootVanishY   = 0.42;  // vanishing point, fraction of height
-const double _kFootStartY    = 0.90;  // first print, fraction of height
-const double _kFootStartSize = 0.14;  // first print height, fraction of height
-const double _kFootStartSide = 0.14;  // first lateral offset, fraction of width
-const double _kFootShrink    = 0.78;  // each next print is 0.78x the previous
-const double _kFootFadeInMs  = 150.0; // quick fade in
-const double _kFootFadeOutMs = 1600.0;// slow fade out
+const double _kFootVanishX = 0.50; // vanishing point, fraction of width
+const double _kFootVanishY = 0.42; // vanishing point, fraction of height
+const double _kFootStartY = 0.90; // first print, fraction of height
+const double _kFootStartSize = 0.14; // first print height, fraction of height
+const double _kFootStartSide = 0.14; // first lateral offset, fraction of width
+const double _kFootShrink = 0.78; // each next print is 0.78x the previous
+const double _kFootFadeInMs = 150.0; // quick fade in
+const double _kFootFadeOutMs = 1600.0; // slow fade out
 
 /// Steps of the intro story. Each step preloads its frames before it starts.
 enum IntroStep {
   darkness, // black screen, footsteps, glowing footprints, owl
-  ghost,    // the ghost flies in, loops and flies away into the footprints
-  ripples,  // a drop falls; rings clear the dark until the crossroads shows
-  arrival,  // the player speaks
-  candle,   // hands lift the candle; the player taps it to light it
-  spell,    // the candle spell game
-  veil,     // the scene folds like an accordion
-  cards,    // the Dragon and the Forest Keeper play cards (loop)
-  party,    // they jump up and wave
-  noticed,  // Dragon and Forest Keeper speak
-  hands,    // the player lifts the book and speaks
-  yagaFly,  // Baba Yaga cackles across the moonlit sky
+  ghost, // the ghost flies in, loops and flies away into the footprints
+  ripples, // a drop falls; rings clear the dark until the crossroads shows
+  arrival, // the player speaks
+  candle, // hands lift the candle; the player taps it to light it
+  spell, // the candle spell game
+  veil, // the scene folds like an accordion
+  cards, // the Dragon and the Forest Keeper play cards (loop)
+  party, // they jump up and wave
+  noticed, // Dragon and Forest Keeper speak
+  hands, // the player lifts the book and speaks
+  yagaFly, // Baba Yaga cackles across the moonlit sky
   tablecloth, // the book falls, Baba Yaga's tablecloth drops on the stump
 }
 
@@ -112,9 +129,10 @@ class IntroScreen extends StatefulWidget {
 }
 
 class _BubbleRequest {
-  _BubbleRequest(this.id, this.speaker, this.text, this.done);
+  _BubbleRequest(this.id, this.speaker, this.text, this.done, this.key);
   final int id;
   final String speaker;
+  final String key;
   final String text;
   final Completer<void> done;
 }
@@ -123,22 +141,22 @@ class _IntroScreenState extends State<IntroScreen>
     with TickerProviderStateMixin {
   IntroStep _step = IntroStep.darkness;
 
-  late final AnimationController _ambient;    // repeating 4 s: fireflies, float
-  late final AnimationController _flicker;    // repeating 1 s: candle flame
+  late final AnimationController _ambient; // repeating 4 s: fireflies, float
+  late final AnimationController _flicker; // repeating 1 s: candle flame
   late final AnimationController _owlBlink;
-  late final Animation<double>   _owlOpacity;
-  late final AnimationController _footsteps;  // darkness clock, 5000 ms
-  late final AnimationController _ghost;      // 2.2 s
-  late final AnimationController _ripple;     // 3 s
-  late final AnimationController _veil;       // 2.5 s
-  late final AnimationController _handsRise;  // 1.2 s
-  late final AnimationController _handsDrop;  // 0.9 s
-  late final AnimationController _yagaFade;   // 0.3 s
-  late final AnimationController _clothFade;  // 0.3 s
-  late final AnimationController _candleRise;  // 1.2 s
+  late final Animation<double> _owlOpacity;
+  late final AnimationController _footsteps; // darkness clock, 5000 ms
+  late final AnimationController _ghost; // 2.2 s
+  late final AnimationController _ripple; // 3 s
+  late final AnimationController _veil; // 2.5 s
+  late final AnimationController _handsRise; // 1.2 s
+  late final AnimationController _handsDrop; // 0.9 s
+  late final AnimationController _yagaFade; // 0.3 s
+  late final AnimationController _clothFade; // 0.3 s
+  late final AnimationController _candleRise; // 1.2 s
   late final AnimationController _candleLower; // 0.9 s
-  late final AnimationController _flash;       // 0.6 s, sparkle on lighting
-  late final AnimationController _shake;      // 0.45 s, wrong tap
+  late final AnimationController _flash; // 0.6 s, sparkle on lighting
+  late final AnimationController _shake; // 0.45 s, wrong tap
   late final Ticker _candleTicker;
 
   Timer? _owlShowTimer;
@@ -170,16 +188,16 @@ class _IntroScreenState extends State<IntroScreen>
   bool _burning = false;
   bool _loading = false;
   bool _wakeReady = false;
-  bool _candleLit = false;   // the flame on the hands' candle
-  bool _hintShown = false;   // "Tap the candle"
-  bool _banner = false;      // spell hint banner
+  bool _candleLit = false; // the flame on the hands' candle
+  bool _hintShown = false; // "Tap the candle"
+  bool _banner = false; // spell hint banner
   Timer? _bannerTimer;
   Completer<void>? _candleTapped;
   Duration _lastTick = Duration.zero;
   Completer<void>? _spellWon;
-  int _wrongStreak = 0;       // wrong taps in a row
-  bool _scrollOpen = false;   // the spell help panel
-  bool _scrollPulse = false;  // the scroll button pulses until tapped
+  int _wrongStreak = 0; // wrong taps in a row
+  bool _scrollOpen = false; // the spell help panel
+  bool _scrollPulse = false; // the scroll button pulses until tapped
 
   bool get _go => mounted && !_skipped;
 
@@ -188,38 +206,38 @@ class _IntroScreenState extends State<IntroScreen>
     super.initState();
 
     _ambient = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 4000))
+        vsync: this, duration: const Duration(milliseconds: 4000))
       ..repeat();
     _flicker = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1000))
+        vsync: this, duration: const Duration(milliseconds: 1000))
       ..repeat();
     _owlBlink = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 950));
+        vsync: this, duration: const Duration(milliseconds: 950));
     _owlOpacity = _kOwlOpacity.animate(_owlBlink);
     _footsteps = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 5000));
+        vsync: this, duration: const Duration(milliseconds: 5000));
     _ghost = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2200));
+        vsync: this, duration: const Duration(milliseconds: 2200));
     _ripple = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 3000));
+        vsync: this, duration: const Duration(milliseconds: 3000));
     _veil = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2500));
+        vsync: this, duration: const Duration(milliseconds: 2500));
     _handsRise = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1200));
+        vsync: this, duration: const Duration(milliseconds: 1200));
     _handsDrop = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900));
+        vsync: this, duration: const Duration(milliseconds: 900));
     _yagaFade = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 300));
+        vsync: this, duration: const Duration(milliseconds: 300));
     _clothFade = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 300));
+        vsync: this, duration: const Duration(milliseconds: 300));
     _candleRise = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1200));
+        vsync: this, duration: const Duration(milliseconds: 1200));
     _candleLower = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900));
+        vsync: this, duration: const Duration(milliseconds: 900));
     _flash = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 600));
+        vsync: this, duration: const Duration(milliseconds: 600));
     _shake = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 450));
+        vsync: this, duration: const Duration(milliseconds: 450));
     _candleTicker = createTicker(_onCandleTick);
 
     // Many 1024 px frames are alive during the spell: allow a bigger cache for
@@ -245,7 +263,8 @@ class _IntroScreenState extends State<IntroScreen>
     AudioService.instance.play('assets/audio/$name.mp3', state).ignore();
   }
 
-  Future<void> _wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+  Future<void> _wait(int ms) =>
+      Future<void>.delayed(Duration(milliseconds: ms));
 
   /// A short calm pause between story steps (length is data).
   Future<void> _pause(String key) => _wait(StoryData.instance.pauseMs(key));
@@ -267,7 +286,7 @@ class _IntroScreenState extends State<IntroScreen>
     if (!_go) return;
     final done = Completer<void>();
     setState(() => _bubbles.add(_BubbleRequest(
-        ++_bubbleId, speaker, StoryData.instance.line(key), done)));
+        ++_bubbleId, speaker, StoryData.instance.line(key), done, key)));
     await done.future;
     if (_go) await _wait(150);
   }
@@ -282,6 +301,7 @@ class _IntroScreenState extends State<IntroScreen>
 
   Future<void> _run() async {
     await StoryData.instance.load();
+    await VoiceService.instance.load();
     // Normally collected in the Academy; keeps the spell in the satchel if the
     // intro is opened directly.
     await ArtifactsState.instance.load();
@@ -290,7 +310,8 @@ class _IntroScreenState extends State<IntroScreen>
     if (!_go) return;
 
     // Start loading the ghost while the player walks in the dark.
-    _ghostPre = preloadFrames(context, [...kGhostFrames, _kWake1, kHandsCandle]);
+    _ghostPre =
+        preloadFrames(context, [...kGhostFrames, _kWake1, kHandsCandle]);
     _wakePre = _ghostPre!.then((_) {
       if (!mounted || _skipped) return null;
       return preloadFrames(context, kWakeFrames);
@@ -408,10 +429,17 @@ class _IntroScreenState extends State<IntroScreen>
     _yagaDone = flown;
     _yagaFade.value = 0;
     _enter(IntroStep.yagaFly);
-    _sound('laugh_witch_cackle');
+    // The 7 s sound (cackle, then whooshes and wind) matches the 42 frames at
+    // 6 fps; its own tail fades out at the end.
+    _sound('yaga_fly');
     _yagaFade.forward();
     await flown.future;
     if (!_go) return;
+    // If the flight ran longer or shorter than the sound, it fades out
+    // together with her (a no-op when the sound has ended already).
+    AudioService.instance
+        .fadeOut(_yagaFade.duration ?? const Duration(milliseconds: 300))
+        .ignore();
     try {
       await _yagaFade.reverse().orCancel;
     } on TickerCanceled {
@@ -445,7 +473,8 @@ class _IntroScreenState extends State<IntroScreen>
     final tapped = _candleTapped;
     if (_step != IntroStep.candle || !_hintShown || _candleLit) return;
     setState(() => _candleLit = true);
-    JournalState.instance.open('spell'); // the task appears when the candle is lit
+    JournalState.instance
+        .open('spell'); // the task appears when the candle is lit
     _flash.forward(from: 0.0);
     if (tapped != null && !tapped.isCompleted) tapped.complete();
   }
@@ -622,7 +651,8 @@ class _IntroScreenState extends State<IntroScreen>
         settings: const RouteSettings(name: Routes.crossroads),
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, __, ___) => CrossroadsScreen(zoomOut: zoom),
+        pageBuilder: (_, __, ___) =>
+            CrossroadsScreen(zoomOut: zoom, playStory: true),
       ),
     );
   }
@@ -636,8 +666,20 @@ class _IntroScreenState extends State<IntroScreen>
   void dispose() {
     _skipped = true;
     for (final c in [
-      _ambient, _flicker, _owlBlink, _footsteps, _ghost, _ripple, _veil,
-      _handsRise, _handsDrop, _yagaFade, _clothFade, _shake, _candleRise, _candleLower,
+      _ambient,
+      _flicker,
+      _owlBlink,
+      _footsteps,
+      _ghost,
+      _ripple,
+      _veil,
+      _handsRise,
+      _handsDrop,
+      _yagaFade,
+      _clothFade,
+      _shake,
+      _candleRise,
+      _candleLower,
       _flash,
     ]) {
       c.dispose();
@@ -754,6 +796,8 @@ class _IntroScreenState extends State<IntroScreen>
                 for (final b in _bubbles)
                   BubbleEntry(
                     id: b.id,
+                    speaker: b.speaker,
+                    lineKey: b.key,
                     text: b.text,
                     anchor: StoryData.instance.speaker(b.speaker),
                     onDone: () => _bubbleClosed(b),
@@ -771,7 +815,10 @@ class _IntroScreenState extends State<IntroScreen>
             right: 8,
             child: TextButton(
               onPressed: _onSkip,
-              child: Text(DialogueService.instance.get('intro.skip_button')),
+              child: DialogueLabel(
+                textKey: 'intro.skip_button',
+                builder: (_, t) => Text(t),
+              ),
             ),
           ),
         ],
@@ -874,7 +921,8 @@ class _IntroScreenState extends State<IntroScreen>
       final anchor = ImageAnchors.instance.wick('hands_candle');
       final boxH = side * anchor.height / anchor.width;
       return AnimatedBuilder(
-        animation: Listenable.merge([_candleRise, _candleLower, _ambient, _flash]),
+        animation:
+            Listenable.merge([_candleRise, _candleLower, _ambient, _flash]),
         builder: (_, __) {
           final rise = Curves.easeOutCubic.transform(_candleRise.value);
           final lower = Curves.easeIn.transform(_candleLower.value);
@@ -945,7 +993,8 @@ class _IntroScreenState extends State<IntroScreen>
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 14, vertical: 8),
                                         child: Text(
-                                          StoryData.instance.line('candle_hint'),
+                                          StoryData.instance
+                                              .line('candle_hint'),
                                           style: HexColors.inkText(
                                               fontSize: 20,
                                               fontWeight: FontWeight.w800),
@@ -973,7 +1022,9 @@ class _IntroScreenState extends State<IntroScreen>
   List<Rect> _avoidRects(Size size) {
     switch (_step) {
       case IntroStep.spell:
-        return [Rect.fromLTWH(0, size.height * 0.5, size.width, size.height * 0.5)];
+        return [
+          Rect.fromLTWH(0, size.height * 0.5, size.width, size.height * 0.5)
+        ];
       case IntroStep.candle:
       case IntroStep.hands:
         return [
@@ -1083,7 +1134,8 @@ class _IntroScreenState extends State<IntroScreen>
             child: Padding(
               padding: EdgeInsets.only(bottom: strip ? 190 : 0),
               child: Transform.translate(
-                offset: Offset(drop * side * 0.15, ((1 - rise) + drop * 1.4) * side),
+                offset: Offset(
+                    drop * side * 0.15, ((1 - rise) + drop * 1.4) * side),
                 child: Transform.rotate(
                   angle: drop * 0.7,
                   child: IgnorePointer(
@@ -1105,7 +1157,6 @@ class _IntroScreenState extends State<IntroScreen>
   }
 }
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Firefly painter
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1123,8 +1174,8 @@ class _FireflyPainter extends CustomPainter {
       final angle = t * math.pi * 2;
       final dx = math.sin(angle * ff.fx) * ff.ax * size.width;
       final dy = math.cos(angle * ff.fy) * ff.ay * size.height;
-      final x  = ff.bx * size.width  + dx;
-      final y  = ff.by * size.height + dy;
+      final x = ff.bx * size.width + dx;
+      final y = ff.by * size.height + dy;
 
       final twinkle = (math.sin((t + ff.phase) * math.pi * 2) + 1) / 2;
       final opacity = 0.25 + twinkle * 0.65;
@@ -1152,7 +1203,7 @@ class _OwlEyesPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width  * 0.20;
+    final cx = size.width * 0.20;
     final cy = size.height * 0.18;
 
     final glowPaint = Paint()
@@ -1167,8 +1218,7 @@ class _OwlEyesPainter extends CustomPainter {
     canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 5 * _k, irisPaint);
     canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 5 * _k, irisPaint);
 
-    final pupilPaint = Paint()
-      ..color = Color.fromRGBO(10, 5, 0, opacity);
+    final pupilPaint = Paint()..color = Color.fromRGBO(10, 5, 0, opacity);
     canvas.drawCircle(Offset(cx - _eyeSpacing, cy), 2 * _k, pupilPaint);
     canvas.drawCircle(Offset(cx + _eyeSpacing, cy), 2 * _k, pupilPaint);
   }
@@ -1288,7 +1338,8 @@ class _FootprintsPainter extends CustomPainter {
       heelWidth,
       height * 0.28,
     );
-    final heel = RRect.fromRectAndRadius(heelRect, Radius.circular(heelWidth * 0.4));
+    final heel =
+        RRect.fromRectAndRadius(heelRect, Radius.circular(heelWidth * 0.4));
 
     for (final paint in [halo, core]) {
       canvas.drawRRect(sole, paint);

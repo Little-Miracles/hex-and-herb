@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
@@ -84,7 +86,8 @@ class AudioService {
   /// Mirrors [play]'s guards, asset-prefix strip and failure handling, but does
   /// not loop. The volume is reset to full in case a previous [fadeOut] left the
   /// shared player quiet. Still a single player, so no two sounds overlap.
-  Future<void> playOnce(String assetPath, AudioState audioState) async {
+  Future<void> playOnce(String assetPath, AudioState audioState,
+      {double volume = 1.0}) async {
     if (!_playbackAllowed || !audioState.isSoundOn) return;
 
     final stripped = assetPath.startsWith('assets/')
@@ -95,11 +98,52 @@ class AudioService {
       await _player?.dispose();
       _player = AudioPlayer();
       await _player!.setReleaseMode(ReleaseMode.release);
-      await _player!.setVolume(1.0);
+      await _player!.setVolume(volume.clamp(0.0, 1.0));
       await _player!.setSourceAsset(stripped);
       await _player!.resume();
     } on Exception catch (e) {
       debugPrint('[AudioService] failed to playOnce "$assetPath": $e');
+      await _player?.dispose();
+      _player = null;
+    }
+  }
+
+  StreamSubscription<void>? _chain;
+
+  /// Plays [startPath] once, then on the SAME player [loopPath] on repeat at
+  /// [loopVolume] (a character's start sound and its quiet bed). Stopping or
+  /// replacing the player cancels the pending switch, so a loop can never
+  /// outlive the sound that owns the player.
+  Future<void> playThenLoop(String startPath, String loopPath,
+      AudioState audioState, double startVolume, double loopVolume) async {
+    if (!_playbackAllowed || !audioState.isSoundOn) return;
+    String strip(String p) =>
+        p.startsWith('assets/') ? p.substring('assets/'.length) : p;
+    try {
+      await _chain?.cancel();
+      _chain = null;
+      await _player?.dispose();
+      final player = AudioPlayer();
+      _player = player;
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.setVolume(startVolume.clamp(0.0, 1.0));
+      await player.setSourceAsset(strip(startPath));
+      _chain = player.onPlayerComplete.listen((_) async {
+        await _chain?.cancel();
+        _chain = null;
+        if (!identical(_player, player)) return;
+        try {
+          await player.setReleaseMode(ReleaseMode.loop);
+          await player.setVolume(loopVolume.clamp(0.0, 1.0));
+          await player.setSourceAsset(strip(loopPath));
+          if (identical(_player, player)) await player.resume();
+        } on Exception catch (e) {
+          debugPrint('[AudioService] failed to loop "$loopPath": $e');
+        }
+      });
+      await player.resume();
+    } on Exception catch (e) {
+      debugPrint('[AudioService] failed to playThenLoop "$startPath": $e');
       await _player?.dispose();
       _player = null;
     }
@@ -137,6 +181,8 @@ class AudioService {
 
   /// Stops any current playback and disposes the underlying [AudioPlayer].
   Future<void> stop() async {
+    await _chain?.cancel();
+    _chain = null;
     await _player?.stop();
     await _player?.dispose();
     _player = null;

@@ -150,16 +150,33 @@ class GlowingPumpkin extends StatelessWidget {
         height: s,
         child: AnimatedBuilder(
           animation: glow,
-          builder: (_, __) => CustomPaint(painter: _PumpkinPainter(glow.value)),
+          builder: (_, __) => CustomPaint(painter: PumpkinPainter(glow.value)),
         ),
       ),
     );
   }
 }
 
-class _PumpkinPainter extends CustomPainter {
-  const _PumpkinPainter(this.t);
+/// The same pumpkin, small and without a tap target (the stump's jack-o'-
+/// lanterns). Fills the box it is given.
+class SmallPumpkin extends StatelessWidget {
+  const SmallPumpkin({super.key, required this.glow});
+  final Animation<double> glow;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: glow,
+        builder: (_, __) => CustomPaint(painter: PumpkinPainter(glow.value)),
+      );
+}
+
+/// Face of the painted jack-o'-lantern.
+enum PumpkinFace { normal, winkLeft, grin }
+
+class PumpkinPainter extends CustomPainter {
+  const PumpkinPainter(this.t, {this.face = PumpkinFace.normal});
   final double t; // 0..1 pulse
+  final PumpkinFace face;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -191,7 +208,7 @@ class _PumpkinPainter extends CustomPainter {
       Paint()..color = const Color(0xFF3F5A1E),
     );
     // Glowing face.
-    final face = Paint()..color = const Color(0xFFFFE08A).withOpacity(0.6 + 0.4 * pulse);
+    final facePaint = Paint()..color = const Color(0xFFFFE08A).withOpacity(0.6 + 0.4 * pulse);
     final eyeL = Path()
       ..moveTo(c.dx - r * 0.55, c.dy - r * 0.1)
       ..lineTo(c.dx - r * 0.2, c.dy - r * 0.1)
@@ -202,10 +219,27 @@ class _PumpkinPainter extends CustomPainter {
       ..lineTo(c.dx + r * 0.2, c.dy - r * 0.1)
       ..lineTo(c.dx + r * 0.38, c.dy - r * 0.42)
       ..close();
-    canvas.drawPath(eyeL, face);
-    canvas.drawPath(eyeR, face);
+    if (face == PumpkinFace.winkLeft) {
+      // The left eye is closed: a thin line instead of the triangle.
+      canvas.drawLine(
+        Offset(c.dx - r * 0.55, c.dy - r * 0.2),
+        Offset(c.dx - r * 0.2, c.dy - r * 0.2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.12
+          ..strokeCap = StrokeCap.round
+          ..color = facePaint.color,
+      );
+    } else {
+      canvas.drawPath(eyeL, facePaint);
+    }
+    canvas.drawPath(eyeR, facePaint);
+    final grin = face == PumpkinFace.grin;
     canvas.drawArc(
-      Rect.fromCenter(center: c.translate(0, r * 0.25), width: r * 1.1, height: r * 0.6),
+      Rect.fromCenter(
+          center: c.translate(0, r * 0.25),
+          width: grin ? r * 1.5 : r * 1.1,
+          height: grin ? r * 0.8 : r * 0.6),
       0.15,
       2.8,
       false,
@@ -218,5 +252,6 @@ class _PumpkinPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PumpkinPainter old) => old.t != t;
+  bool shouldRepaint(PumpkinPainter oldDelegate) =>
+      oldDelegate.t != t || oldDelegate.face != face;
 }

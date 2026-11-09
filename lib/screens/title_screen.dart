@@ -1,4 +1,4 @@
-
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/dialogue_service.dart';
@@ -6,8 +6,10 @@ import '../game/audio_service.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/bevel_button.dart';
+import '../widgets/dialogue_label.dart';
 import '../widgets/globe_button.dart';
 import '../widgets/placeholder_asset.dart';
+import 'crossroads_screen.dart';
 
 /// The first screen the player sees.
 ///
@@ -48,6 +50,16 @@ class _TitleScreenState extends State<TitleScreen> {
     Navigator.pushNamed(context, Routes.academy);
   }
 
+  /// Debug builds only: jump straight to Scene 4 (the rules), skipping the
+  /// whole intro.
+  void _debugJumpToRules() {
+    AudioService.instance.allowPlayback();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: Routes.crossroads),
+      builder: (_) => const CrossroadsScreen(playStory: true),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
@@ -83,15 +95,31 @@ class _TitleScreenState extends State<TitleScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   child: Center(
-                    child: BevelButton(
-                      label: DialogueService.instance.get('title.play_button'),
-                      onPressed: _onPlay,
+                    child: DialogueLabel(
+                      textKey: 'title.play_button',
+                      builder: (_, t) => BevelButton(
+                        label: t,
+                        onPressed: _onPlay,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
           ),
+
+          // Debug builds only: shortcut to Scene 4. Not part of the release.
+          if (kDebugMode)
+            Positioned(
+              bottom: 8,
+              left: 8,
+              child: IconButton(
+                key: const ValueKey('debug_jump_rules'),
+                tooltip: 'Debug: jump to the rules',
+                icon: const Icon(Icons.bug_report, color: HexColors.silverDark),
+                onPressed: _debugJumpToRules,
+              ),
+            ),
 
           // ── Corner controls — top-left (avoids the debug banner at top-right) ──
           const Positioned(

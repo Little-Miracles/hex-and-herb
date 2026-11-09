@@ -1,12 +1,41 @@
 {
   "scene": "crossroads",
   "backdrop": "assets/images/crossroads/players_cards_30.webp",
-  "note": "Anchors are fractions of the square backdrop (x, y in 0..1), pivot bottom-center. Size = fraction of the displayed backdrop height. Visible part of the square: landscape 16:10 -> y 0.19..0.81; phoneLandscape ~2.1 -> y 0.26..0.74; tabletPortrait 0.75 -> x 0.125..0.875; phonePortrait ~0.46 -> x 0.27..0.73. Signposts and the glowing pumpkin are drawn in code ('draw') until the author supplies art.",
+  "characters": {
+    "dragon": [
+      0.2,
+      0.36,
+      0.47,
+      0.68
+    ],
+    "keeper": [
+      0.57,
+      0.3,
+      0.83,
+      0.66
+    ]
+  },
+  "faces": {
+    "dragon": [
+      0.4,
+      0.37,
+      0.47,
+      0.46
+    ],
+    "keeper": [
+      0.59,
+      0.4,
+      0.65,
+      0.49
+    ]
+  },
+  "note": "Anchors are fractions of the square backdrop (x, y in 0..1), pivot bottom-center. Size = fraction of the displayed backdrop height. Visible part of the square: landscape 16:10 -> y 0.19..0.81; phoneLandscape ~2.1 -> y 0.26..0.74; tabletPortrait 0.75 -> x 0.125..0.875; phonePortrait ~0.46 -> x 0.27..0.73. Signposts and the glowing pumpkin are drawn in code ('draw') until the author supplies art. Scene 5 (the first guest): 'mist' is the glowing spot on the far road (size = diameter), 'guest_wait' is Vodyanoy's waiting place (bottom-centre, size = his height), 'pathglow' items glow softly while the rules name a path (anchor = centre, size = height of the glow). 'guest_window' per layout: height = fraction of the screen height, aspect = width / height, maxWidth = fraction of the screen width, guestX = his centre as a fraction of the window width, guestHeight / guestBottom = his height and bottom gap as fractions of the window height, bubbleSide = where his bubble sits. 'characters' = body rectangles and 'faces' = face rectangles (x0, y0, x1, y1, fractions of the backdrop) of the Dragon and the Forest Keeper; the waiting guest must not cover their faces (a test checks it). 'guest_wait' is the end of the centre road, just below the glowing pumpkin, drawn behind the signposts (z 0). 'stump_props' (per layout): the code-drawn candle (x, y = base of the candle, size = height of the wax up to the wick tip) and the two small jack-o'-lanterns (x, y = bottom of the pumpkin, size = height of the pumpkin with its stem), measured on the painted ones of players_cards_30 (9 Nov) drawn IN FRONT of the waiting guest. 'guest_window'.cardSide: where the guest card sits ('right' of him or 'below' him). 'guest_wait'.pivot: the point of his picture that stands on the anchor (fractions of the frame); his feet are at x 0.35 of the frame (the frames show him left of centre, the tail to the right). 'guest_figure' (fractions of a 562x640 frame): the box his visible body fills in the shiver frames 33-40, used by the face test.",
   "layouts": {
     "landscape": [
       {
         "id": "sign_wizard",
         "label": "crossroads.wizard_sign",
+        "label_en": "To the Wizard",
         "anchor": {
           "x": 0.34,
           "y": 0.76
@@ -19,6 +48,7 @@
       {
         "id": "sign_yaga",
         "label": "crossroads.yaga_sign",
+        "label_en": "To Baba Yaga",
         "anchor": {
           "x": 0.66,
           "y": 0.76
@@ -48,12 +78,57 @@
         },
         "size": 0.04,
         "z": 3
+      },
+      {
+        "id": "glow_wizard",
+        "anchor": {
+          "x": 0.34,
+          "y": 0.705
+        },
+        "size": 0.17,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "glow_yaga",
+        "anchor": {
+          "x": 0.66,
+          "y": 0.705
+        },
+        "size": 0.17,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "mist",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.5
+        },
+        "size": 0.09,
+        "z": 1,
+        "draw": "mist"
+      },
+      {
+        "id": "guest_wait",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.545
+        },
+        "size": 0.18,
+        "z": 0,
+        "draw": "guest_wait",
+        "pivot": {
+          "x": 0.35,
+          "y": 1.0
+        }
       }
     ],
     "phoneLandscape": [
       {
         "id": "sign_wizard",
         "label": "crossroads.wizard_sign",
+        "label_en": "To the Wizard",
         "anchor": {
           "x": 0.33,
           "y": 0.72
@@ -66,6 +141,7 @@
       {
         "id": "sign_yaga",
         "label": "crossroads.yaga_sign",
+        "label_en": "To Baba Yaga",
         "anchor": {
           "x": 0.67,
           "y": 0.72
@@ -85,12 +161,57 @@
         "z": 1,
         "onTap": "path_wrong",
         "draw": "pumpkin"
+      },
+      {
+        "id": "glow_wizard",
+        "anchor": {
+          "x": 0.33,
+          "y": 0.655
+        },
+        "size": 0.2,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "glow_yaga",
+        "anchor": {
+          "x": 0.67,
+          "y": 0.655
+        },
+        "size": 0.2,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "mist",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.5
+        },
+        "size": 0.09,
+        "z": 1,
+        "draw": "mist"
+      },
+      {
+        "id": "guest_wait",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.545
+        },
+        "size": 0.18,
+        "z": 0,
+        "draw": "guest_wait",
+        "pivot": {
+          "x": 0.35,
+          "y": 1.0
+        }
       }
     ],
     "tabletPortrait": [
       {
         "id": "sign_wizard",
         "label": "crossroads.wizard_sign",
+        "label_en": "To the Wizard",
         "anchor": {
           "x": 0.33,
           "y": 0.82
@@ -103,6 +224,7 @@
       {
         "id": "sign_yaga",
         "label": "crossroads.yaga_sign",
+        "label_en": "To Baba Yaga",
         "anchor": {
           "x": 0.67,
           "y": 0.82
@@ -132,12 +254,57 @@
         },
         "size": 0.03,
         "z": 3
+      },
+      {
+        "id": "glow_wizard",
+        "anchor": {
+          "x": 0.33,
+          "y": 0.77
+        },
+        "size": 0.16,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "glow_yaga",
+        "anchor": {
+          "x": 0.67,
+          "y": 0.77
+        },
+        "size": 0.16,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "mist",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.5
+        },
+        "size": 0.08,
+        "z": 1,
+        "draw": "mist"
+      },
+      {
+        "id": "guest_wait",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.545
+        },
+        "size": 0.18,
+        "z": 0,
+        "draw": "guest_wait",
+        "pivot": {
+          "x": 0.35,
+          "y": 1.0
+        }
       }
     ],
     "phonePortrait": [
       {
         "id": "sign_wizard",
         "label": "crossroads.wizard_sign",
+        "label_en": "To the Wizard",
         "anchor": {
           "x": 0.38,
           "y": 0.8
@@ -150,6 +317,7 @@
       {
         "id": "sign_yaga",
         "label": "crossroads.yaga_sign",
+        "label_en": "To Baba Yaga",
         "anchor": {
           "x": 0.62,
           "y": 0.8
@@ -169,19 +337,65 @@
         "z": 1,
         "onTap": "path_wrong",
         "draw": "pumpkin"
+      },
+      {
+        "id": "glow_wizard",
+        "anchor": {
+          "x": 0.38,
+          "y": 0.755
+        },
+        "size": 0.14,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "glow_yaga",
+        "anchor": {
+          "x": 0.62,
+          "y": 0.755
+        },
+        "size": 0.14,
+        "z": 1,
+        "draw": "pathglow"
+      },
+      {
+        "id": "mist",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.5
+        },
+        "size": 0.07,
+        "z": 1,
+        "draw": "mist"
+      },
+      {
+        "id": "guest_wait",
+        "anchor": {
+          "x": 0.515,
+          "y": 0.545
+        },
+        "size": 0.18,
+        "z": 0,
+        "draw": "guest_wait",
+        "pivot": {
+          "x": 0.35,
+          "y": 1.0
+        }
       }
     ]
   },
   "paths": {
     "path_wizard": {
-      "frames": "assets/images/intro/path_wizard_{01..30}.webp",
+      "frames": "assets/images/crossroads/path_wizard_{01..30}.webp",
       "fps": 6,
-      "then": "/wizard"
+      "then": "/wizard",
+      "light": [[0.34, 0.70], [0.28, 0.64], [0.20, 0.58], [0.10, 0.50], [0.0, 0.44]]
     },
     "path_yaga": {
-      "frames": "assets/images/intro/path_yaga_{01..30}.webp",
+      "frames": "assets/images/crossroads/path_yaga_{01..30}.webp",
       "fps": 6,
-      "then": "/yaga"
+      "then": "/yaga",
+      "light": [[0.66, 0.70], [0.72, 0.64], [0.80, 0.58], [0.90, 0.50], [1.0, 0.44]]
     },
     "path_wrong": {
       "frames": "assets/images/intro/path_wrong_{01..30}.webp",
@@ -189,5 +403,152 @@
       "sound": "assets/audio/wrong_path_laugh.mp3",
       "then": "/"
     }
-  }
+  },
+  "guest_window": {
+    "landscape": {
+      "height": 0.7,
+      "aspect": 1.35,
+      "maxWidth": 0.9,
+      "guestX": 0.3,
+      "guestHeight": 0.66,
+      "guestBottom": 0.05,
+      "bubbleSide": "right",
+      "cardSide": "right"
+    },
+    "phoneLandscape": {
+      "height": 0.7,
+      "aspect": 2.0,
+      "maxWidth": 0.9,
+      "guestX": 0.26,
+      "guestHeight": 0.74,
+      "guestBottom": 0.04,
+      "bubbleSide": "right",
+      "cardSide": "right"
+    },
+    "tabletPortrait": {
+      "height": 0.7,
+      "aspect": 1.0,
+      "maxWidth": 0.9,
+      "guestX": 0.5,
+      "guestHeight": 0.42,
+      "guestBottom": 0.4,
+      "bubbleSide": "above",
+      "cardSide": "below"
+    },
+    "phonePortrait": {
+      "height": 0.7,
+      "aspect": 1.0,
+      "maxWidth": 0.94,
+      "guestX": 0.5,
+      "guestHeight": 0.4,
+      "guestBottom": 0.42,
+      "bubbleSide": "above",
+      "cardSide": "below"
+    }
+  },
+  "stump_props": {
+    "landscape": {
+      "candle": {
+        "x": 0.51,
+        "y": 0.551,
+        "size": 0.045
+      },
+      "pumpkin_left": {
+        "x": 0.4675,
+        "y": 0.548,
+        "size": 0.033
+      },
+      "pumpkin_right": {
+        "x": 0.548,
+        "y": 0.551,
+        "size": 0.033
+      }
+    },
+    "phoneLandscape": {
+      "candle": {
+        "x": 0.51,
+        "y": 0.551,
+        "size": 0.045
+      },
+      "pumpkin_left": {
+        "x": 0.4675,
+        "y": 0.548,
+        "size": 0.033
+      },
+      "pumpkin_right": {
+        "x": 0.548,
+        "y": 0.551,
+        "size": 0.033
+      }
+    },
+    "tabletPortrait": {
+      "candle": {
+        "x": 0.51,
+        "y": 0.551,
+        "size": 0.045
+      },
+      "pumpkin_left": {
+        "x": 0.4675,
+        "y": 0.548,
+        "size": 0.033
+      },
+      "pumpkin_right": {
+        "x": 0.548,
+        "y": 0.551,
+        "size": 0.033
+      }
+    },
+    "phonePortrait": {
+      "candle": {
+        "x": 0.51,
+        "y": 0.551,
+        "size": 0.045
+      },
+      "pumpkin_left": {
+        "x": 0.4675,
+        "y": 0.548,
+        "size": 0.033
+      },
+      "pumpkin_right": {
+        "x": 0.548,
+        "y": 0.551,
+        "size": 0.033
+      }
+    }
+  },
+  "snouts": {
+    "dragon": [0.47, 0.43]
+  },
+  "pumpkins": {
+    "landscape": [
+      { "x": 0.4675, "y": 0.548, "size": 0.033 },
+      { "x": 0.548, "y": 0.551, "size": 0.033 },
+      { "x": 0.2, "y": 0.80, "size": 0.09 },
+      { "x": 0.8, "y": 0.80, "size": 0.09 }
+    ],
+    "phoneLandscape": [
+      { "x": 0.4675, "y": 0.548, "size": 0.033 },
+      { "x": 0.548, "y": 0.551, "size": 0.033 },
+      { "x": 0.2, "y": 0.76, "size": 0.1 },
+      { "x": 0.8, "y": 0.76, "size": 0.1 }
+    ],
+    "tabletPortrait": [
+      { "x": 0.4675, "y": 0.548, "size": 0.033 },
+      { "x": 0.548, "y": 0.551, "size": 0.033 },
+      { "x": 0.25, "y": 0.88, "size": 0.08 },
+      { "x": 0.75, "y": 0.88, "size": 0.08 }
+    ],
+    "phonePortrait": [
+      { "x": 0.4675, "y": 0.548, "size": 0.033 },
+      { "x": 0.548, "y": 0.551, "size": 0.033 },
+      { "x": 0.32, "y": 0.86, "size": 0.07 },
+      { "x": 0.68, "y": 0.86, "size": 0.07 }
+    ]
+  },
+  "guest_figure": [
+    0.094,
+    0.015,
+    0.8,
+    0.996
+  ]
 }

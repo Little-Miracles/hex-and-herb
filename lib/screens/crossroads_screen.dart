@@ -1,11 +1,41 @@
+// The async story checks `_go` (mounted and not leaving) before every use of
+// `context`; the lint cannot see through that getter.
+// ignore_for_file: use_build_context_synchronously
+
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 
-import '../data/dialogue_service.dart';
+import '../data/guest_data.dart';
+import '../data/guest_layout.dart';
+import '../data/recipe_data.dart';
 import '../data/scene_data.dart';
+import '../data/story_data.dart';
+import '../game/ambient_rules.dart';
+import '../game/audio_state.dart';
+import '../game/frame_cache.dart';
+import '../game/journal_state.dart';
+import '../game/path_choice.dart';
+import '../game/recipe_store.dart';
+import '../game/voice_service.dart';
 import '../main.dart';
+import '../theme.dart';
+import '../widgets/ambient_life.dart';
 import '../widgets/book_button.dart';
+import '../widgets/book_overlay.dart';
+import '../widgets/book_fly_animation.dart';
+import '../widgets/book_open_sparkles.dart';
 import '../widgets/cover_frames.dart';
 import '../widgets/crossroads_props.dart';
+import '../widgets/dialogue_label.dart';
+import '../widgets/guest_effects.dart';
+import '../widgets/guest_stage.dart';
+import '../widgets/light_path_painter.dart';
+import '../widgets/path_clip_player.dart';
+import '../widgets/recipe_page.dart';
+import '../widgets/smoke_ring.dart';
+import '../widgets/story_bubble.dart';
+import '../widgets/swaying_signpost.dart';
 import '../widgets/top_bar.dart';
 
 /// The interactive crossroads path-selection screen.
@@ -20,10 +50,30 @@ import '../widgets/top_bar.dart';
 ///
 /// When [zoomOut] is true (coming from the intro) the camera starts close on
 /// the tablecloth and pulls back to the whole crossroads.
+///
+/// When [playStory] is true the rules (scene 4) and the first guest, the
+/// Water Spirit (scene 5), play after the pull-back; the paths cannot be
+/// tapped until they are over.
 class CrossroadsScreen extends StatefulWidget {
-  const CrossroadsScreen({super.key, this.zoomOut = false});
+  const CrossroadsScreen(
+      {super.key,
+      this.zoomOut = false,
+      this.playStory = false,
+      @visibleForTesting this.scene,
+      @visibleForTesting this.startUnlocked = false,
+      @visibleForTesting this.frameProbe});
 
   final bool zoomOut;
+  final bool playStory;
+
+  /// Tests pass the scene so nothing is read from the asset bundle.
+  final SceneDef? scene;
+
+  /// Tests start with the path choice open, without playing the story.
+  final bool startUnlocked;
+
+  /// Tests replace the "does this frame decode" check (see [decodableFrames]).
+  final Future<bool> Function(String path)? frameProbe;
 
   @override
   State<CrossroadsScreen> createState() => _CrossroadsScreenState();
@@ -35,7 +85,48 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   late final AnimationController _zoom;
   late final AnimationController _pulse;
+  late final AnimationController _glow; // a path glows, 0.5 s
+  late final AnimationController _mistFade; // the mist spot appears, 0.7 s
+  late final AnimationController _mistClock; // its sway, 2.5 s
+  // The camera glides in to the stump (1) and back to the whole crossroads (0).
+  late final AnimationController _focus;
+  final GlobalKey _bookKey = GlobalKey();
+  final GlobalKey<GuestStageState> _guestKey = GlobalKey<GuestStageState>();
   SceneDef? _scene;
+  AudioState? _audio;
+
+  // The path choice: swaying signs, light path, clip, route.
+  PathChoice _paths = PathChoice();
+  String? _lifted; // id of the tapped sign
+  List<Offset>? _lightPoints; // the light path is running
+  List<String>? _clipFrames; // the clip is playing
+  double _clipFps = 6;
+  bool _hideOverlays = false; // all Code_Overlays are hidden during a clip
+  bool _preloaded = false;
+
+  bool _leaving = false;
+  bool _storyActive = false;
+  bool _avoidCard = false; // bubbles keep off the guest card
+
+  // Scene 6: the recipe page, its sparkles, the smoke ring and the flying book.
+  static const String _recipeId = 'vodyanoy_elixir';
+  static const Alignment _focusAlign = Alignment(0.0, 0.15);
+  bool _showRecipe = false;
+  bool _showSparkles = false;
+  bool _avoidRecipe = false; // bubbles keep off the recipe page
+  Rect? _recipeRect;
+  Offset? _smokeOrigin;
+  int _smokeSerial = 0;
+  _FlyRequest? _fly;
+  Completer<void>? _recipeWritten;
+  Completer<void>? _flyDone;
+  String? _glowId;
+  Size? _stageSize; // the size the stage was last laid out at
+
+  final List<_BubbleRequest> _bubbles = [];
+  int _bubbleId = 0;
+
+  bool get _go => mounted && !_leaving;
 
   @override
   void initState() {
@@ -45,39 +136,505 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       duration: const Duration(milliseconds: 1800),
       value: widget.zoomOut ? 0.0 : 1.0,
     );
+    _focus = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    );
     _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     )..repeat(reverse: true);
-    SceneDef.load('assets/data/scenes/crossroads.json').then((def) {
-      if (!mounted) return;
-      setState(() => _scene = def);
-      _start(def);
-    });
+    _glow = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 500));
+    _mistFade = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 700));
+    _mistClock = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 2500))
+      ..repeat();
+    if (widget.startUnlocked) _paths.unlock();
+    final given = widget.scene;
+    if (given != null) {
+      _scene = given;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _start(given));
+    } else {
+      SceneDef.load('assets/data/scenes/crossroads.json').then((def) {
+        if (!mounted) return;
+        setState(() => _scene = def);
+        _start(def);
+      });
+    }
   }
 
   Future<void> _start(SceneDef def) async {
-    await precacheImage(AssetImage(def.backdrop), context).catchError((_) {});
+    // Do not wait forever for a picture that is slow to decode.
+    await precacheImage(AssetImage(def.backdrop), context)
+        .timeout(const Duration(seconds: 3), onTimeout: () {})
+        .catchError((_) {});
     if (!mounted) return;
-    if (widget.zoomOut) _zoom.forward();
+    if (widget.zoomOut) {
+      try {
+        await _zoom.forward().orCancel;
+      } on TickerCanceled {
+        return;
+      }
+    }
+    if (widget.playStory && _go) {
+      await _runStory();
+    } else if (_go) {
+      _unlock();
+    }
+  }
+
+  /// The choice is open: signs sway and the clips load quietly.
+  void _unlock() {
+    _paths.unlock();
+    if (mounted) setState(() {});
+    _preloadClips();
+  }
+
+  Iterable<String> get _allClipFrames =>
+      (_scene?.paths.entries ?? const <MapEntry<String, PathDef>>[])
+          .where((e) => e.key != PathChoice.centre)
+          .expand((e) => e.value.frames);
+
+  void _preloadClips() {
+    if (_preloaded || !mounted) return;
+    _preloaded = true;
+    preloadFrames(context, _allClipFrames.toList()).ignore();
+  }
+
+  /// A tap on a sign or on the centre pumpkin.
+  void _onSignTap(String? id) {
+    if (id == null || _leaving) return;
+    switch (_paths.tap(id)) {
+      case PathTapResult.ignored:
+        return;
+      case PathTapResult.openedCentre:
+        Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
+      case PathTapResult.startedLightPath:
+        final def = _scene?.paths[id];
+        setState(() {
+          _lifted = id;
+          _lightPoints = def?.light ?? const <Offset>[];
+        });
+    }
+  }
+
+  /// The light reached the forest: play the clip, or go straight to the route
+  /// when no frame can be shown.
+  Future<void> _onLightReached() async {
+    final id = _paths.chosen;
+    if (id == null || _paths.phase != PathPhase.lifting) return;
+    final def = _scene?.paths[id];
+    final frames = def == null
+        ? <String>[]
+        : await decodableFrames(context, def.frames, probe: widget.frameProbe);
+    if (!_go) return;
+    if (frames.isEmpty) {
+      setState(() => _lightPoints = null);
+      _paths.clipSkipped();
+      await _openRoute(def, id);
+      return;
+    }
+    setState(() {
+      _lightPoints = null;
+      _clipFrames = frames;
+      _clipFps = def!.fps;
+      _hideOverlays = true;
+    });
+    _paths.lightReachedForest();
+  }
+
+  Future<void> _onClipFinished() async {
+    final id = _paths.chosen;
+    if (id == null || _paths.phase != PathPhase.clip) return;
+    _paths.clipFinished();
+    await _openRoute(_scene?.paths[id], id);
+  }
+
+  Future<void> _openRoute(PathDef? def, String id) async {
+    evictFrames(_allClipFrames);
+    final route =
+        def?.route ?? (id == PathChoice.yaga ? Routes.yaga : Routes.wizard);
+    final back = Navigator.pushNamed(context, route);
+    _paths.routeOpened();
+    await back;
+    if (!_go) return;
+    // The player came back: the choice opens again.
+    setState(() {
+      _paths = PathChoice();
+      _lifted = null;
+      _lightPoints = null;
+      _clipFrames = null;
+      _hideOverlays = false;
+      _preloaded = false;
+    });
+    _unlock();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audio = AudioStateScope.maybeOf(context);
   }
 
   @override
   void dispose() {
+    _leaving = true;
+    for (final b in _bubbles) {
+      if (!b.done.isCompleted) b.done.complete();
+    }
+    for (final c in [_recipeWritten, _flyDone]) {
+      if (c != null && !c.isCompleted) c.complete();
+    }
     _zoom.dispose();
+    _focus.dispose();
     _pulse.dispose();
+    _glow.dispose();
+    _mistFade.dispose();
+    _mistClock.dispose();
     super.dispose();
   }
 
-  void _openPath(String? id) {
-    switch (id) {
-      case 'path_wizard':
-        Navigator.pushNamed(context, Routes.wizard);
-      case 'path_yaga':
-        Navigator.pushNamed(context, Routes.yaga);
-      case 'path_wrong':
-        Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
+  // ── The story: scene 4 (the rules) and scene 5 (the first guest) ──────────
+
+  static const List<String> _ruleSpeakers = [
+    'dragon_road',
+    'keeper_road',
+    'dragon_road',
+    'keeper_road',
+    'dragon_road',
+    'keeper_road',
+    'dragon_road',
+    'player',
+  ];
+
+  Future<void> _wait(int ms) =>
+      Future<void>.delayed(Duration(milliseconds: ms));
+
+  Future<void> _pause(String key) => _wait(StoryData.instance.pauseMs(key));
+
+  Future<void> _say(String speaker, String key,
+      {SpeakerAnchor? anchor, VoidCallback? onStart}) async {
+    if (!_go) return;
+    final done = Completer<void>();
+    setState(() => _bubbles.add(_BubbleRequest(
+          ++_bubbleId,
+          speaker,
+          StoryData.instance.line(key),
+          anchor ?? StoryData.instance.speaker(speaker),
+          done,
+          key,
+        )));
+    onStart?.call();
+    await done.future;
+    if (_go) await _wait(150);
+  }
+
+  void _bubbleClosed(_BubbleRequest request) {
+    if (!mounted || !_bubbles.any((b) => b.id == request.id)) return;
+    setState(() => _bubbles.removeWhere((b) => b.id == request.id));
+    if (!request.done.isCompleted) request.done.complete();
+  }
+
+  /// Makes one path glow softly for a moment.
+  void _glowPath(String id) {
+    setState(() => _glowId = id);
+    _glow.forward(from: 0);
+    Future<void>.delayed(const Duration(milliseconds: 3200), () {
+      if (mounted) _glow.reverse();
+    });
+  }
+
+  SpeakerAnchor _vodyanoyAnchor(Size size, GuestWindowDef def) {
+    final guest = GuestGeometry.inWindow(size, def);
+    final head = GuestGeometry.head(guest);
+    return SpeakerAnchor(
+      onImage: false,
+      x: head.dx / size.width,
+      y: head.dy / size.height,
+      side: def.bubbleSide,
+      color: kTealGlow,
+      faceW: guest.width * 0.7 / size.height,
+      faceH: guest.height * 0.3 / size.height,
+    );
+  }
+
+  /// The tail aims at the centre of the face rectangle of [who] (`faces` in
+  /// crossroads.json), so its tip lands on the face on every screen shape.
+  /// Side and colour stay those of the speaker (`<who>_road`).
+  SpeakerAnchor _faceAnchor(Size size, String who) {
+    final base = StoryData.instance.speaker('${who}_road');
+    final f = _scene?.faces[who];
+    if (f == null) return base;
+    final face = GuestGeometry.onBackdrop(size, f);
+    final centre = _viewPoint(face.center, size);
+    final k = _focusScale;
+    return SpeakerAnchor(
+      onImage: false,
+      x: centre.dx / size.width,
+      y: centre.dy / size.height,
+      side: base.side,
+      color: base.color,
+      faceW: face.width * k / size.height,
+      faceH: face.height * k / size.height,
+    );
+  }
+
+  /// The camera scale now (1 = the whole crossroads, 1.9 = at the stump).
+  double get _focusScale => _scaleAt(_focus.value);
+
+  static double _scaleAt(double t) => 1.0 + 0.9 * Curves.easeInOut.transform(t);
+
+  /// Where a point of the whole crossroads is on screen at camera value [t]
+  /// (default: now). Keeps bubble tails and the book on the picture.
+  Offset _viewPoint(Offset p, Size size, {double? t}) {
+    final k = _scaleAt(t ?? _focus.value);
+    final o = Offset(
+      size.width / 2 * (1 + _focusAlign.x),
+      size.height / 2 * (1 + _focusAlign.y),
+    );
+    return o + (p - o) * k;
+  }
+
+  /// Vodyanoy's waiting place: the bubble sits beside his head.
+  SpeakerAnchor _waitAnchor(Size size) {
+    final scene = _scene!;
+    final layout = sceneLayoutFor(size.width / size.height);
+    final item = scene.item(layout, 'guest_wait');
+    final win = scene.windows[layout];
+    final guest = GuestGeometry.waiting(size, item!);
+    final head = _viewPoint(GuestGeometry.head(guest), size);
+    return SpeakerAnchor(
+      onImage: false,
+      x: head.dx / size.width,
+      y: head.dy / size.height,
+      side: win?.bubbleSide ?? 'right',
+      color: kTealGlow,
+      faceW: guest.width * 0.7 * _focusScale / size.height,
+      faceH: guest.height * 0.3 * _focusScale / size.height,
+    );
+  }
+
+  /// Where the book lies on screen when the camera is at the stump.
+  Rect _recipeRectFor(Size size) {
+    final scene = _scene!;
+    final layout = sceneLayoutFor(size.width / size.height);
+    final candle = scene.stumpProps[layout]?['candle'];
+    final base =
+        CoverMapper(size).toScreen(candle?.x ?? 0.5, candle?.y ?? 0.55);
+    final centre = _viewPoint(base, size, t: 1.0);
+    final w = (size.width * 0.5 < size.height * 0.9
+            ? size.width * 0.5
+            : size.height * 0.9)
+        .clamp(200.0, size.width - 16);
+    final h = w * 0.62;
+    final top = (centre.dy - h / 2)
+        .clamp(TopBar.barHeight + 8, (size.height - h - 8).clamp(0.0, 1e9));
+    final left = (centre.dx - w / 2).clamp(8.0, (size.width - w - 8));
+    return Rect.fromLTWH(left, top, w, h);
+  }
+
+  Future<void> _runStory() async {
+    await StoryData.instance.load();
+    await VoiceService.instance.load();
+    await GuestData.instance.load();
+    await JournalState.instance.load();
+    if (!_go) return;
+    setState(() => _storyActive = true);
+    await _pause('after_pullback');
+
+    // Scene 4: the rules.
+    for (var i = 0; i < _ruleSpeakers.length; i++) {
+      if (!_go) return;
+      await _say(
+        _ruleSpeakers[i],
+        'rules_${i + 1}',
+        // The Keeper names the right path, the Dragon the left one.
+        onStart: switch (i) {
+          3 => () => _glowPath('glow_yaga'),
+          4 => () => _glowPath('glow_wizard'),
+          _ => null,
+        },
+      );
     }
+    if (!_go) return;
+    await _pause('before_guest');
+    if (!_go) return;
+
+    // Scene 5: the first guest.
+    final audio = _audio;
+    if (audio != null) {
+      // Far away, but still clearly heard.
+      VoiceService.instance
+          .speakFile('voice_vodyanoy', audio, volume: 0.8)
+          .ignore();
+    }
+    _mistFade.forward(from: 0);
+    await _wait(2600);
+    await _say('keeper_road', 'guest_hush');
+    if (!_go) return;
+
+    final size = _stageSize ?? MediaQuery.of(context).size;
+    final def = _scene!.windows[sceneLayoutFor(size.width / size.height)];
+    if (def == null) return;
+    _mistFade.reverse();
+    await _guestKey.currentState?.openWindow();
+    if (!_go) return;
+    // The card slides in beside him; his bubble keeps off it.
+    await _guestKey.currentState?.showCard();
+    if (!_go) return;
+    _avoidCard = true;
+    await _say(
+      'vodyanoy',
+      'vodyanoy_hello',
+      anchor: _vodyanoyAnchor(size, def),
+    );
+    _avoidCard = false;
+    if (!_go) return;
+    // The window closes first; only then the Dragon answers, beside himself.
+    await _guestKey.currentState?.closeAndWait();
+    if (!_go) return;
+    await _say('dragon_road', 'dragon_reply',
+        anchor: _faceAnchor(size, 'dragon'));
+    if (!_go) return;
+    await _pause('after_window');
+    // The journal adds the task once, even if the scene is replayed.
+    JournalState.instance.open('guest_vodyanoy', announce: true);
+    if (!_go) return;
+
+    // Scene 6: the recipe is written into the player's book.
+    await _runRecipeScene(size);
+    if (!_go) return;
+
+    // The camera is back: the two new tasks, then the last two lines.
+    JournalState.instance.open('yaga_base', announce: true);
+    JournalState.instance.open('magician_essence', announce: true);
+    await _say('vodyanoy', 'vodyanoy_hurry', anchor: _waitAnchor(size));
+    if (!_go) return;
+    await _say('player', 'player_where_first');
+    if (!_go) return;
+
+    // No further hint is shown after this point.
+    setState(() => _storyActive = false);
+    _unlock();
+  }
+
+  Future<void> _runRecipeScene(Size size) async {
+    await _say('keeper_road', 'keeper_elixir_intro',
+        anchor: _faceAnchor(size, 'keeper'));
+    if (!_go) return;
+    try {
+      await _focus.forward().orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    await _pause('after_focus');
+    if (!_go) return;
+
+    final recipe = RecipeData.instance.recipe(_recipeId);
+    if (recipe != null) {
+      final written = _recipeWritten = Completer<void>();
+      setState(() {
+        _recipeRect = _recipeRectFor(size);
+        _showRecipe = true;
+        _showSparkles = true;
+      });
+      await written.future;
+      if (!_go) return;
+      RecipeStore.instance.markKnown(_recipeId);
+      _avoidRecipe = true;
+    }
+
+    await _say('keeper_road', 'keeper_book_remembers',
+        anchor: _faceAnchor(size, 'keeper'));
+    if (!_go) return;
+    await _say('dragon_road', 'dragon_magician_part',
+        anchor: _faceAnchor(size, 'dragon'),
+        onStart: () => _puffSmokeRing(size));
+    if (!_go) return;
+    _avoidRecipe = false;
+
+    if (recipe != null) {
+      final from = _recipeRect!;
+      setState(() => _showRecipe = false);
+      await _flyBook(size, from);
+      if (!_go) return;
+      await _pause('after_fly');
+      if (!_go) return;
+    }
+    try {
+      await _focus.reverse().orCancel;
+    } on TickerCanceled {
+      return;
+    }
+  }
+
+  /// A small smoke ring rises from the Dragon's snout.
+  void _puffSmokeRing(Size size) {
+    final snout = _scene?.snouts['dragon'];
+    if (snout == null || !mounted) return;
+    final p = CoverMapper(size).toScreen(snout.dx, snout.dy);
+    setState(() {
+      _smokeOrigin = _viewPoint(p, size);
+      _smokeSerial++;
+    });
+  }
+
+  /// The closed book flies from the page into the Book button.
+  Future<void> _flyBook(Size size, Rect from) async {
+    final done = _flyDone = Completer<void>();
+    setState(() => _fly = _FlyRequest(
+          from.center,
+          _bookButtonCentre(size),
+          from.width * 0.3,
+        ));
+    await done.future;
+    if (mounted) setState(() => _fly = null);
+  }
+
+  Offset _bookButtonCentre(Size size) {
+    final box = _bookKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.attached) {
+      return box.localToGlobal(box.size.center(Offset.zero));
+    }
+    // Where the button sits in the top bar.
+    return Offset(size.width - 8 - 22, TopBar.barHeight / 2);
+  }
+
+  List<Rect> _avoidRects(Size size) {
+    final scene = _scene;
+    final page = _recipeRect;
+    if (_avoidRecipe && page != null) return [page];
+    if (!_avoidCard || scene == null) return const [];
+    final def = scene.windows[sceneLayoutFor(size.width / size.height)];
+    if (def == null) return const [];
+    return [GuestGeometry.card(size, def, GuestGeometry.inWindow(size, def))];
+  }
+
+  /// The story is over (or skipped) and the camera is back and still.
+  bool get _ambientReady =>
+      _paths.phase != PathPhase.locked &&
+      !_storyActive &&
+      _zoom.value >= 1.0 &&
+      _focus.value == 0.0 &&
+      _bubbles.isEmpty;
+
+  /// Faces of the Dragon, the Forest Keeper and Vodyanoy, in screen pixels.
+  List<Rect> _ambientKeepOut(SceneDef scene, Size size, SceneLayout layout) {
+    final faces = <Rect>[
+      for (final f in scene.faces.values) GuestGeometry.onBackdrop(size, f),
+    ];
+    final wait = scene.item(layout, 'guest_wait');
+    if (wait != null) {
+      final guest = GuestGeometry.waiting(size, wait);
+      faces.add(Rect.fromCenter(
+        center: GuestGeometry.head(guest),
+        width: guest.width * 0.7,
+        height: guest.height * 0.3,
+      ));
+    }
+    return ambientKeepOut(faces: faces);
   }
 
   @override
@@ -89,30 +646,168 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           ? const SizedBox.expand()
           : LayoutBuilder(builder: (context, c) {
               final size = Size(c.maxWidth, c.maxHeight);
+              _stageSize = size;
               final mapper = CoverMapper(size);
               final layout = sceneLayoutFor(size.width / size.height);
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  _camera(scene),
+                  // One camera for the backdrop, the overlays and the guest:
+                  // the picture and what stands on it zoom together.
                   AnimatedBuilder(
-                    animation: _zoom,
-                    builder: (_, child) => Opacity(
-                      opacity: ((_zoom.value - 0.75) / 0.25).clamp(0.0, 1.0),
-                      child: IgnorePointer(
-                        ignoring: _zoom.value < 1.0,
-                        child: child,
-                      ),
+                    animation: _focus,
+                    builder: (_, child) => Transform.scale(
+                      scale: _focusScale,
+                      alignment: _focusAlign,
+                      child: child,
                     ),
                     child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        for (final item in scene.itemsFor(layout))
-                          _prop(item, mapper),
+                        _camera(scene),
+                        AnimatedBuilder(
+                          animation: _zoom,
+                          builder: (_, child) => Opacity(
+                            opacity:
+                                ((_zoom.value - 0.75) / 0.25).clamp(0.0, 1.0),
+                            child: IgnorePointer(
+                              ignoring: _zoom.value < 1.0 || _storyActive,
+                              child: child,
+                            ),
+                          ),
+                          child: Offstage(
+                            offstage: _hideOverlays,
+                            child: Stack(
+                              children: [
+                                // Glows first: they lie under the signposts.
+                                for (final item in scene.itemsFor(layout))
+                                  if (item.draw == 'pathglow')
+                                    _prop(item, mapper),
+                                for (final item in scene.itemsFor(layout))
+                                  if (item.draw != 'pathglow')
+                                    _prop(item, mapper),
+                              ],
+                            ),
+                          ),
+                        ),
+                        // Vodyanoy: the window, the flight and the waiting place.
+                        if (scene.windows[layout] != null &&
+                            scene.item(layout, 'guest_wait') != null)
+                          Positioned.fill(
+                            child: Offstage(
+                              offstage: _hideOverlays,
+                              child: GuestStage(
+                                key: _guestKey,
+                                windowDef: scene.windows[layout]!,
+                                waitItem: scene.item(layout, 'guest_wait')!,
+                                info: GuestData.instance.guest('vodyanoy'),
+                                labels: GuestData.instance.labels,
+                                stumpProps:
+                                    scene.stumpProps[layout] ?? const {},
+                                startWaiting: !widget.playStory &&
+                                    JournalState.instance.has('guest_vodyanoy'),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
+                  // Ambient life: only once the story is over and the screen
+                  // is at rest; gone during clips and while the book is open.
+                  if (_ambientReady)
+                    Positioned.fill(
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: BookOverlay.isOpenNotifier,
+                        builder: (_, bookOpen, __) => AmbientLife(
+                          layout: layout,
+                          pumpkins: scene.pumpkins[layout] ?? const [],
+                          running: ambientRunning(
+                            clipPlaying: _clipFrames != null ||
+                                _paths.phase == PathPhase.clip,
+                            bookOpen: bookOpen,
+                          ),
+                          keepOut: _ambientKeepOut(scene, size, layout),
+                        ),
+                      ),
+                    ),
+                  if (_lightPoints != null)
+                    Positioned.fill(
+                      child: LightPathAnimation(
+                        points: _lightPoints!,
+                        onReached: _onLightReached,
+                      ),
+                    ),
+                  if (_clipFrames != null)
+                    Positioned.fill(
+                      child: PathClipPlayer(
+                        frames: _clipFrames!,
+                        fps: _clipFps,
+                        onFinished: _onClipFinished,
+                      ),
+                    ),
+                  if (_showRecipe && _recipeRect != null)
+                    RecipePage(
+                      recipe: RecipeData.instance.recipe(_recipeId)!,
+                      store: RecipeStore.instance,
+                      rect: _recipeRect!,
+                      onWritten: () {
+                        final c = _recipeWritten;
+                        if (c != null && !c.isCompleted) c.complete();
+                      },
+                    ),
+                  if (_showSparkles && _recipeRect != null)
+                    Positioned.fromRect(
+                      rect: _recipeRect!,
+                      child: IgnorePointer(
+                        child: BookOpenSparkles(
+                          onCompleted: () {
+                            if (mounted) setState(() => _showSparkles = false);
+                          },
+                        ),
+                      ),
+                    ),
+                  if (_smokeOrigin != null)
+                    SmokeRing(
+                      key: ValueKey<int>(_smokeSerial),
+                      origin: _smokeOrigin!,
+                      size: size.height * 0.1,
+                      onDone: () {
+                        if (mounted) setState(() => _smokeOrigin = null);
+                      },
+                    ),
+                  if (_bubbles.isNotEmpty)
+                    BubbleStage(
+                      entries: [
+                        for (final b in _bubbles)
+                          BubbleEntry(
+                            id: b.id,
+                            speaker: b.speaker,
+                            lineKey: b.key,
+                            text: b.text,
+                            anchor: b.anchor,
+                            onDone: () => _bubbleClosed(b),
+                          ),
+                      ],
+                      avoid: _avoidRects,
+                    ),
+                  if (_fly != null)
+                    BookFlyAnimation(
+                      stackSize: size,
+                      startAnchor: _fly!.from,
+                      bookSize: _fly!.side,
+                      target: _fly!.to,
+                      onCompleted: () {
+                        final c = _flyDone;
+                        if (c != null && !c.isCompleted) c.complete();
+                      },
+                    ),
                   // Shared top bar: globe + sound (left), book (right).
-                  const TopBar(bookButton: BookButton()),
+                  TopBar(
+                    bookButton: KeyedSubtree(
+                      key: _bookKey,
+                      child: const BookButton(),
+                    ),
+                  ),
                 ],
               );
             }),
@@ -150,17 +845,61 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final p = mapper.toScreen(item.x, item.y);
     final h = item.size * mapper.side;
     switch (item.draw) {
+      case 'pathglow':
+        final gh = h;
+        final gw = h * 2.2;
+        return Positioned(
+          left: p.dx - gw / 2,
+          top: p.dy - gh / 2,
+          width: gw,
+          height: gh,
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_glow, _pulse]),
+              builder: (_, __) => Opacity(
+                opacity: _glowId == item.id ? _glow.value : 0.0,
+                child: CustomPaint(
+                  painter: PathGlowPainter(_pulse.value, HexColors.goldenGlow),
+                ),
+              ),
+            ),
+          ),
+        );
+      case 'mist':
+        return Positioned(
+          left: p.dx - h / 2,
+          top: p.dy - h / 2,
+          width: h,
+          height: h,
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_mistFade, _mistClock]),
+              builder: (_, __) => Opacity(
+                opacity: _mistFade.value,
+                child: CustomPaint(painter: MistSpotPainter(_mistClock.value)),
+              ),
+            ),
+          ),
+        );
       case 'signpost':
         final w = (h < 70 ? 70.0 : h) * 1.6;
         final hh = h < 70 ? 70.0 : h;
         return Positioned(
           left: p.dx - w / 2,
           top: p.dy - hh,
-          child: Signpost(
-            label: DialogueService.instance.get(item.label ?? ''),
-            pointsLeft: item.id == 'sign_wizard',
-            height: h,
-            onTap: () => _openPath(item.onTap),
+          child: SwayingSignpost(
+            swaying: _paths.phase == PathPhase.waiting,
+            lifted: _lifted == item.onTap,
+            child: DialogueLabel(
+              textKey: item.label ?? '',
+              fallback: item.labelEn,
+              builder: (_, text) => Signpost(
+                label: text,
+                pointsLeft: item.id == 'sign_wizard',
+                height: h,
+                onTap: () => _onSignTap(item.onTap),
+              ),
+            ),
           ),
         );
       case 'pumpkin':
@@ -171,10 +910,28 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           child: GlowingPumpkin(
             glow: _pulse,
             size: h,
-            onTap: () => _openPath(item.onTap),
+            onTap: () => _onSignTap(item.onTap),
           ),
         );
     }
     return const SizedBox.shrink();
   }
+}
+
+class _FlyRequest {
+  const _FlyRequest(this.from, this.to, this.side);
+  final Offset from;
+  final Offset to;
+  final double side;
+}
+
+class _BubbleRequest {
+  _BubbleRequest(
+      this.id, this.speaker, this.text, this.anchor, this.done, this.key);
+  final int id;
+  final String speaker;
+  final String key;
+  final String text;
+  final SpeakerAnchor anchor;
+  final Completer<void> done;
 }

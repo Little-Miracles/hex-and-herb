@@ -59,6 +59,57 @@ void main() {
     }
   });
 
+  // Property 12: Bubbles keep off the recipe page.
+  // **Validates: Requirements 1.15**
+  propTest('bubbles keep off the recipe page, each other and the faces',
+      (random) {
+    final gen = Gen(random);
+    final screen =
+        Size(gen.doubleInRange(1000, 1400), gen.doubleInRange(700, 900));
+    const top = 62.0;
+    // The page lies over the stump: middle of the screen, lower half.
+    final pageSize =
+        Size(gen.doubleInRange(240, 420), gen.doubleInRange(200, 320));
+    final page = Rect.fromCenter(
+      center: Offset(screen.width * gen.doubleInRange(0.4, 0.6),
+          screen.height * gen.doubleInRange(0.55, 0.7)),
+      width: pageSize.width,
+      height: pageSize.height,
+    );
+    final count = gen.intInRange(1, 2);
+    final specs = <BubbleSpec>[];
+    for (var i = 0; i < count; i++) {
+      final onLeft = gen.boolean();
+      final x = screen.width * gen.doubleInRange(0.12, 0.22);
+      final anchor = Offset(
+        onLeft ? x : screen.width - x,
+        gen.doubleInRange(top + 120, screen.height * 0.5),
+      );
+      specs.add(BubbleSpec(
+        id: i,
+        anchor: anchor,
+        side: gen.pick(const [BubbleSide.left, BubbleSide.right, BubbleSide.above]),
+        size: const Size(320, 127),
+        keepOut: Rect.fromCenter(center: anchor, width: 110, height: 140),
+      ));
+    }
+    final slots = layoutBubbles(screen, top, specs, avoid: [page]);
+    final rects = slots.values.map((s) => s.rect).toList();
+    expect(slots.length, specs.length);
+    for (var i = 0; i < rects.length; i++) {
+      expect(rects[i].overlaps(page), isFalse,
+          reason: '${rects[i]} covers the page $page');
+      for (var j = i + 1; j < rects.length; j++) {
+        expect(rects[i].overlaps(rects[j]), isFalse,
+            reason: '${rects[i]} vs ${rects[j]}');
+      }
+      for (final s in specs) {
+        expect(rects[i].overlaps(s.keepOut), isFalse,
+            reason: '${rects[i]} covers face ${s.keepOut}');
+      }
+    }
+  });
+
   test('the player bubble sits above the parts of the scene that are tapped', () {
     const screen = Size(1000, 700);
     final avoid = [const Rect.fromLTWH(0, 350, 1000, 350)];

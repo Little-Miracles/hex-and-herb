@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/artifacts_state.dart';
 import '../game/journal_state.dart';
+import '../game/recipe_store.dart';
 import 'academy_prefs.dart';
 
 /// Forgets all saved progress: the Academy flag, collected artifacts, the
@@ -12,5 +13,6 @@ Future<void> resetSavedProgress() async {
     await prefs.remove(AcademyPrefs.flagKey);
     await prefs.remove(ArtifactsState.prefsKey);
     await prefs.remove(JournalState.prefsKey);
+    await prefs.remove(RecipeStore.prefsKey);
   } catch (_) {/* best effort */}
 }

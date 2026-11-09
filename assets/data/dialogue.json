@@ -10,5 +10,54 @@
   "sound.on": "Sound on",
   "sound.off": "Sound off",
   "language.tooltip": "Language",
-  "language.not_saved": "Language not saved"
+  "language.not_saved": "Language not saved",
+  "voices": {
+    "dragon": {
+      "start": "voice_dragon",
+      "loop": "voice_dragon_loop"
+    },
+    "dragon_road": {
+      "start": "voice_dragon",
+      "loop": "voice_dragon_loop"
+    },
+    "keeper": {
+      "start": "voice_keeper",
+      "loop": "voice_keeper_loop"
+    },
+    "keeper_close": {
+      "start": "voice_keeper",
+      "loop": "voice_keeper_loop"
+    },
+    "keeper_road": {
+      "start": "voice_keeper",
+      "loop": "voice_keeper_loop"
+    },
+    "vodyanoy": {
+      "start": "voice_vodyanoy",
+      "loop": "voice_vodyanoy_loop"
+    },
+    "yaga": {
+      "start": "laugh_witch_cackle"
+    },
+    "skeleton": {
+      "start": "laugh_skeleton_giggle"
+    },
+    "werewolf": {
+      "start": "voice_werewolf"
+    },
+    "vampire": {
+      "start": "voice_vampire"
+    },
+    "mummy": {
+      "start": "voice_mummy"
+    }
+  },
+  "lineSounds": {
+    "player_arrival": "apprentice_sigh",
+    "player_apprentice_1": "apprentice_oh",
+    "player_apprentice_2": "apprentice_sigh",
+    "forgot_words": "apprentice_hm",
+    "rules_8": "apprentice_hm",
+    "player_where_first": "apprentice_hm"
+  }
 }

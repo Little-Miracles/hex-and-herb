@@ -1,0 +1,33 @@
+{
+  "recipes": [
+    {
+      "id": "vodyanoy_elixir",
+      "title": "Vodyanoy's Morning Elixir",
+      "separator": " · ",
+      "groups": [
+        {
+          "source": "yaga",
+          "heading": "From Baba Yaga:",
+          "ingredients": [
+            { "id": "aloe_gel", "name": "aloe gel" },
+            { "id": "ginger", "name": "ginger" },
+            { "id": "turmeric", "name": "turmeric" },
+            { "id": "thyme", "name": "thyme" },
+            { "id": "marjoram", "name": "marjoram" },
+            { "id": "rosemary", "name": "rosemary" }
+          ]
+        },
+        {
+          "source": "magician",
+          "heading": "From the Magician:",
+          "ingredients": [
+            { "id": "lemon", "name": "lemon" },
+            { "id": "flaxseed_oil", "name": "flaxseed oil" },
+            { "id": "honey", "name": "honey" }
+          ]
+        }
+      ],
+      "card": ""
+    }
+  ]
+}
