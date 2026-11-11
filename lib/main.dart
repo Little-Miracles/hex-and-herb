@@ -24,6 +24,7 @@ abstract class Routes {
   static const String wizard     = '/wizard';
   static const String yaga       = '/yaga';
   static const String yagaHut    = '/yaga-hut';
+  static const String wizardLab  = '/wizard-lab';
 }
 
 /// Fade-in page transition (500 ms) used by the Baba Yaga road and hut.
