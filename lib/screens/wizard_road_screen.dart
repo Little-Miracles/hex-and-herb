@@ -15,6 +15,7 @@ import '../game/audio_state.dart';
 import '../game/journal_state.dart';
 import '../game/road_sfx.dart';
 import '../game/round_logic.dart';
+import '../game/wizard_return_plan.dart' show WizardExit;
 import '../game/rope_round.dart' show PointsLedger;
 import '../game/tower_spell_choice.dart';
 import '../game/voice_service.dart';
@@ -24,11 +25,18 @@ import '../widgets/gate_stage.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/glow_prints.dart';
 import '../widgets/placeholder_asset.dart';
+import '../widgets/road_flash.dart';
 import '../widgets/star_space.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tower_cards.dart';
 import '../widgets/wizard_view.dart' show BalconyLifePainter;
+
+export '../game/wizard_return_plan.dart' show WizardExit;
+
+/// Route of the laboratory (the same string as `Routes.wizardLab`; the screen
+/// does not import main.dart).
+const String _wizardLabRoute = '/wizard-lab';
 
 /// Stages of the Wizard's road, in the order a normal visit goes through them.
 enum WizardStage {
@@ -146,6 +154,13 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   _BubbleReq? _holdHint; // "Hold until 100%!" near a gate
   bool _chimesOn = false; // the last sound started was the long chimes
   bool _labPreloaded = false;
+  Future<void>? _labLoad; // lab picture and Wizard decoded
+  bool _labReady = false;
+  bool _waitingLab = false; // loading indicator while the lab decodes
+
+  // Outcomes.
+  bool _whiteFlash = false; // right gate: the screen fills with light
+  bool _blackFlash = false; // wrong gate: the screen flashes to black
 
   // Bubbles.
   final List<_BubbleReq> _bubbles = [];
@@ -428,9 +443,14 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     final cfg = _cfg;
     if (_labPreloaded || cfg == null) return;
     _labPreloaded = true;
-    for (final path in [cfg.lab.backdrop, cfg.lab.wizard.image]) {
-      precacheImage(AssetImage(path), context).catchError((_) {});
-    }
+    _labLoad = Future.wait([
+      for (final path in [cfg.lab.backdrop, cfg.lab.wizard.image])
+        // A picture that fails to decode must not block the lab; the lab
+        // shows its own placeholder for it.
+        precacheImage(AssetImage(path), context).catchError((_) {}),
+    ]).then((_) {
+      _labReady = true;
+    });
   }
 
   void _onEarlyRelease(Gate gate, Rect rect) {
@@ -471,10 +491,72 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _play(_Snd.windHowl);
   }
 
-  // The outcomes of a finished hold are added in task 6.4.
-  void _onRightGate(Gate gate) {}
+  // ── Gate outcomes ─────────────────────────────────────────────────────────
 
-  void _onWrongGate(Gate gate) {}
+  /// Right gate at 100%: the window opens wide, a flash fills the screen and
+  /// the laboratory fades in. The candle has stopped and input is closed
+  /// (GateStage does both).
+  Future<void> _onRightGate(Gate gate) async {
+    final cfg = _cfg;
+    if (!_go || cfg == null || _stage != WizardStage.starSpace) return;
+    setState(() {
+      _stage = WizardStage.opening;
+      _whiteFlash = true;
+      final old = _holdHint;
+      if (old != null) _bubbleClosed(old);
+    });
+    _play(_Snd.veilShimmer);
+    final open = cfg.open;
+    unawaited(_gates.openWide(gate.index, open.openWideMs));
+    _preloadLab();
+    await _wait(open.flashMs);
+    if (!_go) return;
+    if (!_labReady) {
+      // At most preloadMaxMs; then the lab opens with its own placeholders.
+      setState(() => _waitingLab = true);
+      await Future.any<void>(
+          [_labLoad ?? Future<void>.value(), _wait(open.preloadMaxMs)]);
+      if (!_go) return;
+      setState(() => _waitingLab = false);
+    }
+    unawaited(_sfx?.stopAll());
+    setState(() => _stage = WizardStage.leaving);
+    Navigator.of(context).pushReplacementNamed(_wizardLabRoute);
+  }
+
+  /// Wrong gate at 100%: the point is already taken (RoundLogic). Crack, dark,
+  /// black flash, then one of the two outcomes.
+  Future<void> _onWrongGate(Gate gate) async {
+    final cfg = _cfg;
+    final round = _round;
+    if (!_go || cfg == null || round == null) return;
+    if (_stage != WizardStage.starSpace) return;
+    setState(() {
+      _stage = WizardStage.wrongRun;
+      final old = _holdHint;
+      if (old != null) _bubbleClosed(old);
+    });
+    _play(_Snd.spellWrong);
+    final wrong = cfg.wrong;
+    await _gates.crackAndDarken(gate.index, wrong.crackMs, wrong.darkMs);
+    if (!_go) return;
+    setState(() => _blackFlash = true);
+    await _wait(wrong.blackFlashMs);
+    if (!_go) return;
+    // Drawn once per wrong gate.
+    switch (round.chooseOutcome()) {
+      case GateOutcome.crossroads:
+        setState(() => _stage = WizardStage.leaving);
+        Navigator.of(context).pop(WizardExit.wrongGate);
+      case GateOutcome.yaga:
+        await _runYagaOutcome(cfg);
+    }
+  }
+
+  /// The Yaga outcome stage is added in task 6.5.
+  Future<void> _runYagaOutcome(WizardRoadConfig cfg) async {
+    setState(() => _stage = WizardStage.yagaOutcome);
+  }
 
   void _onWobbleEnd() {
     if (!_go) return;
@@ -562,7 +644,19 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
                   ? (_) => _gates.avoidRects
                   : null,
             ),
-          if (cfg == null || _loadFailed)
+          // Right gate: light fills the screen. Wrong gate: a black flash.
+          RoadFlash(
+            key: const Key('wizard_white_flash'),
+            opacity: _whiteFlash ? 1 : 0,
+            duration: Duration(milliseconds: cfg?.open.flashMs ?? 600),
+            color: const Color(0xFFEAF2FF),
+          ),
+          RoadFlash(
+            key: const Key('wizard_black_flash'),
+            opacity: _blackFlash ? 1 : 0,
+            duration: Duration(milliseconds: cfg?.wrong.blackFlashMs ?? 300),
+          ),
+          if (cfg == null || _loadFailed || _waitingLab)
             const ColoredBox(
               key: Key('wizard_loading'),
               color: _black,
