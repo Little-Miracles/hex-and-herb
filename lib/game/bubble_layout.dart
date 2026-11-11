@@ -71,11 +71,10 @@ Map<int, BubbleSlot> layoutBubbles(
   final result = <int, BubbleSlot>{};
 
   for (final spec in specs.reversed) {
-    Rect? found;
-    for (final strict in const [true, false]) {
-      found = _place(spec, bounds, placed, faces, strict ? avoid : const []);
-      if (found != null) break;
-    }
+    Rect? found = _place(spec, bounds, placed, faces, avoid);
+    // Before covering a scene part, try sliding the bubble up above it.
+    found ??= _placeLifted(spec, bounds, placed, faces, avoid);
+    found ??= _place(spec, bounds, placed, faces, const []);
     if (found != null) {
       placed.add(found);
       result[spec.id] = BubbleSlot(found);
@@ -162,6 +161,32 @@ Rect? _place(BubbleSpec s, Rect bounds, List<Rect> placed, List<Rect> faces,
           Rect.fromLTWH(a.dx - w / 2 + shift, face.bottom + kBubbleGap, w, h),
           BubbleSide.above,
           bounds);
+      if (_free(r, bounds, placed, faces, avoid)) return r;
+    }
+  }
+  return null;
+}
+
+/// Last try that still keeps off [avoid]: the bubble sits above its speaker,
+/// lifted in steps until it clears a tall part of the scene.
+Rect? _placeLifted(BubbleSpec s, Rect bounds, List<Rect> placed,
+    List<Rect> faces, List<Rect> avoid) {
+  if (avoid.isEmpty || s.side == BubbleSide.player) return null;
+  final maxW = math.min(s.size.width, bounds.width);
+  final a = s.anchor;
+  final face =
+      s.keepOut.isEmpty ? Rect.fromCircle(center: a, radius: 4) : s.keepOut;
+  for (final w in <double>{maxW, kBubbleMinWidth}
+      .where((w) => w >= kBubbleMinWidth - 0.01 && w <= maxW + 0.01)) {
+    final h = s.heightFor?.call(w) ?? s.size.height;
+    final start = face.top - kBubbleGap - h;
+    final tops = <double>[
+      for (var y = start; y > bounds.top; y -= 8) y,
+      bounds.top, // flush under the top bar: the highest spot there is
+    ];
+    for (final top in tops) {
+      final r = _nudge(
+          Rect.fromLTWH(a.dx - w / 2, top, w, h), BubbleSide.above, bounds);
       if (_free(r, bounds, placed, faces, avoid)) return r;
     }
   }
