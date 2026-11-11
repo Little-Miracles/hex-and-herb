@@ -50,12 +50,20 @@ class RecordingVoice implements VoiceBackend {
 /// Remembers the routes that were pushed or replaced.
 class RouteLog extends NavigatorObserver {
   final List<String?> names = [];
+
+  /// The arguments of each route in [names].
+  final List<Object?> args = [];
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      names.add(route.settings.name);
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    names.add(route.settings.name);
+    args.add(route.settings.arguments);
+  }
+
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
-      names.add(newRoute?.settings.name);
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    names.add(newRoute?.settings.name);
+    args.add(newRoute?.settings.arguments);
+  }
 }
 
 /// One road screen under test.
@@ -101,11 +109,9 @@ Widget wizardApp(
   int labSeed = 1,
   GlobalKey<NavigatorState>? navKey,
 }) =>
-    LanguageScope(
-      notifier: LanguageState(),
-      child: AudioStateScope(
-        notifier: rig.audio,
-        child: MaterialApp(
+    wizardScopes(
+        rig,
+        MaterialApp(
           navigatorKey: navKey,
           navigatorObservers: [rig.routes],
           home: home,
@@ -120,8 +126,12 @@ Widget wizardApp(
             return MaterialPageRoute<dynamic>(
                 settings: s, builder: (_) => const Scaffold());
           },
-        ),
-      ),
+        ));
+
+/// The language and sound scopes every screen of the road expects.
+Widget wizardScopes(WizardRig rig, Widget app) => LanguageScope(
+      notifier: LanguageState(),
+      child: AudioStateScope(notifier: rig.audio, child: app),
     );
 
 /// Builds the rig (config, ledger, fake sounds) without pumping anything.
