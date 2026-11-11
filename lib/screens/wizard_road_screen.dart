@@ -14,6 +14,7 @@ import '../data/wizard_road_texts.dart';
 import '../game/audio_state.dart';
 import '../game/journal_state.dart';
 import '../game/road_sfx.dart';
+import '../game/kick_plan.dart';
 import '../game/round_logic.dart';
 import '../game/wizard_return_plan.dart' show WizardExit;
 import '../game/rope_round.dart' show PointsLedger;
@@ -31,6 +32,7 @@ import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tower_cards.dart';
 import '../widgets/wizard_view.dart' show BalconyLifePainter;
+import '../widgets/yaga_kick_view.dart';
 
 export '../game/wizard_return_plan.dart' show WizardExit;
 
@@ -110,6 +112,8 @@ abstract class _Snd {
   static const String footsteps = 'footsteps';
   static const String academyChimes = 'academy_chimes';
   static const String windHowl = 'wind_howl';
+  static const String creak = 'creak';
+  static const String hutStomp = 'hut_stomp';
 }
 
 /// Rim colour of the Wizard's bubble (dialogue rules: the Wizard is blue).
@@ -161,6 +165,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   // Outcomes.
   bool _whiteFlash = false; // right gate: the screen fills with light
   bool _blackFlash = false; // wrong gate: the screen flashes to black
+
+  // Yaga outcome.
+  final YagaKickController _kick = YagaKickController();
+  KickTimeline? _timeline;
+  bool _kickStarted = false; // the kick runs once
 
   // Bubbles.
   final List<_BubbleReq> _bubbles = [];
@@ -553,9 +562,56 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     }
   }
 
-  /// The Yaga outcome stage is added in task 6.5.
+  // ── Yaga outcome ──────────────────────────────────────────────────────────
+
+  /// The hut fades in, Baba Yaga walks in and speaks, then she kicks the
+  /// apprentice out. Taps do nothing here: the view takes none and the stage
+  /// has no handler. Same order and timings with the sound off.
   Future<void> _runYagaOutcome(WizardRoadConfig cfg) async {
-    setState(() => _stage = WizardStage.yagaOutcome);
+    if (_timeline != null) return;
+    final kick = cfg.yagaKick;
+    setState(() {
+      _timeline = KickTimeline.make(_random, kick);
+      _stage = WizardStage.yagaOutcome;
+      _blackFlash = false; // the black clears while the hut fades in
+    });
+    // The view needs one frame before the controller can drive it.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!_go) return;
+    _play(_Snd.creak);
+    await _kick.walkIn();
+    if (!_go) return;
+
+    final head = _kick.headFraction ?? const Offset(0.5, 0.4);
+    await _say(
+      'kick_baba',
+      null,
+      speaker: 'yaga',
+      anchor: SpeakerAnchor(
+        onImage: false,
+        x: head.dx,
+        y: head.dy,
+        side: kick.baba.bubbleSide,
+        color: Color(kick.baba.bubbleColor),
+      ),
+    );
+    if (!_go || _kickStarted) return;
+    _kickStarted = true;
+    unawaited(_sfx?.stopAll()); // the cackle must not run into the thump
+    await _kick.kick();
+    if (!_go) return;
+    setState(() => _stage = WizardStage.leaving);
+    Navigator.of(context).pop(WizardExit.yagaKick);
+  }
+
+  /// The thump: the first part of the stomp, cut after `thumpMs`.
+  void _onThump() {
+    final cfg = _cfg;
+    if (!_go || cfg == null) return;
+    _play(_Snd.hutStomp);
+    unawaited(_wait(cfg.yagaKick.thumpMs).then((_) {
+      if (_go) unawaited(_sfx?.stopAll());
+    }));
   }
 
   void _onWobbleEnd() {
@@ -625,6 +681,17 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
               onTimeout: _onTimeout,
               onRightGate: _onRightGate,
               onWrongGate: _onWrongGate,
+            ),
+          if (cfg != null &&
+              _timeline != null &&
+              _stage == WizardStage.yagaOutcome)
+            YagaKickView(
+              key: const Key('wizard_yaga_kick'),
+              config: cfg.yagaKick,
+              timeline: _timeline!,
+              bonkText: _text('bonk'),
+              controller: _kick,
+              onThump: _onThump,
             ),
           if (_bubbles.isNotEmpty)
             BubbleStage(

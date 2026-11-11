@@ -116,7 +116,9 @@
       "y": 0.95,
       "walkMs": 1800,
       "steps": 4,
-      "bounce": 0.03
+      "bounce": 0.03,
+      "bubbleSide": "right",
+      "bubbleColor": "0xFFE05555"
     },
     "tiltMs": 350,
     "thumpMs": 400,

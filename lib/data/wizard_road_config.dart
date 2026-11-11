@@ -363,6 +363,8 @@ Map<String, WizardRule> _buildRules() {
   r['yagaKick.baba.walkMs'] = const IntRule(300, 5000);
   r['yagaKick.baba.steps'] = const IntRule(1, 20);
   r['yagaKick.baba.bounce'] = const NumRule(0, 0.03);
+  r['yagaKick.baba.bubbleSide'] = side;
+  r['yagaKick.baba.bubbleColor'] = const ColorRule();
   r['yagaKick.tiltMs'] = const IntRule(200, 500);
   r['yagaKick.thumpMs'] = const IntRule(100, 400);
   r['yagaKick.joltMs'] = const IntRule(100, 400);
@@ -727,6 +729,10 @@ class BabaCfg extends _V {
   int get walkMs => _i('walkMs');
   int get steps => _i('steps');
   double get bounce => _d('bounce');
+
+  /// Side of Baba Yaga's speech bubble and its rim colour.
+  String get bubbleSide => _s('bubbleSide');
+  int get bubbleColor => _c('bubbleColor');
 }
 
 class YagaKickCfg extends _V {
