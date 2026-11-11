@@ -227,7 +227,7 @@ class WizardViewState extends State<WizardView> with TickerProviderStateMixin {
         _background(cfg),
         IgnorePointer(
           child: CustomPaint(
-            painter: _BalconyLifePainter(
+            painter: _BalconyLifePainter.BalconyLifePainter(
               t: _life.value,
               balcony: map.toScreen(cfg.balcony.x, cfg.balcony.y),
               unit: map.side,
@@ -353,7 +353,7 @@ class WizardViewState extends State<WizardView> with TickerProviderStateMixin {
 /// Small balcony life drawn in code: a flickering lantern and two bats
 /// circling slowly.
 class _BalconyLifePainter extends CustomPainter {
-  const _BalconyLifePainter(
+  const _BalconyLifePainter.BalconyLifePainter(
       {required this.t, required this.balcony, required this.unit});
 
   final double t;
