@@ -81,8 +81,8 @@ class GlowMistPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(GlowMistPainter old) =>
-      old.opacity != opacity || old.progress != progress;
+  bool shouldRepaint(GlowMistPainter oldDelegate) =>
+      oldDelegate.opacity != opacity || oldDelegate.progress != progress;
 }
 
 /// A bright blue-white radial burst (the flash in the tower window).
@@ -143,5 +143,5 @@ class _FlashPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FlashPainter old) => old.progress != progress;
+  bool shouldRepaint(_FlashPainter oldDelegate) => oldDelegate.progress != progress;
 }
