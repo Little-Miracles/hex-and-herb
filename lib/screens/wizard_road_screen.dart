@@ -12,12 +12,15 @@ import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
 import '../data/wizard_road_texts.dart';
 import '../game/audio_state.dart';
+import '../game/journal_state.dart';
 import '../game/road_sfx.dart';
+import '../game/round_logic.dart';
 import '../game/rope_round.dart' show PointsLedger;
 import '../game/tower_spell_choice.dart';
 import '../game/voice_service.dart';
 import '../widgets/book_button.dart';
 import '../widgets/cover_frames.dart';
+import '../widgets/gate_stage.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/glow_prints.dart';
 import '../widgets/placeholder_asset.dart';
@@ -97,6 +100,8 @@ abstract class _Snd {
   static const String spellWrong = 'spell_wrong';
   static const String veilShimmer = 'veil_shimmer';
   static const String footsteps = 'footsteps';
+  static const String academyChimes = 'academy_chimes';
+  static const String windHowl = 'wind_howl';
 }
 
 /// Rim colour of the Wizard's bubble (dialogue rules: the Wizard is blue).
@@ -134,6 +139,13 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   int _printCount = 0; // footprints shown so far
   bool _towerOn = true; // the tower group is still on screen
   bool _starSpaceEntered = false;
+
+  // Star space.
+  RoundLogic? _round;
+  final GateStageController _gates = GateStageController();
+  _BubbleReq? _holdHint; // "Hold until 100%!" near a gate
+  bool _chimesOn = false; // the last sound started was the long chimes
+  bool _labPreloaded = false;
 
   // Bubbles.
   final List<_BubbleReq> _bubbles = [];
@@ -200,6 +212,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   void _play(String name) {
     final sfx = _sfx;
     if (sfx == null) return;
+    _chimesOn = name == _Snd.academyChimes;
     sfx.play(name).catchError((_) {});
   }
 
@@ -246,7 +259,22 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         Duration(milliseconds: (cfg.tower.mist.swirlSec * 1000).round());
     _slide.duration = Duration(milliseconds: cfg.tower.cameraSlideMs);
     setState(() => _cfg = cfg);
-    await _runTower(cfg);
+
+    final fromRoute = ModalRoute.of(context)?.settings.arguments;
+    final args = widget.args ??
+        (fromRoute is WizardRoadArgs ? fromRoute : const WizardRoadArgs());
+    if (args.startAtStarSpace) {
+      // Skips the tower and the footprints (debug jump, glowing sign).
+      _starSpaceEntered = true;
+      _slide.value = 1;
+      setState(() {
+        _towerOn = false;
+        _stage = WizardStage.starSpace;
+      });
+      _startStarSpace(cfg);
+    } else {
+      await _runTower(cfg);
+    }
   }
 
   // ── Tower ─────────────────────────────────────────────────────────────────
@@ -362,7 +390,91 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     await _wait(cfg.tower.cameraSlideMs);
     if (!_go) return;
     setState(() => _towerOn = false);
+    _startStarSpace(cfg);
   }
+
+  // ── Star space ────────────────────────────────────────────────────────────
+
+  /// Creates the Round rules and shows the gates. The chimes are a long
+  /// recording, so they are cut after `chimesPlayMs` unless a newer sound
+  /// has replaced them already.
+  void _startStarSpace(WizardRoadConfig cfg) {
+    if (!_go) return;
+    setState(() {
+      _round = RoundLogic(
+        ledger: widget.ledger ?? JournalState.instance,
+        holdTimeMs: cfg.hold.holdTimeMs,
+        percentStep: cfg.hold.percentStep,
+        random: _random,
+      );
+    });
+    _play(_Snd.academyChimes);
+    unawaited(_wait(cfg.starSpace.chimesPlayMs).then((_) {
+      if (_go && _chimesOn) {
+        _chimesOn = false;
+        unawaited(_sfx?.stopAll());
+      }
+    }));
+  }
+
+  void _onHoldStart(Gate gate) {
+    final old = _holdHint;
+    if (old != null) _bubbleClosed(old);
+    _preloadLab();
+  }
+
+  /// Decodes the lab picture and the Wizard while the player holds gates.
+  void _preloadLab() {
+    final cfg = _cfg;
+    if (_labPreloaded || cfg == null) return;
+    _labPreloaded = true;
+    for (final path in [cfg.lab.backdrop, cfg.lab.wizard.image]) {
+      precacheImage(AssetImage(path), context).catchError((_) {});
+    }
+  }
+
+  void _onEarlyRelease(Gate gate, Rect rect) {
+    final cfg = _cfg;
+    if (!_go || cfg == null || _stage != WizardStage.starSpace) return;
+    final old = _holdHint;
+    if (old != null) _bubbleClosed(old);
+    final side = cfg.hold.hintBubbleSide;
+    final size = _screenSize;
+    // The tail points at the gate's edge on the side the bubble sits.
+    final x = side == 'left'
+        ? rect.left
+        : side == 'right'
+            ? rect.right
+            : rect.center.dx;
+    final y = side == 'above' ? rect.top : rect.center.dy;
+    final req = _BubbleReq(
+      ++_bubbleId,
+      _text('hold_hint'),
+      null,
+      Completer<void>(),
+      anchor: SpeakerAnchor(
+        onImage: false,
+        x: x / size.width,
+        y: y / size.height,
+        side: side,
+        color: Color(cfg.hold.hintBubbleColor),
+      ),
+    );
+    _holdHint = req;
+    setState(() => _bubbles.add(req));
+  }
+
+  void _onTimeout() {
+    if (!_go) return;
+    final old = _holdHint;
+    if (old != null) _bubbleClosed(old);
+    _play(_Snd.windHowl);
+  }
+
+  // The outcomes of a finished hold are added in task 6.4.
+  void _onRightGate(Gate gate) {}
+
+  void _onWrongGate(Gate gate) {}
 
   void _onWobbleEnd() {
     if (!_go) return;
@@ -385,6 +497,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   void _bubbleClosed(_BubbleReq req) {
     if (!mounted || !_bubbles.any((b) => b.id == req.id)) return;
+    if (_holdHint?.id == req.id) _holdHint = null;
     setState(() => _bubbles.removeWhere((b) => b.id == req.id));
     if (!req.done.isCompleted) req.done.complete();
   }
@@ -419,6 +532,18 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
             ),
           if (cfg != null && _choice != null && _stage == WizardStage.tower)
             _cardsLayer(cfg),
+          if (cfg != null && _round != null && _stage == WizardStage.starSpace)
+            GateStage(
+              key: const Key('wizard_gate_stage'),
+              config: cfg,
+              round: _round!,
+              controller: _gates,
+              onHoldStart: _onHoldStart,
+              onEarlyRelease: _onEarlyRelease,
+              onTimeout: _onTimeout,
+              onRightGate: _onRightGate,
+              onWrongGate: _onWrongGate,
+            ),
           if (_bubbles.isNotEmpty)
             BubbleStage(
               entries: [
@@ -432,6 +557,10 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
                     onDone: () => _bubbleClosed(b),
                   ),
               ],
+              // Bubbles keep off the gates, the hint block and the candle.
+              avoid: _stage == WizardStage.starSpace
+                  ? (_) => _gates.avoidRects
+                  : null,
             ),
           if (cfg == null || _loadFailed)
             const ColoredBox(
