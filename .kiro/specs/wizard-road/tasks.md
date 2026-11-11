@@ -281,7 +281,7 @@ Rules for every task (from the workspace steering and the author's request):
     - _Requirements: 1.4, 1.5, 1.7, 15.12_
     - Commit: `Test wizard road repository rules`
 
-  - [ ] 7.6 Debug jump test
+  - [x] 7.6 Debug jump test
     - File: `test/widgets/wizard_debug_jump_test.dart`: `debug_jump_wizard_road` opens the star space; `debug_jump_wizard_lab` opens the lab
     - _Requirements: 1.11_
     - Commit: `Test wizard debug jumps`
