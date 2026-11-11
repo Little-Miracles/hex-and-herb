@@ -12,6 +12,7 @@ import '../data/guest_layout.dart';
 import '../data/recipe_data.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
+import '../data/wizard_road_config.dart';
 import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/ambient_rules.dart';
@@ -22,6 +23,7 @@ import '../game/path_choice.dart';
 import '../game/road_plans.dart';
 import '../game/recipe_store.dart';
 import '../game/voice_service.dart';
+import '../game/wizard_return_plan.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/ambient_life.dart';
@@ -41,6 +43,7 @@ import '../widgets/smoke_ring.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/swaying_signpost.dart';
 import '../widgets/top_bar.dart';
+import 'wizard_road_screen.dart' show WizardRoadArgs;
 import 'yaga_road_screen.dart';
 
 /// The interactive crossroads path-selection screen.
@@ -225,8 +228,12 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           _lightPoints = def?.light ?? const <Offset>[];
         });
       case PathTapResult.openedShortcut:
-        // Back from the Yaga road: straight to the ropes, no light, no clip.
-        _openRoute(null, id, args: const YagaRoadArgs(startAtRopes: true));
+        // Back from a road: no light, no clip. The Yaga road goes straight
+        // to the ropes, the Wizard's road straight to the star space.
+        _openRoute(null, id,
+            args: id == PathChoice.wizard
+                ? const WizardRoadArgs(startAtStarSpace: true)
+                : const YagaRoadArgs(startAtRopes: true));
     }
   }
 
@@ -262,16 +269,17 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     await _openRoute(_scene?.paths[id], id);
   }
 
-  Future<void> _openRoute(PathDef? def, String id,
-      {YagaRoadArgs? args}) async {
+  Future<void> _openRoute(PathDef? def, String id, {Object? args}) async {
     evictFrames(_allClipFrames);
     final route =
         def?.route ?? (id == PathChoice.yaga ? Routes.yaga : Routes.wizard);
     final back = Navigator.pushNamed<Object?>(context, route, arguments: args);
     _paths.routeOpened();
-    // Routes may be typed differently; only a RoadExit means "sent back".
+    // Routes may be typed differently; only a RoadExit or a WizardExit means
+    // "sent back".
     final result = await back;
     final exit = result is RoadExit ? result : null;
+    final wizardExit = result is WizardExit ? result : null;
     if (!_go) return;
     // The player came back: the choice opens again.
     setState(() {
@@ -286,6 +294,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _glow.value = 0;
     if (exit != null) {
       await _runReturn(exit);
+    } else if (wizardExit != null) {
+      await _runWizardReturn(wizardExit);
     } else {
       _unlock();
     }
@@ -315,6 +325,30 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _paths.openShortcut(yagaOnly: exit == RoadExit.wizardAnger);
     // The glow is not reversed: it stays until the tap or leaving.
     setState(() => _glowId = 'glow_yaga');
+    _glow.forward(from: 0);
+  }
+
+  /// The Wizard's road sent the player back (a wrong gate, or Baba Yaga's
+  /// kick): a helper teases, then the Wizard sign glows and opens the
+  /// shortcut to the star space.
+  Future<void> _runWizardReturn(WizardExit exit) async {
+    _paths.unlock();
+    _paths.holdForHelpers();
+    if (mounted) setState(() {});
+    _preloadClips();
+    final plan =
+        WizardReturnPlan.make(_random, exit, WizardRoadConfig.lastGood);
+    final helper = plan.helper;
+    final line = plan.line;
+    if (helper != null && line != null) {
+      await StoryData.instance.load();
+      await VoiceService.instance.load();
+      await _sayText(helper, line);
+    }
+    if (!_go) return;
+    _paths.openShortcut(target: PathChoice.wizard);
+    // The glow is not reversed: it stays until the tap or leaving.
+    setState(() => _glowId = 'glow_wizard');
     _glow.forward(from: 0);
   }
 
