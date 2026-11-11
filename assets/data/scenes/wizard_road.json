@@ -1,0 +1,170 @@
+{
+  "scene": "wizard_road",
+  "note": "Positions are fractions (0..1). Durations in ms or seconds as named. Sizes are fractions of a height.",
+  "tower": {
+    "backdrop": "assets/images/yaga_road/wizard_road_bg.webp",
+    "fadeInMs": 1000,
+    "balcony": [0.62, 0.27],
+    "bubbleSide": "left",
+    "cardsDelayMs": 300,
+    "wobbleMs": 600,
+    "wobblePx": 10,
+    "window": { "anchor": [0.62, 0.27], "size": 0.16, "flashMs": 550 },
+    "mist": { "anchor": [0.62, 0.27], "size": 0.22, "fadeInMs": 500, "swirlSec": 9, "image": "" },
+    "footprints": {
+      "intervalMs": 450,
+      "heightFraction": 0.07,
+      "points": {
+        "phonePortrait": [[0.78, 0.88], [0.68, 0.84], [0.58, 0.80], [0.48, 0.77], [0.38, 0.74], [0.28, 0.72], [0.18, 0.70], [0.08, 0.68]],
+        "tabletPortrait": [[0.78, 0.88], [0.68, 0.84], [0.58, 0.80], [0.48, 0.77], [0.38, 0.74], [0.28, 0.72], [0.18, 0.70], [0.08, 0.68]],
+        "landscape": [[0.70, 0.86], [0.62, 0.82], [0.54, 0.79], [0.46, 0.76], [0.38, 0.74], [0.30, 0.72], [0.20, 0.70], [0.10, 0.68]],
+        "phoneLandscape": [[0.70, 0.86], [0.62, 0.82], [0.54, 0.79], [0.46, 0.76], [0.38, 0.74], [0.30, 0.72], [0.20, 0.70], [0.10, 0.68]]
+      }
+    },
+    "cameraSlideMs": 900
+  },
+  "starSpace": {
+    "sky": {
+      "top": "0xFF050818",
+      "bottom": "0xFF0B1B3A",
+      "stars": 70,
+      "twinkleMinSec": 1.2,
+      "twinkleMaxSec": 3.5,
+      "driftSecPerLoop": 120,
+      "seed": 7,
+      "constellations": [
+        [[0.10, 0.20], [0.18, 0.12], [0.27, 0.18], [0.33, 0.10]],
+        [[0.70, 0.14], [0.78, 0.22], [0.86, 0.16], [0.92, 0.26], [0.84, 0.32]],
+        [[0.45, 0.30], [0.52, 0.24], [0.60, 0.30]]
+      ]
+    },
+    "chimesPlayMs": 8000,
+    "appear": { "gapMs": 300, "fadeMs": 400 },
+    "flickerOutMs": 700,
+    "reshuffleGapMs": 300,
+    "hintTop": 0.78,
+    "candleSeconds": 10,
+    "candle": { "heightPx": 40, "gapPx": 6 },
+    "gates": [
+      { "word": "gate_moon", "color": "0xFF8E5BFF" },
+      { "word": "gate_star", "color": "0xFF2EC4B6" },
+      { "word": "gate_comet", "color": "0xFF2A4BD7" }
+    ],
+    "layouts": {
+      "phonePortrait": { "xs": [0.20, 0.50, 0.80], "y": 0.46, "heightFraction": 0.22, "aspect": 0.62, "margin": 0.02 },
+      "tabletPortrait": { "xs": [0.20, 0.50, 0.80], "y": 0.46, "heightFraction": 0.26, "aspect": 0.62, "margin": 0.02 },
+      "landscape": { "xs": [0.25, 0.50, 0.75], "y": 0.46, "heightFraction": 0.40, "aspect": 0.62, "margin": 0.02 },
+      "phoneLandscape": { "xs": [0.25, 0.50, 0.75], "y": 0.48, "heightFraction": 0.46, "aspect": 0.62, "margin": 0.02 }
+    }
+  },
+  "hold": {
+    "holdTimeSec": 2.0,
+    "percentStep": 10,
+    "brightnessBase": 0.35,
+    "brightnessPeak": 1.0,
+    "glowMinRadius": 0.04,
+    "glowMaxRadius": 0.16,
+    "glowFadeOutMs": 400,
+    "hintBubbleColor": "0xFF5B8CFF",
+    "hintBubbleSide": "above"
+  },
+  "open": { "flashMs": 600, "fadeMs": 800, "openWideMs": 300, "preloadMaxMs": 4000 },
+  "wrong": { "crackMs": 600, "darkMs": 400, "blackFlashMs": 300, "outcomeFadeMs": 500 },
+  "lab": {
+    "backdrop": "assets/images/wizard_road/wizard_lab_inside.webp",
+    "imageSize": [1694, 719],
+    "openFadeMs": 800,
+    "hintMs": 3000,
+    "pan": { "startX": 0.5, "windowX": 0.15, "cauldronX": 0.85, "speedPerSec": 0.125, "pauseMs": 1500, "startAfterGreeting": true },
+    "intro": { "mistInMs": 400, "wizardFadeMs": 1000, "mistThinMs": 1500 },
+    "mist": { "anchor": [0.50, 0.80], "size": 0.30 },
+    "wizard": {
+      "image": "assets/images/wizard_road/wizard_greet.webp",
+      "anchor": [0.50, 0.90],
+      "heightFraction": 0.62,
+      "bubbleSide": { "phonePortrait": "right", "tabletPortrait": "right", "landscape": "right", "phoneLandscape": "right" }
+    },
+    "life": {
+      "candles": [[0.10, 0.40], [0.22, 0.35], [0.38, 0.30], [0.62, 0.30], [0.78, 0.35], [0.90, 0.40]],
+      "flameCycleMinSec": 0.5,
+      "flameCycleMaxSec": 2.0,
+      "cauldron": [0.83, 0.62],
+      "blueFlames": 3,
+      "steamPuffs": 8,
+      "steamRiseMinSec": 3,
+      "steamRiseMaxSec": 6,
+      "beam": { "anchor": [0.15, 0.20], "sparkles": 8 },
+      "pumpkins": [[0.30, 0.80], [0.55, 0.86], [0.70, 0.82], [0.92, 0.84]],
+      "pumpkinCycleMinSec": 2,
+      "pumpkinCycleMaxSec": 4,
+      "ghosts": { "count": 3, "height": 0.16, "pauseMinSec": 2, "pauseMaxSec": 10, "crossMinSec": 8, "crossMaxSec": 20 },
+      "bat": { "image": "assets/images/yaga_road/creature_bat.webp", "height": 0.10, "y": 0.08, "everyMinSec": 10, "everyMaxSec": 30, "crossMinSec": 3, "crossMaxSec": 6 },
+      "hoppers": { "count": 3, "height": 0.07, "hopMinMs": 400, "hopMaxMs": 800, "pauseMinSec": 2, "pauseMaxSec": 8 },
+      "airSparkles": { "count": 14, "driftMinSec": 3, "driftMaxSec": 8 }
+    }
+  },
+  "yagaKick": {
+    "backdrop": "assets/images/yaga_road/yaga_hut_inside.webp",
+    "imageSize": [1536, 719],
+    "fadeMs": 600,
+    "baba": {
+      "image": "assets/images/wizard_road/yaga_angry.webp",
+      "flipX": false,
+      "heightFraction": 0.70,
+      "startX": -0.10,
+      "stopX": 0.45,
+      "y": 0.95,
+      "walkMs": 1800,
+      "steps": 4,
+      "bounce": 0.03
+    },
+    "tiltMs": 350,
+    "thumpMs": 400,
+    "joltMs": 300,
+    "joltPx": 12,
+    "bonkMs": 500,
+    "stars": 6,
+    "tumbleMs": 1000
+  },
+  "helperLines": {
+    "wrongGate": [
+      "The stars winked at you and threw you out! Try again.",
+      "Wrong gate, little one! The Wizard's tower plays tricks.",
+      "Back so soon? The comets are still laughing!"
+    ],
+    "yagaKick": [
+      "Ha! Baba Yaga's spoon is faster than any spell!",
+      "You knocked on the wrong door. The Wizard is THAT way!"
+    ]
+  },
+  "sounds": {
+    "veil_shimmer": 2.64,
+    "academy_chimes": 34.04,
+    "voice_wizard": 1.04,
+    "creak": 1.65,
+    "laugh_witch_cackle": 3.53,
+    "spell_wrong": 0.73,
+    "wind_howl": 4.05,
+    "footsteps": 5.04,
+    "apprentice_oh": 0.55,
+    "hut_stomp": 5.04
+  },
+  "texts": {
+    "wizard_greeting": "Who's there at my door? Say the magic words, and I'll know if you're a friend!",
+    "spell_right": "Moon and stars, light the way — a friend has come to stay!",
+    "spell_wrong_1": "Moon and stars, hide the way — a stranger came to play!",
+    "spell_wrong_2": "Sun and clouds, rain all day — a friend has gone away!",
+    "spell_wrong_3": "Moon and stars, fall and sway — turn the tower into clay!",
+    "apprentice_vanished": "He vanished! And the path… turns left!",
+    "gate_moon": "Moon Gate",
+    "gate_star": "Star Gate",
+    "gate_comet": "Comet Gate",
+    "star_hint": "Three gates, but only one leads to the Wizard. Press and HOLD a gate until it reaches 100%!",
+    "hold_hint": "Hold until 100%!",
+    "drag_hint": "‹ drag to look around ›",
+    "lab_wizard": "Welcome to my laboratory, little apprentice! Mind the potions.",
+    "lab_apprentice": "Wow… stars, potions, and a skeleton reading a book!",
+    "kick_baba": "Who let you in?! This is my hut, not the Wizard's tower! Out you go!",
+    "bonk": "BONK!"
+  }
+}

@@ -30,6 +30,7 @@ flutter:
     - assets/images/items/
     - assets/images/guests/
     - assets/images/yaga_road/
+    - assets/images/wizard_road/
     - assets/audio/
     - assets/data/
     - assets/data/scenes/
