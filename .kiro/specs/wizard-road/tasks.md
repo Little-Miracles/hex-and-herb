@@ -254,7 +254,7 @@ Rules for every task (from the workspace steering and the author's request):
     - _Requirements: 1.11_
     - Commit: `Add wizard debug jumps to the title screen`
 
-- [ ] 7. Widget and repository tests
+- [x] 7. Widget and repository tests
   - [x] 7.1 Test rig and tower test
     - `test/helpers/wizard_rig.dart` (mirrors `road_rig.dart`: load config, pump at a size, record played sounds, silent voice backend, seeded `Random`, `MemoryLedger`)
     - File: `test/widgets/wizard_road_tower_test.dart` (R15.1): tower fade-in, bubble, four cards in a shuffled order with the four exact texts; wrong card wobbles 600 ms, keeps all four on screen, plays `spell_wrong` once, score unchanged; taps during the wobble do nothing; right card leads to flash, mist, Apprentice bubble, footprints, camera slide and exactly three gate windows
@@ -286,7 +286,7 @@ Rules for every task (from the workspace steering and the author's request):
     - _Requirements: 1.11_
     - Commit: `Test wizard debug jumps`
 
-  - [ ] 7.7 Config failure test
+  - [x] 7.7 Config failure test
     - File: `test/widgets/wizard_config_failure_test.dart`: a missing or broken config leads back to the previous route within 2 s, shows no scene, and leaves the saved score unchanged; the lab without a config shows a dark room with the Top_Bar and does not crash
     - _Requirements: 1.10, 14.2_
     - Commit: `Test wizard config failure`
