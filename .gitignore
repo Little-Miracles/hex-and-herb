@@ -42,3 +42,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local machine settings (paths on the author's computer) — never in the repository
+.vscode/settings.json

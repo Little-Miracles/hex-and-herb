@@ -212,6 +212,15 @@ class RopeBody {
 
 The creature appears at `restY`, so a full pull of `pullDistance` ends exactly at the end of the rope (`length`). The climbing creature stops at `minY` (a visible value from the config), so it can always be grabbed until the timer ends. Rope lengths are in `config.ropes[i].length`; the parser rejects three lengths that are not pairwise different.
 
+### `rope_hint.dart` (help after wrong pulls in a row)
+```dart
+enum RopeHintLevel { none, soft, strong }
+RopeHintLevel ropeHintLevel(int wrongInRow, {required int softAfter, required int strongAfter});
+int? hintedRope(List<Creature> onRope, Creature? right, RopeHintLevel level); // the rope that holds the Right_Creature
+class RopeHintTracker { static final instance; int wrongInRow; recordWrong(); recordRight(); reset(); level(...); }
+```
+`RopeHintTracker.instance` lives for the app run (memory only). `RopeStage` records a wrong or right pull when it forwards it, and reads the level when a round begins (`_beginRound`): the glow (`assistGlowKey`, a warm radial gradient behind the creature, pulsing for `strong`), the extra wiggle (when the creature appears) and the sparkle on its bubble (`assistSparkleKey`) belong to the hinted rope only. `TitleScreen.initState` resets the tracker. Numbers: `ropes.assist` in `yaga_road.json` (`AssistCfg`).
+
 ### `road_plans.dart` (pure, seedable)
 
 ```dart
@@ -300,7 +309,9 @@ All positions are fractions 0..1, durations seconds, speeds in **screen heights 
     "lowerSec": 0.6, "appearDelaySec": 0.8, "scrambleSec": 0.8, "restartPauseSec": 1.2,
     "creatureHeight": 0.14,
     "bubbleSpeakerColor": "0xFFD0D0DC",
-    "candle": { "x": 0.08, "y": 0.16, "size": 120 }
+    "candle": { "x": 0.08, "y": 0.16, "size": 120 },
+    "assist": { "softAfter": 2, "strongAfter": 4, "softGlow": 0.3, "strongGlow": 0.7,
+                "pulseSec": 1.1, "wiggleMs": 600, "wiggleDeg": 7 }
   },
   "glade": {
     "ringsSec": 2.4, "crossfadeMs": 300,
@@ -320,7 +331,10 @@ All positions are fractions 0..1, durations seconds, speeds in **screen heights 
     "lightning": { "min": 2, "max": 3, "flashMinMs": 150, "flashMaxMs": 300,
                    "gapMinMs": 300, "gapMaxMs": 600, "shakeMinMs": 200,
                    "shakeMaxMs": 400, "shakePx": 12, "darken": 0.55 },
-    "whirlMs": 800, "fadeToCrossroadsMs": 700
+    "whirlMs": 800, "fadeToCrossroadsMs": 700,
+    "bats": { "image": "assets/images/wizard_road/bat_fly_side.webp", "count": 2, "height": 0.03,
+              "flapHz": 6, "flapMin": 0.8, "centerDx": 0.02, "centerDy": -0.07,
+              "radiusX": 0.07, "radiusY": 0.03, "radiusStep": 0.02 }
   },
   "hut": {
     "backdrop": "assets/images/yaga_road/yaga_hut_inside.webp",
@@ -509,6 +523,10 @@ Reflection: criteria on the same pure class were merged (one invariant property 
 *For any* running round, held creature or none, `timeout()` leaves `held == null`, keeps the score, keeps `phase == running`, increments `round`, and gives a (new) right creature.
 
 **Validates: Requirements 4.10, 4.12**
+
+### Property 22: The rope hint appears only after enough wrong pulls and marks the right creature
+*For any* thresholds `1 <= softAfter <= strongAfter` and any sequence of wrong and right pulls, `ropeHintLevel` is `none` below `softAfter` wrong pulls in a row, `soft` from `softAfter` and `strong` from `strongAfter`; `hintedRope` returns the index of the rope that holds the Right_Creature (and null for `none`); a right pull (or `reset`) sets the count back to 0.
+**Validates: Requirements 4.13, 4.14, 4.15**
 
 ### Property 8: Rope bodies stay on their rope and climb with a smooth ramp
 

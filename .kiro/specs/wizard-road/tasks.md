@@ -218,7 +218,7 @@ Rules for every task (from the workspace steering and the author's request):
     - Commit: `Add star space stage with three gates`
 
   - [x] 6.4 `WizardRoadScreen`: gate outcomes
-    - Right gate: candle stops, input closed, window opens wide, `veil_shimmer`, white `RoadFlash` of `open.flashMs`, `pushReplacementNamed(Routes.wizardLab)` with a `FadeRoute` of `open.fadeMs`, loading indicator for at most `preloadMaxMs`
+    - Right gate: candle stops, input closed, window opens wide, `veil_shimmer`, white `RoadFlash` of `open.flashMs` (replaced by the coloured gate light in 10.3), `pushReplacementNamed(Routes.wizardLab)` with a `FadeRoute` of `open.fadeMs`, loading indicator for at most `preloadMaxMs`
     - Wrong gate: `spell_wrong`, crack for `crackMs`, dark for `darkMs`, black flash for `blackFlashMs`, `-1` through the ledger (nothing animated at 0 points), presses ignored, `chooseOutcome()`; `crossroads` pops with `WizardExit.wrongGate`; `yaga` enters the Yaga outcome stage (wired in 6.5)
     - _Requirements: 7.1, 7.9, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 11.1_
     - Commit: `Add right and wrong gate outcomes`
@@ -291,12 +291,30 @@ Rules for every task (from the workspace steering and the author's request):
     - _Requirements: 1.10, 14.2_
     - Commit: `Test wizard config failure`
 
-- [ ] 8. Final checkpoint
+- [x] 8. Final checkpoint
   - Run `flutter analyze` (0 issues) and `flutter test` (0 failing); confirm all `yaga_*` and path choice tests passed without edits; confirm `git status` is clean and nothing was pushed.
   - Ensure all tests pass, ask the user if questions arise.
   - List in the final notes: any missing pictures or sounds, and that the lab and tower anchors in `wizard_road.json` are starting guesses for the author to set.
   - _Requirements: 1.6, 1.13, 15.10, 15.11, 15.12_
 
+- [x] 9. Fixes after the author's playthrough
+  - [x] 9.1 Baba Yaga only once per Trip: `lib/game/yaga_trip.dart` (`YagaTrip`), `RoundLogic.chooseOutcome` returns the crossroads outcome once the hut was seen; reset in `WizardLabScreen` and `TitleScreen`. Property 30 in `test/game/yaga_trip_prop_test.dart`.
+    - _Requirements: 10.5, 10.5a_
+  - [x] 9.2 Baba Yaga's hit with the swing frames and the comic BAM burst: new `yagaKick` data (frames, `faceAnchor`, `bamAnchor`, `bamMs`, `popMs`, `flashes`, `rays`, `sparks`), `KickTimeline` (swing, BAM, jolt, tumble, flashes), `lib/widgets/bam_burst.dart`, `YagaKickView` rewritten, `bam` sound (0.9 s) in the sounds list, text key `bonk` now "BAM!". `yaga_angry.webp` is no longer used here. Properties 18, 28, 29 and the outcome widget test.
+    - _Requirements: 12.2, 12.3, 12.5, 12.6, 12.14_
+  - [x] 9.3 Two bats hang from the beam and one at a time drops and flies a loop (`BatSchedule`, `LabLife.quiet`); the code-drawn pumpkins are replaced by the `jack_01` to `jack_70` clips with floor glow, shadow, squash and stretch (`HopSchedule`, `HopPose`, `pingPongIndex`), kept out of the Wizard's area by the parser. Properties 20, 24 to 27 and the lab widget tests.
+    - _Requirements: 9.6, 9.7_
+  - [x] 9.4 Debug jump `debug_jump_wizard_yaga` (`WizardRoadArgs.startAtYaga`) straight to the hut outcome, with a widget test.
+    - _Requirements: 1.11_
+  - [x] 9.5 Final check: `flutter analyze` 0 issues, full `flutter test` run once.
+- [x] 10. Polish after the author's second playthrough (11 Nov)
+  - [x] 10.1 Lab bats the right way up: `bat_hang.webp` hangs by its top edge (feet up, head down, not rotated) and sways about the hook; in flight `batPose` swaps to `bat_fly_side.webp` (mirrored by direction) or `bat_fly.webp` (turning towards the viewer, below `bat.frontBelow` of the top sideways speed), wings flapping between `bat.flapMin` (0.8) and 1 at `bat.flapHz` (6); back to `bat_hang.webp` at the anchor. New `lab.life.bat` keys: `hangImage`, `flyImage`, `flySideImage`, `flyHeight`, `flapHz`, `flapMin`, `dropAt`, `landAt`, `frontBelow` (the old `image` is gone). The lab widget test checks the pictures, the mirroring, the flap range and that no bat flies over the Wizard.
+    - _Requirements: 9.6_
+  - [x] 10.2 Balcony bats: the code-drawn painter `BalconyLifePainter` is replaced by `BalconyBats` (`bat_fly_side.webp`, about 3% of the picture height, mirrored, gentle flap), used by the Wizard view of the Yaga road (`wizardRoad.bats` in `yaga_road.json`) and by the tower (`tower.bats` in `wizard_road.json`), both read as `BalconyBatsCfg`. `test/widgets/balcony_bats_test.dart`.
+    - _Requirements: 2.2_
+  - [x] 10.3 Right gate to laboratory without a white sheet: `GateLightSwell` (the gate's own colour, soft edge, sparkles, at most 70%) swells from the gate over `open.glowMs` (500); the star space and the gates stay on screen (stage `opening`), so there is no black or grey frame; the lab fades in through the light over `open.fadeMs` (700). `open.flashMs` is replaced by `glowMs`, `glowPeak`, `glowSoftEdge`, `glowSparkles`; the gate no longer whitens. The loading wait shows only a spinner. `test/widgets/wizard_gate_glow_test.dart` reads the screen pixels in 50 ms steps for each of the three gates: no frame is flat bright, flat grey or black.
+    - _Requirements: 7.1, 7.9_
+  - [x] 10.4 Specs updated; `flutter analyze` 0 issues, full `flutter test` run once at the end.
 ## Notes
 
 - Test sub-tasks are NOT marked optional, because the author asked for the tests of requirement 15 and `flutter test` must pass at the end.
@@ -321,7 +339,11 @@ Rules for every task (from the workspace steering and the author's request):
     { "id": 8, "tasks": ["6.5"] },
     { "id": 9, "tasks": ["6.7", "6.8", "6.9"] },
     { "id": 10, "tasks": ["7.1"] },
-    { "id": 11, "tasks": ["7.2", "7.3", "7.4", "7.5", "7.6", "7.7"] }
+    { "id": 11, "tasks": ["7.2", "7.3", "7.4", "7.5", "7.6", "7.7"] },
+    { "id": 12, "tasks": ["9.1", "9.2", "9.3", "9.4"] },
+    { "id": 13, "tasks": ["9.5"] },
+    { "id": 14, "tasks": ["10.1", "10.2", "10.3"] },
+    { "id": 15, "tasks": ["10.4"] }
   ]
 }
 ```

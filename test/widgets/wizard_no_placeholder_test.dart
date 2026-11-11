@@ -95,7 +95,10 @@ void main() {
         File('assets/data/scenes/wizard_road.json').readAsStringSync());
     final all = <String>[];
     _strings(json, all);
-    final paths = all.where((s) => s.startsWith('assets/')).toSet();
+    // Files only; a frames folder (no extension) is not a file name.
+    final paths = all
+        .where((s) => s.startsWith('assets/') && s.split('/').last.contains('.'))
+        .toSet();
     final texts = <String>{};
     final root = json as Map<String, dynamic>;
     final tl = <String>[];

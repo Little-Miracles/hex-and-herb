@@ -17,6 +17,8 @@ import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/road_sfx.dart';
 import 'package:hex_and_herb/game/round_logic.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
+import 'package:hex_and_herb/game/yaga_trip.dart';
+import 'package:hex_and_herb/main.dart' show FadeRoute;
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/screens/wizard_road_screen.dart';
 import 'package:hex_and_herb/widgets/gate_stage.dart';
@@ -87,6 +89,8 @@ class WizardRig {
 Future<WizardRoadConfig> prepareWizard(WidgetTester tester,
     {RecordingVoice? voice}) async {
   GoogleFonts.config.allowRuntimeFetching = false;
+  // Every test starts a new trip: Baba Yaga's hut has not been seen yet.
+  YagaTrip.instance.reset();
   SharedPreferences.setMockInitialValues({});
   await tester.runAsync(() async {
     await DialogueService.instance.load();
@@ -117,8 +121,10 @@ Widget wizardApp(
           home: home,
           onGenerateRoute: (s) {
             if (s.name == kLabRoute) {
-              return MaterialPageRoute<dynamic>(
+              // The same fade the app uses (main.dart).
+              return FadeRoute<dynamic>(
                 settings: s,
+                duration: Duration(milliseconds: rig.cfg.open.fadeMs),
                 builder: (_) => WizardLabScreen(
                     config: rig.cfg, random: Random(labSeed)),
               );
@@ -131,8 +137,15 @@ Widget wizardApp(
 /// The language and sound scopes every screen of the road expects.
 Widget wizardScopes(WizardRig rig, Widget app) => LanguageScope(
       notifier: LanguageState(),
-      child: AudioStateScope(notifier: rig.audio, child: app),
+      child: AudioStateScope(
+        notifier: rig.audio,
+        // Tests read the pixels of the whole screen through this boundary.
+        child: RepaintBoundary(key: kScreenBoundary, child: app),
+      ),
     );
+
+/// The boundary around everything a rig puts on screen.
+const Key kScreenBoundary = Key('rig_screen_boundary');
 
 /// Builds the rig (config, ledger, fake sounds) without pumping anything.
 Future<WizardRig> makeWizardRig(WidgetTester tester, Size size,

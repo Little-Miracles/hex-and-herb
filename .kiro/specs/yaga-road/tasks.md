@@ -250,6 +250,14 @@ Rules for every task (from the workspace steering and the author's request):
   - Do not commit and do not push; leave all changes in the working tree for the author. List any missing pictures or sounds in the final notes.
   - _Requirements: 13.7, 14.3, 14.6_
 
+- [x] 10. Polish after the author's second playthrough (11 Nov)
+  - [x] 10.1 Help on the ropes after wrong pulls in a row: `lib/game/rope_hint.dart` (`ropeHintLevel`, `hintedRope`, `RopeHintTracker`), `AssistCfg` (`ropes.assist` in `yaga_road.json`: `softAfter` 2, `strongAfter` 4, `softGlow`, `strongGlow`, `pulseSec`, `wiggleMs`, `wiggleDeg`), and in `RopeStage` the warm glow behind the right creature, one extra wiggle when it appears and a sparkle on its "Pull me!" bubble (pulsing glow from the strong threshold). The random choice is unchanged. The counter is reset by a right pull and by `TitleScreen`.
+    - _Requirements: 4.13, 4.14, 4.15_
+  - [x] 10.2 Tests: Property 22 in `test/game/rope_hint_prop_test.dart` (no hint before 2 wrong pulls in a row, the hint always marks the right creature, the counter resets after a right pull); widget test `test/widgets/yaga_rope_assist_test.dart`; the config round trip test covers `ropes.assist` and `wizardRoad.bats`.
+    - _Requirements: 4.13, 4.14, 4.15, 12.7_
+  - [x] 10.3 Balcony bats on the Wizard's road view: `BalconyBats` (`bat_fly_side.webp`, mirrored by direction, gentle flap) replaces the code-drawn `BalconyLifePainter`; numbers in `wizardRoad.bats` (`BalconyBatsCfg`). The lantern glow stays removed.
+    - _Requirements: 9.1_
+  - [x] 10.4 Specs updated; `flutter analyze` 0 issues, full `flutter test` run once at the end.
 ## Notes
 
 - Test sub-tasks are NOT marked optional in this plan, because the author asked for the tests of requirements 12 to 14 and `flutter test` must pass at the end.
@@ -269,7 +277,9 @@ Rules for every task (from the workspace steering and the author's request):
     { "id": 4, "tasks": ["4.8", "6.1"] },
     { "id": 5, "tasks": ["6.2", "6.4", "6.5", "6.6"] },
     { "id": 6, "tasks": ["6.3"] },
-    { "id": 7, "tasks": ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "8.1"] }
+    { "id": 7, "tasks": ["7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "8.1"] },
+    { "id": 8, "tasks": ["10.1", "10.3"] },
+    { "id": 9, "tasks": ["10.2", "10.4"] }
   ]
 }
 ```

@@ -32,7 +32,8 @@ class GateStageController {
   /// The arch of gate [index].
   Rect? gateRect(int index) => _state?._layout?.gates[index];
 
-  /// The window opens wide and its light turns white. Completes when done.
+  /// The window opens wide and its light grows, in the gate's own colour.
+  /// Completes when done.
   Future<void> openWide(int index, int ms) =>
       _state?._startFx(1, index, ms, 0) ?? Future<void>.value();
 
@@ -453,13 +454,12 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
     );
     var look = GateLook.normal;
     var crack = 0.0;
-    var whiten = 0.0;
     var scale = 1.0;
     if (_fxKind != 0 && _fxIndex == i) {
       final ms = (_now - _fxStart) * 1000;
       if (_fxKind == 1) {
         final p = (ms / math.max(1, _fxMs1)).clamp(0.0, 1.0);
-        whiten = p;
+        // The light stays the gate's own colour; it only grows.
         scale = 1 + 0.4 * p;
       } else if (ms < _fxMs1) {
         look = GateLook.cracked;
@@ -480,7 +480,6 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
           brightness: brightness,
           percent: isHeld ? round.percent : null,
           opacity: _opacity[i],
-          whiten: whiten,
           look: look,
           crack: crack,
         ),

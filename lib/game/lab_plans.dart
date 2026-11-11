@@ -26,18 +26,132 @@ class GhostPlan {
   final int seed;
 }
 
-/// The bat: flies across every [everyMs], each crossing takes [crossMs].
-class BatPlan {
-  const BatPlan(this.everyMs, this.crossMs);
-  final int everyMs;
-  final int crossMs;
+/// One planned event of a schedule: starts at [startMs], lasts [durationMs],
+/// and belongs to item number [index] (a bat or a pumpkin).
+class TimedEvent {
+  const TimedEvent(this.startMs, this.durationMs, this.index);
+  final int startMs;
+  final int durationMs;
+  final int index;
+
+  int get endMs => startMs + durationMs;
 }
 
-/// A hopping pumpkin: one hop of [hopMs], then rests [pauseMs].
-class HopPlan {
-  const HopPlan(this.hopMs, this.pauseMs);
-  final int hopMs;
-  final int pauseMs;
+/// A list of one-at-a-time events that is made as far ahead as it is asked.
+/// The next event starts after the previous one has ended plus a random gap,
+/// so two events never run together.
+abstract class _OneAtATime {
+  _OneAtATime(this._random, this.items);
+
+  final Random _random;
+
+  /// How many things can be picked (bats or pumpkins).
+  final int items;
+  final List<TimedEvent> events = [];
+
+  int _gapMs();
+  int _durationMs();
+
+  void _extendTo(int ms) {
+    while (events.isEmpty || events.last.endMs <= ms) {
+      final after = events.isEmpty ? 0 : events.last.endMs;
+      var pick = _random.nextInt(items);
+      // Not the same one twice in a row, when there is a choice.
+      if (items > 1 && events.isNotEmpty && pick == events.last.index) {
+        pick = (pick + 1 + _random.nextInt(items - 1)) % items;
+      }
+      events.add(TimedEvent(after + _gapMs(), _durationMs(), pick));
+    }
+  }
+
+  /// The event that runs at [ms], or null.
+  TimedEvent? activeAt(int ms) {
+    if (ms < 0) return null;
+    _extendTo(ms);
+    var lo = 0;
+    var hi = events.length - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) ~/ 2;
+      final e = events[mid];
+      if (ms < e.startMs) {
+        hi = mid - 1;
+      } else if (ms >= e.endMs) {
+        lo = mid + 1;
+      } else {
+        return e;
+      }
+    }
+    return null;
+  }
+}
+
+/// The bats: one of them drops off every 8..15 s, flies a short loop under
+/// the ceiling and hangs up again. Only one flies at a time.
+class BatSchedule extends _OneAtATime {
+  BatSchedule(Random random, int bats, this._every, this._flight)
+      : super(random, bats);
+
+  final RangeCfg _every;
+  final RangeCfg _flight;
+
+  @override
+  int _gapMs() => _secToMs(_random, _every);
+
+  @override
+  int _durationMs() => _secToMs(_random, _flight);
+}
+
+/// The pumpkins: one hop at a time, with a random pause (2..6 s) between
+/// the end of one hop and the start of the next.
+class HopSchedule extends _OneAtATime {
+  HopSchedule(Random random, int pumpkins, this._hop, this._pause)
+      : super(random, pumpkins);
+
+  final RangeCfg _hop;
+  final RangeCfg _pause;
+
+  @override
+  int _gapMs() => _secToMs(_random, _pause);
+
+  @override
+  int _durationMs() => _ms(_random, _hop);
+}
+
+/// What a pumpkin looks like [t] (0..1) into its hop: how high it is
+/// (0..1 of the hop height) and its squash and stretch.
+class HopPose {
+  const HopPose(this.lift, this.scaleX, this.scaleY);
+  final double lift;
+  final double scaleX;
+  final double scaleY;
+
+  static const HopPose rest = HopPose(0, 1, 1);
+
+  /// Squash before the jump (first 20%), stretch in the air (next 60%),
+  /// squash on landing and settle (last 20%).
+  factory HopPose.at(double t) {
+    if (t <= 0 || t >= 1) return rest;
+    if (t < 0.2) {
+      final u = t / 0.2;
+      return HopPose(0, 1 + 0.15 * u, 1 - 0.2 * u);
+    }
+    if (t < 0.8) {
+      final u = (t - 0.2) / 0.6;
+      final air = sin(u * pi);
+      return HopPose(air, 1.15 - 0.25 * air, 0.8 + 0.4 * air);
+    }
+    final u = (t - 0.8) / 0.2;
+    return HopPose(0, 1.15 - 0.15 * u, 0.8 + 0.2 * u);
+  }
+}
+
+/// Frame index of a looping clip that plays 1 -> count -> 1 without a jump.
+/// [step] counts frames since the start (add a start frame to desync clips).
+int pingPongIndex(int step, int count) {
+  if (count <= 1) return 0;
+  final period = 2 * (count - 1);
+  final s = step % period;
+  return s < count ? s : period - s;
 }
 
 /// One puff of steam rising for [riseMs]; [delayMs] spreads the puffs out.
@@ -62,8 +176,9 @@ class LabLifePlan {
     required this.steam,
     required this.beamSparkles,
     required this.ghosts,
-    required this.bat,
+    required this.bats,
     required this.hoppers,
+    required this.jackStartFrames,
     required this.airSparkles,
   });
 
@@ -91,11 +206,13 @@ class LabLifePlan {
           GhostPlan(_secToMs(r, cfg.ghostPauseSec),
               _secToMs(r, cfg.ghostCrossSec), r.nextInt(1 << 30)),
       ],
-      bat: BatPlan(
-          _secToMs(r, cfg.batEverySec), _secToMs(r, cfg.batCrossSec)),
-      hoppers: [
-        for (var i = 0; i < cfg.hopperCount; i++)
-          HopPlan(_ms(r, cfg.hopMs), _secToMs(r, cfg.hopPauseSec)),
+      bats: BatSchedule(Random(r.nextInt(1 << 30)), cfg.batAnchors.length,
+          cfg.batEverySec, cfg.batCrossSec),
+      hoppers: HopSchedule(Random(r.nextInt(1 << 30)), cfg.hopperCount,
+          cfg.hopMs, cfg.hopPauseSec),
+      // Every pumpkin's candle starts on its own frame.
+      jackStartFrames: [
+        for (var i = 0; i < cfg.hopperCount; i++) r.nextInt(cfg.jackCount),
       ],
       airSparkles: [
         for (var i = 0; i < cfg.airSparkleCount; i++)
@@ -114,11 +231,14 @@ class LabLifePlan {
   final List<SteamPlan> steam;
   final int beamSparkles;
   final List<GhostPlan> ghosts;
-  final BatPlan bat;
-  final List<HopPlan> hoppers;
+  final BatSchedule bats;
+  final HopSchedule hoppers;
+
+  /// First frame of the jack-o'-lantern clip for each pumpkin.
+  final List<int> jackStartFrames;
   final List<AirSparklePlan> airSparkles;
 
-  /// Everything that animates at once; the bat counts as one.
+  /// Everything that animates at once; each bat and pumpkin counts once.
   int get animatedItems =>
       flameCyclesMs.length +
       pumpkinCyclesMs.length +
@@ -126,8 +246,8 @@ class LabLifePlan {
       steam.length +
       beamSparkles +
       ghosts.length +
-      1 +
-      hoppers.length +
+      bats.items +
+      hoppers.items +
       airSparkles.length;
 }
 

@@ -99,3 +99,26 @@ The rule that never changes: **every magic potion hides a real recipe.**
 | **Sounds are made in code**: wind, creaks, squeaks, chicken-leg steps and thunder | — | Sounds stay original |
 | **A wrong turn leads back to the crossroads** | — | Mistakes are part of the game |
 | **A wrong turn can also lead onto the Wizard's road** | — | The two paths connect |
+
+## 11 November — the author plays it, we fix what she sees
+
+| What we decided | What we noticed | Why it matters |
+|---|---|---|
+| **The spell is a choice of four similar lines**; a wrong line costs a point and the hut only shakes | One spell bubble was too easy | The player has to know the words |
+| **The hut waits for its frames only up to a limit** | The hut never turned: it waited forever for 50 frames | The scene can't get stuck |
+| **Short lightning flashes and a dark swirl** instead of a white screen | The screen went pure white for about 2 s | No flash that hurts the eyes |
+| **The darkness is short and alive**: glowing eyes, fireflies, swaying trees | 10 s of plain black looked like a hole | The dark stays scary, not empty |
+| **A whispered hint and a one-time hand gesture** before the ropes | The author didn't know what to do with the creatures | The player understands the game at once |
+| **The ropes screen is rebalanced**: creatures in the middle, hint and candle at the bottom | Everything sat at the top, the candle looked like a fourth creature | The screen reads at a glance |
+| **The kitchen fills the screen height** and the player drags to look around; Halloween version of the room | On a narrow window only the middle was visible | The whole kitchen is seen |
+| **Full restart after data changes** | After a hot restart the browser kept the old settings file and the road closed at once | We test what the player will really get |
+| **The road to the Wizard** (new spec `wizard-road`): the Wizard greets the apprentice from his tower, four spell cards ("a friend has come to stay"), a flash and a mist hide him, footprints turn left into a code-drawn star sky with **three gates** | The direct path to the Wizard was a "coming soon" screen | Both mentors now have their own road with their own kind of magic: the hut answers to words, the tower to starlight |
+| **Hold a gate until 100%** (the percent counts up in steps of 10) instead of tapping or dragging | Pulling ropes belongs to Baba Yaga's road; the Wizard's road needed its own gesture | A new gesture for a new place, and the counter tells the player how long to hold |
+| **The Wizard's laboratory**: a wide painted room, the Wizard steps out of a mist on the rug; candles, cauldron, moonbeam, ghosts, bats and jack-o'-lanterns are alive in code | One still picture felt empty | The room breathes without new pictures from the generator |
+| **A wrong gate goes to Baba Yaga at most once per trip**, otherwise back to the crossroads | In the first test the player landed at Baba Yaga's twice in a row | Surprise once, not a loop |
+| **Baba Yaga's hit is cartoon, not magic**: 37 frames of her swinging a wooden spoon (animated in Canva, cut out by us), a comic "BAM!" burst and a wooden "bonk-boing" sound | A still figure that only leaned forward was not funny; the first sound was a crackle like an electric short | Each mentor has a different temper: the Wizard throws lightning, Baba Yaga throws a spoon |
+| **A hint after two wrong ropes in a row**: the right creature glows softly (stronger after four) | The author pulled seven wrong creatures in a row and never reached the hut | Luck stays in the game, but nobody gets stuck |
+| **Real pictures instead of code-drawn bits**: a jack-o'-lantern with a flickering candle (Canva clip, 70 frames), purple bats that hang upside down and fly with open wings, the Wizard with his whole head | Code-drawn pumpkins looked like orange balls, a bat flew upside down with folded wings, the first cut-out of the Wizard lost the top of his head in the generator's mist | Small things decide whether a scene looks alive |
+| **No white sheet between scenes**: the chosen gate's own colour spreads and the lab appears through it | The screen went black, grey, then flat white before the lab | Same rule as for the lightning: nothing should blind the player |
+| **Small fixes by hand, big features by Kiro**: we changed numbers in the scene files (thicker fog), prepared pictures and sounds, and moved a speech bubble ourselves; new screens and mechanics went to Kiro as specs | Waiting half an hour for Kiro to rerun everything for one number slowed the day | Kiro builds the game; we tune it |
+| **Next: the book becomes the game's diary** — score always on screen, every event written into the book with its points, ingredients turn from grey to colour, the spell scroll can be peeked at for −5 points | The player could not see how the game remembers what they did | Games show progress; ours should too |

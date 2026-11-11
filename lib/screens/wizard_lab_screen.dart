@@ -14,6 +14,7 @@ import '../data/wizard_road_texts.dart';
 import '../game/frame_cache.dart';
 import '../game/lab_plans.dart';
 import '../game/voice_service.dart';
+import '../game/yaga_trip.dart';
 import '../widgets/book_button.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/hut_inside_effects.dart' show coverPoint;
@@ -122,6 +123,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   @override
   void initState() {
     super.initState();
+    // The laboratory is reached: this trip is over.
+    YagaTrip.instance.reset();
     _intro = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _panClock = AnimationController(
@@ -156,6 +159,10 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     _pos.dispose();
     // The ghost frames are big; the next screen does not need them.
     evictFrames(kGhostFrames);
+    final life = _cfg?.lab.life;
+    if (life != null) {
+      evictFrames(numberedFrames(life.jackDir, life.jackPrefix, life.jackCount));
+    }
     super.dispose();
   }
 
@@ -378,6 +385,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 config: lab,
                 plan: _plan!,
                 pos: _pos,
+                quiet: _bubbles.isNotEmpty,
               ),
             if (started) _mist(cfg, size, a),
             if (started) _wizard(cfg, size, pos),

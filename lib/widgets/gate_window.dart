@@ -46,7 +46,6 @@ class GateWindow extends StatelessWidget {
     this.brightness = 1,
     this.percent,
     this.opacity = 1,
-    this.whiten = 0,
     this.look = GateLook.normal,
     this.crack = 0,
   });
@@ -64,8 +63,6 @@ class GateWindow extends StatelessWidget {
   /// Fade in / flicker out of the whole window.
   final double opacity;
 
-  /// 0..1: the light turns white (the window opens wide).
-  final double whiten;
   final GateLook look;
 
   /// 0..1: how far the crack lines have grown (while [look] is cracked).
@@ -89,7 +86,6 @@ class GateWindow extends StatelessWidget {
                     clock: clock,
                     phase: phase,
                     brightness: brightness,
-                    whiten: whiten,
                     look: look,
                     crack: crack,
                   ),
@@ -156,7 +152,6 @@ class _GatePainter extends CustomPainter {
     required this.clock,
     required this.phase,
     required this.brightness,
-    required this.whiten,
     required this.look,
     required this.crack,
   }) : super(repaint: clock);
@@ -165,7 +160,6 @@ class _GatePainter extends CustomPainter {
   final Animation<double> clock;
   final double phase;
   final double brightness;
-  final double whiten;
   final GateLook look;
   final double crack;
 
@@ -175,7 +169,7 @@ class _GatePainter extends CustomPainter {
     final path = gateArchPath(size);
     final t = (clock.value + phase) * 2 * math.pi;
     final lit = look == GateLook.dark ? 0.0 : brightness.clamp(0.0, 1.0);
-    final base = Color.lerp(color, Colors.white, whiten.clamp(0.0, 1.0))!;
+    final base = color;
     // The light wavers a little and a soft highlight slides up and down.
     final waver = 0.88 + 0.12 * math.sin(t * 3);
     final slide = 0.5 + 0.5 * math.sin(t);
@@ -282,7 +276,6 @@ class _GatePainter extends CustomPainter {
       oldDelegate.clock != clock ||
       oldDelegate.phase != phase ||
       oldDelegate.brightness != brightness ||
-      oldDelegate.whiten != whiten ||
       oldDelegate.look != look ||
       oldDelegate.crack != crack;
 }

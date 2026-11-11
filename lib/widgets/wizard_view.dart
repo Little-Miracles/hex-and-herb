@@ -6,6 +6,7 @@ import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/road_plans.dart';
 import '../theme.dart';
+import 'balcony_bats.dart';
 import 'bevel_button.dart';
 import 'cover_frames.dart';
 import 'lightning_painter.dart';
@@ -225,14 +226,12 @@ class WizardViewState extends State<WizardView> with TickerProviderStateMixin {
       fit: StackFit.expand,
       children: [
         _background(cfg),
-        IgnorePointer(
-          child: CustomPaint(
-            painter: BalconyLifePainter(
-              t: _life.value,
-              balcony: map.toScreen(cfg.balcony.x, cfg.balcony.y),
-              unit: map.side,
-            ),
-          ),
+        // No lantern glow here: the author found it confusing (11.11).
+        BalconyBats(
+          cfg: cfg.bats,
+          t: _life.value,
+          balcony: map.toScreen(cfg.balcony.x, cfg.balcony.y),
+          unit: map.side,
         ),
         if (darken > 0)
           IgnorePointer(
@@ -348,55 +347,6 @@ class WizardViewState extends State<WizardView> with TickerProviderStateMixin {
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: BevelButton(label: label, onPressed: () => _act(cb)),
       );
-}
-
-/// Small balcony life drawn in code: a flickering lantern and two bats
-/// circling slowly.
-class BalconyLifePainter extends CustomPainter {
-  const BalconyLifePainter(
-      {required this.t, required this.balcony, required this.unit});
-
-  final double t;
-  final Offset balcony;
-  final double unit;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final flicker = 0.75 + 0.25 * sin(t * 2 * pi * 9) * sin(t * 2 * pi * 4);
-    final lantern = balcony + Offset(-unit * 0.02, unit * 0.01);
-    canvas.drawCircle(
-      lantern,
-      unit * 0.035,
-      Paint()..color = const Color(0xFFFFC857).withOpacity(0.25 * flicker),
-    );
-    canvas.drawCircle(
-      lantern,
-      unit * 0.008,
-      Paint()..color = const Color(0xFFFFE9A8).withOpacity(0.9 * flicker),
-    );
-
-    final wing = Paint()..color = const Color(0xFF14101F);
-    for (var i = 0; i < 2; i++) {
-      final a = t * 2 * pi * (i == 0 ? 1 : -1) + i * pi;
-      final c = balcony + Offset(unit * 0.02, -unit * 0.07);
-      final p = c + Offset(cos(a) * unit * (0.07 + 0.02 * i), sin(a) * unit * 0.03);
-      final flap = sin(t * 2 * pi * 40 + i) * 0.5 + 0.5;
-      final s = unit * 0.012;
-      final path = Path()
-        ..moveTo(p.dx, p.dy)
-        ..quadraticBezierTo(p.dx - s * 2, p.dy - s * (1 + flap * 2), p.dx - s * 3, p.dy)
-        ..quadraticBezierTo(p.dx - s * 1.5, p.dy + s * 0.5, p.dx, p.dy + s * 0.8)
-        ..quadraticBezierTo(p.dx + s * 1.5, p.dy + s * 0.5, p.dx + s * 3, p.dy)
-        ..quadraticBezierTo(p.dx + s * 2, p.dy - s * (1 + flap * 2), p.dx, p.dy);
-      canvas.drawPath(path, wing);
-    }
-  }
-
-  @override
-  bool shouldRepaint(BalconyLifePainter oldDelegate) =>
-      oldDelegate.t != t ||
-      oldDelegate.balcony != balcony ||
-      oldDelegate.unit != unit;
 }
 
 /// Rotating dark-blue mist that closes in from the edges until the screen is

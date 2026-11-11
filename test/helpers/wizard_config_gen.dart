@@ -125,7 +125,8 @@ Object sampleFor(WizardRule rule, Gen g) {
   if (rule is EnumRule) return g.pick(rule.values);
   if (rule is PtRule) return _pt(g);
   if (rule is PtListRule) {
-    return [for (var i = 0; i < rule.minLen + g.random.nextInt(4); i++) _pt(g)];
+    final spare = rule.maxLen == null ? 4 : rule.maxLen! - rule.minLen + 1;
+    return [for (var i = 0; i < rule.minLen + g.random.nextInt(spare); i++) _pt(g)];
   }
   if (rule is PtListListRule) {
     return [
@@ -193,7 +194,23 @@ Map<String, dynamic> genValidConfigJson(Random random) {
     hold['brightnessBase'] = _round3(peak / 2);
   }
   hold['holdTimeSec'] = g.intInRange(5, 50) / 10;
-  final life = m['lab']['life'] as Map<String, dynamic>;
+  final lab = m['lab'] as Map<String, dynamic>;
+  final life = lab['life'] as Map<String, dynamic>;
+  // The pumpkins must stay out of the Wizard's area, so those numbers are
+  // kept as in the real file.
+  final real = realWizardJson()['lab'] as Map<String, dynamic>;
+  lab['imageSize'] = real['imageSize'];
+  (lab['wizard'] as Map<String, dynamic>)['anchor'] =
+      (real['wizard'] as Map<String, dynamic>)['anchor'];
+  (lab['wizard'] as Map<String, dynamic>)['heightFraction'] =
+      (real['wizard'] as Map<String, dynamic>)['heightFraction'];
+  (lab['wizard'] as Map<String, dynamic>)['aspect'] =
+      (real['wizard'] as Map<String, dynamic>)['aspect'];
+  final hop = life['hoppers'] as Map<String, dynamic>;
+  final realHop = (real['life'] as Map<String, dynamic>)['hoppers'] as Map<String, dynamic>;
+  for (final k in ['spots', 'height', 'aspect', 'keepOutMargin', 'hopHeight']) {
+    hop[k] = realHop[k];
+  }
   life['steamPuffs'] = 1;
   life['blueFlames'] = 1;
 

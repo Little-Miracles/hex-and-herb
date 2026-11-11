@@ -106,6 +106,9 @@ All timings, positions, counts, file names, clip names, fps values and the wrong
 10. IF the Candle_Timer reaches zero, THEN THE Yaga_Road_Screen SHALL make all creatures scramble up with `rope_climb`, play `wind_howl` once, lower three fresh ropes with a new random Right_Creature and restart the Candle_Timer from the Road_Config seconds, and SHALL keep the Points unchanged.
 11. WHILE a Round runs, THE Yaga_Road_Screen SHALL keep ambient life (decorative moving elements) from blocking drags and taps, so that a press on a Rope_Creature or its rope is received by that creature or rope 100% of the time, whatever decorative element is drawn above it.
 12. IF the Candle_Timer reaches zero while the player is holding a Rope_Creature, THEN THE Yaga_Road_Screen SHALL release that creature, apply the timeout behavior of criterion 10 and ignore the rest of that drag.
+13. THE Yaga_Road_Screen SHALL count the wrong pulls in a row on the ropes stage, SHALL reset the count to 0 when the Right_Creature is pulled or when the player leaves the Yaga road for the title screen, and SHALL keep the count across timeouts, rounds and visits to the Wizard's road or the crossroads.
+14. WHILE the count of wrong pulls in a row is at least the soft threshold from the Road_Config (2), THE Yaga_Road_Screen SHALL, in every next Round until the Right_Creature is pulled, give the Right_Creature (and only it) a soft hint: a faint warm glow around it, one small extra wiggle when it appears, and a tiny sparkle on its "Pull me!" bubble. The hint SHALL NOT show before that threshold, and the random choice of the Right_Creature SHALL stay unchanged.
+15. WHILE the count of wrong pulls in a row is at least the strong threshold from the Road_Config (4), THE Yaga_Road_Screen SHALL make the glow of criterion 14 pulse clearly (stronger than the soft glow, at most the strong glow strength from the Road_Config). The thresholds, the glow strengths, the pulse time and the wiggle SHALL come from the Road_Config (`ropes.assist`).
 
 ### Requirement 5: The right creature and the glade
 
@@ -179,7 +182,7 @@ All timings, positions, counts, file names, clip names, fps values and the wrong
 
 #### Acceptance Criteria
 
-1. WHEN the Wizard_Road_View outcome is chosen, THE Yaga_Road_Screen SHALL fade to `wizard_road_bg.webp` showing the castle with the Wizard on his balcony, with life drawn in code, over a fade duration of 300 to 800 ms.
+1. WHEN the Wizard_Road_View outcome is chosen, THE Yaga_Road_Screen SHALL fade to `wizard_road_bg.webp` showing the castle with the Wizard on his balcony, with life on the balcony (two small bats of `bat_fly_side.webp`, about 3% of the picture height, circling slowly near the top of the tower, mirrored by their flight direction, wings flapping gently, numbers from `wizardRoad.bats` in the Road_Config), over a fade duration of 300 to 800 ms.
 2. IF `wizard_road_bg.webp` is missing or fails to load, THEN THE Yaga_Road_Screen SHALL show a labeled colored placeholder in its place and SHALL continue the Wizard_Road_View with the Apprentice line and the three buttons.
 3. WHEN the Wizard_Road_View is shown, THE Apprentice SHALL say, with the `apprentice_hm` sound played once at the start of the line, and the sound SHALL obey the sound on/off toggle: "Oops! This is the Wizard's castle… I was going to Baba Yaga!"
 4. WHEN the Apprentice has finished speaking or the player has skipped the line by tapping, THE Wizard_Road_View SHALL show three buttons with the texts "Go on to the Wizard", "Back to the crossroads" and "Back to Baba Yaga", each at least 44×44 px and fully visible on a phone portrait screen and on a 1280×800 laptop screen.

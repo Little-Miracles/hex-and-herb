@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'balcony_bats_cfg.dart';
+
 /// Why a field of `yaga_road.json` was rejected.
 enum YagaRoadErrorKind { missing, invalid }
 
@@ -521,6 +523,66 @@ class HintCfg extends _Node {
   Map<String, dynamic> toJson() => {'breathSec': breathSec, 'handMs': handMs};
 }
 
+/// Help after several wrong pulls in a row: the right creature gets a soft
+/// hint, and a stronger one after more misses.
+class AssistCfg extends _Node {
+  const AssistCfg({
+    required this.softAfter,
+    required this.strongAfter,
+    required this.softGlow,
+    required this.strongGlow,
+    required this.pulseSec,
+    required this.wiggleMs,
+    required this.wiggleDeg,
+  });
+
+  /// Wrong pulls in a row before the soft hint shows.
+  final int softAfter;
+
+  /// Wrong pulls in a row before the strong (pulsing) hint shows.
+  final int strongAfter;
+
+  /// Opacity of the warm glow, soft and strong (at its brightest).
+  final double softGlow;
+  final double strongGlow;
+
+  /// One pulse of the strong glow.
+  final double pulseSec;
+
+  /// The one extra wiggle when the creature appears.
+  final int wiggleMs;
+  final double wiggleDeg;
+
+  factory AssistCfg._from(_R r) {
+    final soft = r.whole('softAfter', lo: 1, hi: 20);
+    final strong = r.whole('strongAfter', lo: 1, hi: 40);
+    if (strong < soft) r.invalid('strongAfter');
+    final softGlow = r.frac('softGlow');
+    final strongGlow = r.frac('strongGlow');
+    if (strongGlow < softGlow) r.invalid('strongGlow');
+    return AssistCfg(
+      softAfter: soft,
+      strongAfter: strong,
+      softGlow: softGlow,
+      strongGlow: strongGlow,
+      pulseSec: r.pos('pulseSec'),
+      wiggleMs: r.ms('wiggleMs'),
+      wiggleDeg: r.between('wiggleDeg', 0, 30),
+    );
+  }
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'softAfter': softAfter,
+        'strongAfter': strongAfter,
+        'softGlow': softGlow,
+        'strongGlow': strongGlow,
+        'pulseSec': pulseSec,
+        'wiggleMs': wiggleMs,
+        'wiggleDeg': wiggleDeg,
+      };
+}
+
 class RopesCfg extends _Node {
   const RopesCfg({
     required this.timerSeconds,
@@ -540,6 +602,7 @@ class RopesCfg extends _Node {
     required this.candle,
     required this.pullBubbleMs,
     required this.hint,
+    required this.assist,
   });
 
   final double timerSeconds;
@@ -561,6 +624,7 @@ class RopesCfg extends _Node {
   /// How long each "Pull me!" bubble stays; they show one after another.
   final int pullBubbleMs;
   final HintCfg hint;
+  final AssistCfg assist;
 
   factory RopesCfg._from(_R r) {
     final pull = r.frac('pullDistance');
@@ -606,6 +670,7 @@ class RopesCfg extends _Node {
       candle: CandleCfg(c.between('heightPx', 8, 200), c.between('gapPx', 0, 100)),
       pullBubbleMs: r.ms('pullBubbleMs'),
       hint: HintCfg(h.pos('breathSec'), h.ms('handMs')),
+      assist: AssistCfg._from(r.obj('assist')),
     );
   }
 
@@ -628,6 +693,7 @@ class RopesCfg extends _Node {
         'candle': candle.toJson(),
         'pullBubbleMs': pullBubbleMs,
         'hint': hint.toJson(),
+        'assist': assist.toJson(),
       };
 }
 
@@ -847,9 +913,22 @@ class LightningCfg extends _Node {
       };
 }
 
+BalconyBatsCfg _balconyBats(_R b) => BalconyBatsCfg(
+      image: b.str('image'),
+      count: b.whole('count', lo: 1, hi: 4),
+      height: b.between('height', 0.005, 0.2),
+      flapHz: b.between('flapHz', 1, 12),
+      flapMin: b.between('flapMin', 0.5, 1),
+      centerDx: b.between('centerDx', -0.3, 0.3),
+      centerDy: b.between('centerDy', -0.3, 0.3),
+      radiusX: b.between('radiusX', 0.01, 0.3),
+      radiusY: b.between('radiusY', 0.005, 0.2),
+      radiusStep: b.between('radiusStep', 0, 0.1),
+    );
+
 class WizardRoadCfg extends _Node {
   const WizardRoadCfg(this.backdrop, this.fadeMs, this.balcony, this.clouds,
-      this.lightning, this.whirlMs, this.fadeToCrossroadsMs);
+      this.lightning, this.whirlMs, this.fadeToCrossroadsMs, this.bats);
   final String backdrop;
   final int fadeMs;
   final Pt balcony;
@@ -857,6 +936,9 @@ class WizardRoadCfg extends _Node {
   final LightningCfg lightning;
   final int whirlMs;
   final int fadeToCrossroadsMs;
+
+  /// The bats that circle near the top of the tower.
+  final BalconyBatsCfg bats;
 
   factory WizardRoadCfg._from(_R r) => WizardRoadCfg(
         r.str('backdrop'),
@@ -866,6 +948,7 @@ class WizardRoadCfg extends _Node {
         LightningCfg._from(r.obj('lightning')),
         r.ms('whirlMs'),
         r.ms('fadeToCrossroadsMs'),
+        _balconyBats(r.obj('bats')),
       );
 
   @override
@@ -877,6 +960,7 @@ class WizardRoadCfg extends _Node {
         'lightning': lightning.toJson(),
         'whirlMs': whirlMs,
         'fadeToCrossroadsMs': fadeToCrossroadsMs,
+        'bats': bats.toJson(),
       };
 }
 

@@ -73,6 +73,33 @@ void main() {
     await leaveWizard(tester);
   });
 
+  testWidgets('debug_jump_wizard_yaga goes straight to the hut and the hit',
+      (tester) async {
+    final rig = await _pumpTitle(tester);
+    expect(find.byKey(const ValueKey('debug_jump_wizard_yaga')),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('debug_jump_wizard_yaga')));
+    await tester.pump();
+
+    expect(rig.routes.names.last, Routes.wizard);
+    final args = rig.routes.args.last as WizardRoadArgs;
+    expect(args.startAtYaga, isTrue);
+    expect(args.startAtStarSpace, isFalse);
+
+    // No gate: the hut, Baba Yaga and her bubble come by themselves.
+    await pumpUntil(
+        tester,
+        () => find.byKey(const Key('wizard_yaga_kick')).evaluate().isNotEmpty,
+        3000);
+    expect(find.byKey(const Key('wizard_yaga_kick')), findsOneWidget);
+    expect(gateWindows(), findsNothing);
+    await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 6000);
+    expect(bubbleEntries(tester).first.speaker, 'yaga');
+    expect(rig.ledger.taken, isEmpty, reason: 'no point was lost');
+    await leaveWizard(tester);
+  });
+
   testWidgets('debug_jump_wizard_lab opens the laboratory', (tester) async {
     final rig = await _pumpTitle(tester);
     expect(

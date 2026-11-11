@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'rope_round.dart' show PointsLedger;
+import 'yaga_trip.dart';
 
 enum Gate { moon, star, comet }
 
@@ -22,7 +23,9 @@ class RoundLogic {
     required this.percentStep,
     Random? random,
     @visibleForTesting GateOutcome? forcedOutcome,
-  })  : _random = random ?? Random(),
+    YagaTrip? trip,
+  })  : _trip = trip ?? YagaTrip(),
+        _random = random ?? Random(),
         _forcedOutcome = forcedOutcome,
         stepMs = holdTimeMs * percentStep ~/ 100;
 
@@ -35,6 +38,9 @@ class RoundLogic {
 
   final Random _random;
   final GateOutcome? _forcedOutcome;
+
+  /// Remembers whether Baba Yaga's hut was already seen on this trip.
+  final YagaTrip _trip;
 
   GatePhase _phase = GatePhase.idle;
   Gate? _right;
@@ -120,12 +126,19 @@ class RoundLogic {
     startRound();
   }
 
-  /// Drawn once per wrong hold; later calls return the same answer.
+  /// Drawn once per wrong hold; later calls return the same answer. Fifty
+  /// fifty until the trip has been at Baba Yaga's; after that always the
+  /// crossroads, so the hut happens at most once per trip.
   GateOutcome chooseOutcome() {
     if (_phase != GatePhase.wrongOutcome) return GateOutcome.crossroads;
     if (_outcome == null) {
-      _outcome = _forcedOutcome ??
-          (_random.nextBool() ? GateOutcome.yaga : GateOutcome.crossroads);
+      if (_trip.yagaVisited) {
+        _outcome = GateOutcome.crossroads;
+      } else {
+        _outcome = _forcedOutcome ??
+            (_random.nextBool() ? GateOutcome.yaga : GateOutcome.crossroads);
+      }
+      if (_outcome == GateOutcome.yaga) _trip.markYagaVisited();
       outcomeDraws = 1;
     }
     return _outcome!;

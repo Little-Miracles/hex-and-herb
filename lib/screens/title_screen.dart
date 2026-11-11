@@ -3,6 +3,8 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../data/dialogue_service.dart';
 import '../game/audio_service.dart';
+import '../game/rope_hint.dart';
+import '../game/yaga_trip.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/bevel_button.dart';
@@ -31,6 +33,9 @@ class _TitleScreenState extends State<TitleScreen> {
   @override
   void initState() {
     super.initState();
+    // Back at the title: a new trip, Baba Yaga's hut can happen again.
+    YagaTrip.instance.reset();
+    RopeHintTracker.instance.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
@@ -79,6 +84,16 @@ class _TitleScreenState extends State<TitleScreen> {
       context,
       Routes.wizard,
       arguments: const WizardRoadArgs(startAtStarSpace: true),
+    );
+  }
+
+  /// Debug builds only: jump straight to Baba Yaga's hit (no gate needed).
+  void _debugJumpToWizardYaga() {
+    AudioService.instance.allowPlayback();
+    Navigator.pushNamed(
+      context,
+      Routes.wizard,
+      arguments: const WizardRoadArgs(startAtYaga: true),
     );
   }
 
@@ -163,6 +178,13 @@ class _TitleScreenState extends State<TitleScreen> {
                     icon: const Icon(Icons.auto_awesome,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToWizardRoad,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_wizard_yaga'),
+                    tooltip: 'Debug: jump to Baba Yaga\'s hit',
+                    icon: const Icon(Icons.soup_kitchen,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToWizardYaga,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_wizard_lab'),

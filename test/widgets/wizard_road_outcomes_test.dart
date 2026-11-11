@@ -9,10 +9,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hex_and_herb/data/scene_data.dart';
 import 'package:hex_and_herb/game/round_logic.dart';
+import 'package:hex_and_herb/game/yaga_trip.dart';
 import 'package:hex_and_herb/main.dart';
 import 'package:hex_and_herb/screens/crossroads_screen.dart';
 import 'package:hex_and_herb/screens/wizard_road_screen.dart';
 import 'package:hex_and_herb/widgets/crossroads_props.dart';
+import 'package:hex_and_herb/widgets/bam_burst.dart';
 import 'package:hex_and_herb/widgets/gate_stage.dart';
 import 'package:hex_and_herb/widgets/guest_effects.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
@@ -32,6 +34,17 @@ const List<String> _yagaLines = [
 ];
 const String _babaLine =
     "Who let you in?! This is my hut, not the Wizard's tower! Out you go!";
+
+/// The swing picture on screen right now (its file name), or null.
+String? _swingFrame(WidgetTester tester) {
+  final f = find.byWidgetPredicate((w) =>
+      w is Image &&
+      w.image is AssetImage &&
+      (w.image as AssetImage).assetName.contains('yaga_swing_'));
+  if (f.evaluate().isEmpty) return null;
+  final name = (tester.widget<Image>(f.first).image as AssetImage).assetName;
+  return name.split('/').last;
+}
 
 final _navKey = GlobalKey<NavigatorState>();
 
@@ -195,19 +208,39 @@ void main() {
     expect(find.byKey(const Key('wizard_yaga_kick')), findsOneWidget);
     String? babaSpeaker;
     String? babaText;
+    final frames = <String>[];
+    var burstSeen = false;
+    var bamBeforeBurst = 0;
     await tapThroughUntil(tester, () {
       final b = bubbleEntries(tester);
       if (b.isNotEmpty && b.first.speaker == 'yaga') {
         babaSpeaker = b.first.speaker;
         babaText = b.first.text;
       }
+      final frame = _swingFrame(tester);
+      if (frame != null && (frames.isEmpty || frames.last != frame)) {
+        frames.add(frame);
+      }
+      if (!burstSeen && find.byType(BamBurst).evaluate().isNotEmpty) {
+        burstSeen = true;
+        bamBeforeBurst = rig.soundCount('bam');
+      }
       return find.byType(WizardRoadScreen).evaluate().isEmpty;
     }, maxSteps: 400);
     expect(babaSpeaker, 'yaga');
     expect(babaText, _babaLine);
     expect(rig.soundCount('creak'), 1);
-    expect(rig.soundCount('hut_stomp'), 1, reason: 'the kick happened once');
-    expect(rig.ledger.score, 4, reason: 'the kick costs nothing more');
+
+    // She starts on the first swing frame, the frames play on and the last
+    // one (37) is where the burst and the sound come.
+    expect(frames.first, 'yaga_swing_01.webp');
+    expect(frames.last, 'yaga_swing_37.webp');
+    expect(frames.length, greaterThan(5), reason: 'the swing is animated');
+    expect(burstSeen, isTrue, reason: 'the BAM burst popped');
+    expect(rig.soundCount('bam'), 1, reason: 'the hit sounds once');
+    expect(bamBeforeBurst, lessThanOrEqualTo(1));
+    expect(rig.soundCount('hut_stomp'), 0, reason: 'the stomp is gone');
+    expect(rig.ledger.score, 4, reason: 'the hit costs nothing more');
 
     await _checkReturn(tester, rig, _yagaLines);
     expect(rig.ledger.score, 4);
@@ -234,6 +267,25 @@ void main() {
 
     await _checkReturn(tester, rig, _crossroadsLines);
     expect(rig.ledger.score, 4);
+    await leaveWizard(tester);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets(
+      'after Baba Yaga the next wrong gate goes to the crossroads, even when '
+      'the coin would give the hut', (tester) async {
+    final rig = await makeWizardRig(tester, _laptop, points: 5);
+    final scene = await _scene(tester);
+    YagaTrip.instance.markYagaVisited();
+    final seed = seedFor(Gate.moon, GateOutcome.yaga);
+    await tester.pumpWidget(_crossroadsApp(rig, scene, seed));
+    await _toStarSpace(tester);
+
+    await _holdWrongGate(tester);
+    await pumpUntil(
+        tester, () => find.byType(WizardRoadScreen).evaluate().isEmpty, 6000);
+    expect(find.byKey(const Key('wizard_yaga_kick')), findsNothing,
+        reason: 'the hut already happened on this trip');
+    expect(find.byType(CrossroadsScreen), findsOneWidget);
     await leaveWizard(tester);
   }, timeout: const Timeout(Duration(minutes: 3)));
 

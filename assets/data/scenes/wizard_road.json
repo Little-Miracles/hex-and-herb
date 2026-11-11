@@ -21,7 +21,19 @@
         "phoneLandscape": [[0.70, 0.86], [0.62, 0.82], [0.54, 0.79], [0.46, 0.76], [0.38, 0.74], [0.30, 0.72], [0.20, 0.70], [0.10, 0.68]]
       }
     },
-    "cameraSlideMs": 900
+    "cameraSlideMs": 900,
+    "bats": {
+      "image": "assets/images/wizard_road/bat_fly_side.webp",
+      "count": 2,
+      "height": 0.03,
+      "flapHz": 6,
+      "flapMin": 0.8,
+      "centerDx": 0.02,
+      "centerDy": -0.07,
+      "radiusX": 0.07,
+      "radiusY": 0.03,
+      "radiusStep": 0.02
+    }
   },
   "starSpace": {
     "sky": {
@@ -68,7 +80,7 @@
     "hintBubbleColor": "0xFF5B8CFF",
     "hintBubbleSide": "above"
   },
-  "open": { "flashMs": 600, "fadeMs": 800, "openWideMs": 300, "preloadMaxMs": 4000 },
+  "open": { "glowMs": 500, "fadeMs": 700, "glowPeak": 0.65, "glowSoftEdge": 0.35, "glowSparkles": 14, "openWideMs": 500, "preloadMaxMs": 4000 },
   "wrong": { "crackMs": 600, "darkMs": 400, "blackFlashMs": 300, "outcomeFadeMs": 500 },
   "lab": {
     "backdrop": "assets/images/wizard_road/wizard_lab_inside.webp",
@@ -82,6 +94,7 @@
       "image": "assets/images/wizard_road/wizard_greet.webp",
       "anchor": [0.50, 0.90],
       "heightFraction": 0.62,
+      "aspect": 0.458,
       "bubbleSide": { "phonePortrait": "right", "tabletPortrait": "right", "landscape": "right", "phoneLandscape": "right" }
     },
     "life": {
@@ -98,8 +111,39 @@
       "pumpkinCycleMinSec": 2,
       "pumpkinCycleMaxSec": 4,
       "ghosts": { "count": 3, "height": 0.16, "pauseMinSec": 2, "pauseMaxSec": 10, "crossMinSec": 8, "crossMaxSec": 20 },
-      "bat": { "image": "assets/images/yaga_road/creature_bat.webp", "height": 0.10, "y": 0.08, "everyMinSec": 10, "everyMaxSec": 30, "crossMinSec": 3, "crossMaxSec": 6 },
-      "hoppers": { "count": 3, "height": 0.07, "hopMinMs": 400, "hopMaxMs": 800, "pauseMinSec": 2, "pauseMaxSec": 8 },
+      "bat": {
+        "hangImage": "assets/images/wizard_road/bat_hang.webp",
+        "flyImage": "assets/images/wizard_road/bat_fly.webp",
+        "flySideImage": "assets/images/wizard_road/bat_fly_side.webp",
+        "height": 0.08,
+        "flyHeight": 0.07,
+        "flapHz": 6,
+        "flapMin": 0.8,
+        "dropAt": 0.06,
+        "landAt": 0.94,
+        "frontBelow": 0.3,
+        "anchors": [[0.41, 0.06], [0.59, 0.06]],
+        "swayDeg": 4,
+        "swaySec": 3.5,
+        "everyMinSec": 8,
+        "everyMaxSec": 15,
+        "crossMinSec": 3,
+        "crossMaxSec": 6,
+        "loop": { "dx": 0.16, "dy": 0.08, "rx": 0.09, "ry": 0.05 }
+      },
+      "hoppers": {
+        "height": 0.07,
+        "aspect": 1.25,
+        "spots": [[0.20, 0.93], [0.31, 0.97], [0.80, 0.93]],
+        "frames": { "dir": "assets/images/wizard_road", "prefix": "jack", "count": 70, "fps": 12 },
+        "glowRadius": 0.07,
+        "keepOutMargin": 0.04,
+        "hopHeight": 0.06,
+        "hopMinMs": 500,
+        "hopMaxMs": 800,
+        "pauseMinSec": 2,
+        "pauseMaxSec": 6
+      },
       "airSparkles": { "count": 14, "driftMinSec": 3, "driftMaxSec": 8 }
     }
   },
@@ -108,24 +152,28 @@
     "imageSize": [1536, 719],
     "fadeMs": 600,
     "baba": {
-      "image": "assets/images/wizard_road/yaga_angry.webp",
-      "flipX": false,
+      "frames": { "dir": "assets/images/wizard_road", "prefix": "yaga_swing", "count": 37, "fps": 12 },
+      "frameSize": [553, 600],
       "heightFraction": 0.70,
       "startX": -0.10,
       "stopX": 0.45,
       "y": 0.95,
-      "walkMs": 1800,
-      "steps": 4,
-      "bounce": 0.03,
+      "footY": 0.89,
+      "slideMs": 400,
+      "faceAnchor": [0.66, 0.30],
+      "bamAnchor": [0.75, 0.52],
       "bubbleSide": "right",
       "bubbleColor": "0xFFE05555"
     },
-    "tiltMs": 350,
-    "thumpMs": 400,
     "joltMs": 300,
     "joltPx": 12,
-    "bonkMs": 500,
-    "stars": 6,
+    "bamMs": 600,
+    "popMs": 250,
+    "flashes": 4,
+    "flashMs": 60,
+    "rays": 16,
+    "sparks": 18,
+    "burstSize": 0.30,
     "tumbleMs": 1000
   },
   "helperLines": {
@@ -149,7 +197,8 @@
     "wind_howl": 4.05,
     "footsteps": 5.04,
     "apprentice_oh": 0.55,
-    "hut_stomp": 5.04
+    "hut_stomp": 5.04,
+    "bam": 0.9
   },
   "texts": {
     "wizard_greeting": "Who's there at my door? Say the magic words, and I'll know if you're a friend!",
@@ -167,6 +216,6 @@
     "lab_wizard": "Welcome to my laboratory, little apprentice! Mind the potions.",
     "lab_apprentice": "Wow… stars, potions, and a skeleton reading a book!",
     "kick_baba": "Who let you in?! This is my hut, not the Wizard's tower! Out you go!",
-    "bonk": "BONK!"
+    "bonk": "BAM!"
   }
 }

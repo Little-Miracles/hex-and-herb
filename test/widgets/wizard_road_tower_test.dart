@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hex_and_herb/game/tower_spell_choice.dart';
+import 'package:hex_and_herb/widgets/balcony_bats.dart';
 import 'package:hex_and_herb/widgets/glow_mist.dart';
 import 'package:hex_and_herb/widgets/tower_cards.dart';
 
@@ -56,10 +57,8 @@ void main() {
     expect(fade.opacity.value, inExclusiveRange(0.0, 1.0));
     expect(bubbleEntries(tester), isEmpty);
     expect(_card(TowerCard.right), findsNothing);
-    expect(find.byType(CustomPaint).evaluate().where((e) {
-      final w = e.widget as CustomPaint;
-      return w.painter.runtimeType.toString() == 'BalconyLifePainter';
-    }), isEmpty, reason: 'nothing but the picture until the fade has ended');
+    expect(find.byType(BalconyBats), findsNothing,
+        reason: 'nothing but the picture until the fade has ended');
 
     await pumpFor(tester, rig.cfg.tower.fadeInMs, step: 50);
     await tester.pump(const Duration(milliseconds: 200));

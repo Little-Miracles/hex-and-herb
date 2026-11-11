@@ -14,6 +14,7 @@ import 'package:hex_and_herb/game/audio_state.dart';
 import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/road_sfx.dart';
+import 'package:hex_and_herb/game/rope_hint.dart';
 import 'package:hex_and_herb/game/rope_round.dart';
 import 'package:hex_and_herb/game/spell_choice.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
@@ -66,11 +67,16 @@ Future<RoadRig> pumpRoad(
   int seed = 3,
   int points = 10,
   bool startAtRopes = true,
+  int wrongInRow = 0,
   Future<bool> Function(String path)? probe,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   RopeStage.resetGestureForTesting();
+  RopeHintTracker.instance.reset();
+  for (var i = 0; i < wrongInRow; i++) {
+    RopeHintTracker.instance.recordWrong();
+  }
   final cfg = await prepareRoad(tester);
   final audio = AudioState();
   final sounds = <String>[];

@@ -102,9 +102,9 @@ class HexAndHerbApp extends StatelessWidget {
               ),
             );
           case Routes.wizardLab:
-            // The fade length is data (open.fadeMs); 800 ms until it is read.
+            // The fade length is data (open.fadeMs); 700 ms until it is read.
             final fadeMs =
-                WizardRoadConfig.lastGood?.open.fadeMs ?? 800;
+                WizardRoadConfig.lastGood?.open.fadeMs ?? 700;
             return FadeRoute<void>(
               settings: settings,
               duration: Duration(milliseconds: fadeMs),

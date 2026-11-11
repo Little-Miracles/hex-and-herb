@@ -28,7 +28,6 @@ LabLifeCfg _life(Gen g) {
   ghosts['count'] = g.intInRange(2, 3);
   final bat = m['bat'] as Map<String, dynamic>;
   final hop = m['hoppers'] as Map<String, dynamic>;
-  hop['count'] = g.intInRange(2, 3);
   (m['airSparkles'] as Map<String, dynamic>)['count'] = g.intInRange(10, 20);
 
   // Nested ranges are written key by key.
@@ -41,16 +40,104 @@ LabLifeCfg _life(Gen g) {
 
   nested(ghosts, 'pauseMinSec', 'pauseMaxSec', 2, 10);
   nested(ghosts, 'crossMinSec', 'crossMaxSec', 8, 20);
-  nested(bat, 'everyMinSec', 'everyMaxSec', 10, 30);
+  nested(bat, 'everyMinSec', 'everyMaxSec', 8, 15);
   nested(bat, 'crossMinSec', 'crossMaxSec', 3, 6);
   nested(hop, 'hopMinMs', 'hopMaxMs', 400, 800);
-  nested(hop, 'pauseMinSec', 'pauseMaxSec', 2, 8);
+  nested(hop, 'pauseMinSec', 'pauseMaxSec', 2, 6);
   nested(m['airSparkles'] as Map<String, dynamic>, 'driftMinSec',
       'driftMaxSec', 3, 8);
   return LabLifeCfg(m);
 }
 
 void main() {
+  // Feature: wizard-road, Property 24: Bats drop one at a time, 8..15 s apart
+  propTest('P24 bat flights never overlap and keep their gaps', (r) {
+    final g = Gen(r);
+    final cfg = _life(g);
+    final plan = LabLifePlan.make(r, cfg);
+    plan.bats.activeAt(10 * 60 * 1000); // plan ten minutes ahead
+    final events = plan.bats.events;
+    expect(events.length, greaterThan(20));
+    for (var i = 0; i < events.length; i++) {
+      final e = events[i];
+      expect(e.index, inInclusiveRange(0, 1));
+      expect(e.durationMs, inInclusiveRange(3000, 6000));
+      if (i == 0) {
+        expect(e.startMs, inInclusiveRange(8000, 15000));
+      } else {
+        final gap = e.startMs - events[i - 1].endMs;
+        expect(gap, inInclusiveRange(8000, 15000));
+        // Only one bat flies at a time.
+        expect(e.startMs, greaterThanOrEqualTo(events[i - 1].endMs));
+      }
+    }
+    // activeAt agrees with the list.
+    for (final e in events.take(10)) {
+      expect(plan.bats.activeAt(e.startMs), same(e));
+      expect(plan.bats.activeAt(e.endMs - 1), same(e));
+      expect(plan.bats.activeAt(e.startMs - 1), isNull);
+    }
+  });
+
+  // Feature: wizard-road, Property 25: Pumpkins hop one at a time
+  propTest('P25 pumpkin hops never overlap, pauses are 2..6 s', (r) {
+    final g = Gen(r);
+    final plan = LabLifePlan.make(r, _life(g));
+    plan.hoppers.activeAt(10 * 60 * 1000);
+    final events = plan.hoppers.events;
+    expect(events.length, greaterThan(20));
+    for (var i = 0; i < events.length; i++) {
+      final e = events[i];
+      expect(e.index, inInclusiveRange(0, plan.hoppers.items - 1));
+      expect(e.durationMs, inInclusiveRange(400, 800));
+      final before = i == 0 ? 0 : events[i - 1].endMs;
+      expect(e.startMs - before, inInclusiveRange(2000, 6000));
+      if (i > 0 && plan.hoppers.items > 1) {
+        expect(e.index, isNot(events[i - 1].index));
+      }
+    }
+  });
+
+  // Feature: wizard-road, Property 26: The hop pose squashes, stretches, lands
+  propTest('P26 hop pose: squash, stretch in the air, squash on landing', (r) {
+    final g = Gen(r);
+    final t = g.doubleInRange(0, 1);
+    final p = HopPose.at(t);
+    expect(p.lift, inInclusiveRange(0.0, 1.0));
+    expect(p.scaleX, inInclusiveRange(0.85, 1.2));
+    expect(p.scaleY, inInclusiveRange(0.79, 1.21));
+    if (t < 0.2) {
+      expect(p.lift, 0); // squash before the jump
+      expect(p.scaleY, lessThanOrEqualTo(1.0));
+    }
+    if (t > 0.8) {
+      expect(p.lift, 0); // squash on landing
+      expect(p.scaleY, lessThanOrEqualTo(1.0));
+    }
+    expect(HopPose.at(0.5).scaleY, greaterThan(1.0)); // stretched in the air
+    expect(HopPose.at(0.5).lift, closeTo(1, 1e-9));
+    expect(HopPose.at(-0.1).lift, 0);
+    expect(HopPose.at(1.1).scaleY, 1);
+  });
+
+  // Feature: wizard-road, Property 27: The jack clip loops without a jump
+  propTest('P27 ping-pong frames stay in range and move one step at a time',
+      (r) {
+    final g = Gen(r);
+    final count = g.intInRange(2, 120);
+    final start = g.intInRange(0, 5000);
+    var prev = pingPongIndex(start, count);
+    for (var i = 1; i < 3 * count; i++) {
+      final cur = pingPongIndex(start + i, count);
+      expect(cur, inInclusiveRange(0, count - 1));
+      expect((cur - prev).abs(), lessThanOrEqualTo(1));
+      prev = cur;
+    }
+    expect(pingPongIndex(0, count), 0);
+    expect(pingPongIndex(count - 1, count), count - 1);
+    expect(pingPongIndex(count, count), count - 2 < 0 ? 0 : count - 2);
+  });
+
   // Feature: wizard-road, Property 20: The lab life stays inside its ranges and its budget
   propTest('P20 lab life stays inside its ranges and its budget', (r) {
     final g = Gen(r);
@@ -71,12 +158,11 @@ void main() {
       expect(gh.pauseMs, inInclusiveRange(2000, 10000));
       expect(gh.crossMs, inInclusiveRange(8000, 20000));
     }
-    expect(plan.bat.everyMs, inInclusiveRange(10000, 30000));
-    expect(plan.bat.crossMs, inInclusiveRange(3000, 6000));
-    expect(plan.hoppers.length, inInclusiveRange(2, 3));
-    for (final h in plan.hoppers) {
-      expect(h.hopMs, inInclusiveRange(400, 800));
-      expect(h.pauseMs, inInclusiveRange(2000, 8000));
+    expect(plan.bats.items, 2);
+    expect(plan.hoppers.items, inInclusiveRange(2, 3));
+    expect(plan.jackStartFrames, hasLength(plan.hoppers.items));
+    for (final f in plan.jackStartFrames) {
+      expect(f, inInclusiveRange(0, 69));
     }
     expect(plan.airSparkles.length, inInclusiveRange(10, 20));
     for (final a in plan.airSparkles) {

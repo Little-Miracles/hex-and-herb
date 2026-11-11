@@ -10,7 +10,8 @@ import 'hut_inside_effects.dart' show coverPoint;
 
 /// The decorative life in the Wizard's laboratory: candle flames, blue flames
 /// and green steam at the cauldron, a moonbeam with sparkles, glowing
-/// jack-o'-lanterns, ghosts, a bat, hopping pumpkins and sparkles in the air.
+/// jack-o'-lanterns, ghosts, two bats that hang head down from the beam and
+/// now and then fly a loop, hopping jack-o'-lantern clips and sparkles in the air.
 ///
 /// Decorative only: the whole widget ignores pointers, so every tap and drag
 /// reaches the screen and the Top_Bar. Every position is a fraction of the
@@ -29,7 +30,12 @@ class LabLife extends StatefulWidget {
     required this.config,
     required this.plan,
     required this.pos,
+    this.quiet = false,
   });
+
+  /// True while a speech bubble is open: no bat drops off then, so a bat
+  /// never flies across a bubble.
+  final bool quiet;
 
   final LabCfg config;
   final LabLifePlan plan;
@@ -51,7 +57,10 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
   late final AnimationController _clock;
   late final List<Offset> _beamSpots;
   late final List<Offset> _airSpots;
-  late final List<double> _hopX;
+  late final List<String> _jackFrames;
+
+  /// Whether the flight that starts at the key may happen (decided once).
+  final Map<int, bool> _flightOk = {};
 
   LabLifeCfg get _life => widget.config.life;
 
@@ -72,8 +81,8 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
         Offset(math.Random(a.seed).nextDouble(),
             math.Random(a.seed + 1).nextDouble()),
     ];
-    final n = widget.plan.hoppers.length;
-    _hopX = [for (var k = 0; k < n; k++) (k + 1) / (n + 1)];
+    _jackFrames = numberedFrames(
+        _life.jackDir, _life.jackPrefix, _life.jackCount);
   }
 
   @override
@@ -81,6 +90,7 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     // Decode the ghost frames a few at a time; missing files are skipped.
     preloadFrames(context, kGhostFrames);
+    preloadFrames(context, _jackFrames);
   }
 
   @override
@@ -112,8 +122,6 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
                     plan: widget.plan,
                     beamSpots: _beamSpots,
                     airSpots: _airSpots,
-                    hopX: _hopX,
-                    floorY: cfg.wizard.anchor.y,
                   ),
                 ),
               ),
@@ -174,33 +182,190 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
       ));
     }
 
-    final bat = widget.plan.bat;
-    final batCycle = bat.everyMs + bat.crossMs;
-    final bl = (ms + bat.everyMs * 0.4) % batCycle;
-    if (bl >= bat.everyMs && _life.batImage.isNotEmpty) {
-      final q = (bl - bat.everyMs) / bat.crossMs;
-      final p = Pt(1.1 - 1.2 * q, _life.batY + 0.03 * math.sin(q * math.pi * 5));
-      final at = coverPoint(screen, aspect, align, p);
-      final h = _life.batHeight * pictureH;
-      final flap = 0.7 + 0.3 * math.sin(ms / 1000 * 2 * math.pi * 6).abs();
-      children.add(Positioned(
-        left: at.dx - h / 2,
-        top: at.dy - h / 2,
-        width: h,
+    children.addAll(_jacks(screen, align, pictureH, ms));
+    children.addAll(_bats(screen, align, pictureH, ms));
+    return Stack(clipBehavior: Clip.hardEdge, children: children);
+  }
+
+  /// The jack-o'-lanterns: looping clip frames, hopping one at a time.
+  List<Widget> _jacks(Size screen, Alignment align, double pictureH, double ms) {
+    final life = _life;
+    final aspect = widget.config.imageAspect;
+    final hop = widget.plan.hoppers.activeAt(ms.floor());
+    final h = life.hopperHeight * pictureH;
+    final w = h * life.hopperAspect;
+    final out = <Widget>[];
+    for (var k = 0; k < life.spots.length; k++) {
+      final foot = coverPoint(screen, aspect, align, life.spots[k]);
+      final pose = _poseOf(hop, k, ms);
+      final lift = pose.lift * life.hopHeight * pictureH;
+      final step = (ms / 1000 * life.jackFps).floor() +
+          widget.plan.jackStartFrames[k];
+      final frame = _jackFrames[pingPongIndex(step, _jackFrames.length)];
+      out.add(Positioned(
+        left: foot.dx - w / 2,
+        top: foot.dy - h - lift,
+        width: w,
         height: h,
         child: Transform(
-          alignment: Alignment.center,
-          transform: Matrix4.diagonal3Values(1, flap, 1),
+          alignment: Alignment.bottomCenter,
+          transform: Matrix4.diagonal3Values(pose.scaleX, pose.scaleY, 1),
           child: Image.asset(
-            _life.batImage,
+            frame,
+            key: ValueKey('lab_jack_$k'),
             fit: BoxFit.contain,
+            gaplessPlayback: true,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         ),
       ));
     }
-    return Stack(clipBehavior: Clip.hardEdge, children: children);
+    return out;
   }
+
+  /// Two bats hang head down from the beam and sway a little; every 8 to
+  /// 15 s one drops, flies a short loop under the ceiling with open wings and
+  /// hangs up again. The pictures are swapped: hanging, side view (mirrored
+  /// to the flight direction) and front view.
+  List<Widget> _bats(Size screen, Alignment align, double pictureH, double ms) {
+    final life = _life;
+    if (life.batHangImage.isEmpty) return const [];
+    final aspect = widget.config.imageAspect;
+    final h = life.batHeight * pictureH;
+    var flight = widget.plan.bats.activeAt(ms.floor());
+    if (flight != null) {
+      // A bubble is open when the bat would drop: it stays hanging.
+      final ok = _flightOk.putIfAbsent(flight.startMs, () => !widget.quiet);
+      if (!ok) flight = null;
+    }
+    final out = <Widget>[];
+    final anchors = life.batAnchors;
+    for (var i = 0; i < anchors.length; i++) {
+      final top = coverPoint(screen, aspect, align, anchors[i]);
+      final pose = batPose(
+        top: top,
+        h: h,
+        pictureH: pictureH,
+        ms: ms,
+        index: i,
+        outward: anchors[i].x < 0.5 ? -1 : 1,
+        flight: flight != null && flight.index == i ? flight : null,
+        life: life,
+      );
+      final flying = pose.kind != BatKind.hang;
+      final path = switch (pose.kind) {
+        BatKind.hang => life.batHangImage,
+        BatKind.flySide => life.batFlySideImage,
+        BatKind.flyFront => life.batFlyImage,
+      };
+      final image = Image.asset(
+        path,
+        key: ValueKey('lab_bat_$i'),
+        height: flying ? life.batFlyHeight * pictureH : h,
+        fit: BoxFit.fitHeight,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      );
+      out.add(Positioned(
+        left: pose.at.dx,
+        top: pose.at.dy,
+        child: FractionalTranslation(
+          // Hanging: the top edge is the hook. Flying: the centre.
+          translation: Offset(-0.5, flying ? -0.5 : 0),
+          child: flying
+              ? Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.diagonal3Values(
+                      pose.mirrored ? -1 : 1, pose.wings, 1),
+                  child: image,
+                )
+              : Transform.rotate(
+                  angle: pose.sway,
+                  alignment: Alignment.topCenter,
+                  child: image,
+                ),
+        ),
+      ));
+    }
+    return out;
+  }
+}
+
+HopPose _poseOf(TimedEvent? hop, int k, double ms) {
+  if (hop == null || hop.index != k) return HopPose.rest;
+  return HopPose.at((ms - hop.startMs) / hop.durationMs);
+}
+
+/// Which picture a bat shows.
+enum BatKind { hang, flySide, flyFront }
+
+/// Where one bat is and how it looks.
+class BatPose {
+  const BatPose({
+    required this.kind,
+    required this.at,
+    this.sway = 0,
+    this.mirrored = false,
+    this.wings = 1,
+  });
+
+  final BatKind kind;
+
+  /// Hanging: the hook (top edge of the picture). Flying: the picture centre.
+  final Offset at;
+
+  /// Hanging: turn about the hook, radians.
+  final double sway;
+
+  /// Flying sideways: the picture faces left, so flying right mirrors it.
+  final bool mirrored;
+
+  /// Flying: wing height, from the flap minimum to 1.
+  final double wings;
+}
+
+/// Pose of bat [index] at [ms]. Hanging: head down from its [top] hook,
+/// swaying a little. In flight: drops, flies a short loop away from the
+/// middle of the room with open, flapping wings (side view mirrored to the
+/// direction, front view while it turns towards the viewer) and hangs again.
+BatPose batPose({
+  required Offset top,
+  required double h,
+  required double pictureH,
+  required double ms,
+  required int index,
+  required int outward,
+  required TimedEvent? flight,
+  required LabLifeCfg life,
+}) {
+  final sway = life.batSwayDeg * math.pi / 180 *
+      math.sin(2 * math.pi * ms / (life.batSwaySec * 1000) + index * 1.7);
+  final hanging = BatPose(kind: BatKind.hang, at: top, sway: sway);
+  if (flight == null) return hanging;
+  final q = ((ms - flight.startMs) / flight.durationMs).clamp(0.0, 1.0);
+  if (q < life.batDropAt || q > life.batLandAt) return hanging;
+
+  final loop = life.batLoop;
+  double v(String k) => (loop[k] as num).toDouble() * pictureH;
+  final start = top + Offset(0, h / 2);
+  final x = outward * (v('dx') * math.sin(math.pi * q) +
+      v('rx') * math.sin(2 * math.pi * q));
+  final y = v('dy') * math.sin(math.pi * q) +
+      v('ry') * (1 - math.cos(4 * math.pi * q)) / 2;
+  // Sideways speed (per unit of q) and its largest possible value.
+  final vx = outward * math.pi * (v('dx') * math.cos(math.pi * q) +
+      2 * v('rx') * math.cos(2 * math.pi * q));
+  final vMax = math.pi * (v('dx') + 2 * v('rx'));
+  final front = vMax <= 0 || vx.abs() < life.batFrontBelow * vMax;
+  final phase = math.sin(2 * math.pi * life.batFlapHz *
+      (ms - flight.startMs) / 1000);
+  final wings = life.batFlapMin + (1 - life.batFlapMin) * (0.5 + 0.5 * phase);
+  return BatPose(
+    kind: front ? BatKind.flyFront : BatKind.flySide,
+    at: start + Offset(x, y),
+    mirrored: !front && vx > 0,
+    wings: wings,
+  );
 }
 
 class _LabLifePainter extends CustomPainter {
@@ -213,8 +378,6 @@ class _LabLifePainter extends CustomPainter {
     required this.plan,
     required this.beamSpots,
     required this.airSpots,
-    required this.hopX,
-    required this.floorY,
   }) : super(repaint: Listenable.merge([clock, pos]));
 
   final Animation<double> clock;
@@ -225,10 +388,6 @@ class _LabLifePainter extends CustomPainter {
   final LabLifePlan plan;
   final List<Offset> beamSpots;
   final List<Offset> airSpots;
-  final List<double> hopX;
-
-  /// Picture fraction of the floor line the hoppers sit on.
-  final double floorY;
 
   final Paint _p = Paint();
 
@@ -257,8 +416,9 @@ class _LabLifePainter extends CustomPainter {
     for (var j = 0; j < plan.steam.length; j++) {
       _steam(canvas, cauldron, unit, ms, plan.steam[j], j);
     }
-    for (var k = 0; k < plan.hoppers.length; k++) {
-      _hopper(canvas, at(Pt(hopX[k], floorY)), unit, ms, plan.hoppers[k], k);
+    final hop = plan.hoppers.activeAt(ms.floor());
+    for (var k = 0; k < life.spots.length; k++) {
+      _jackFloor(canvas, at(life.spots[k]), unit, ms, _poseOf(hop, k, ms), k);
     }
     for (var i = 0; i < airSpots.length; i++) {
       _airSparkle(canvas, size, at, unit, ms, plan.airSparkles[i], airSpots[i]);
@@ -338,33 +498,23 @@ class _LabLifePainter extends CustomPainter {
     }
   }
 
-  void _hopper(Canvas canvas, Offset foot, double unit, double ms, HopPlan h, int k) {
-    final cycle = h.hopMs + h.pauseMs;
-    final local = (ms + k * 1311) % cycle;
-    var jump = 0.0;
-    var squash = 1.0;
-    if (local < h.hopMs) {
-      final q = local / h.hopMs;
-      jump = math.sin(q * math.pi);
-      // Stretches in the air.
-      squash = 1 + 0.2 * jump;
-    }
-    final r = unit * life.hopperHeight / 2;
-    final w = r * 2 / squash;
-    final hh = r * 2 * squash;
-    final body = Rect.fromLTWH(
-        foot.dx - w / 2, foot.dy - hh - jump * unit * 0.05, w, hh);
-    _p.color = const Color(0xFFE8780A);
-    canvas.drawOval(body, _p);
-    _p.color = const Color(0xFF2A1400);
-    final eye = r * 0.22;
-    canvas.drawCircle(body.center + Offset(-r * 0.3, -r * 0.1), eye, _p);
-    canvas.drawCircle(body.center + Offset(r * 0.3, -r * 0.1), eye, _p);
-    _p.color = const Color(0xFF3F6B22);
-    canvas.drawRect(
-        Rect.fromCenter(
-            center: Offset(body.center.dx, body.top), width: r * 0.2, height: r * 0.3),
-        _p);
+  /// The warm glow on the floor around a jack-o'-lantern, pulsing with its
+  /// candle, and the soft shadow that shrinks while it is in the air.
+  void _jackFloor(
+      Canvas canvas, Offset foot, double unit, double ms, HopPose pose, int k) {
+    final pulse = 0.5 + 0.5 * math.sin(2 * math.pi * ms / (1300 + k * 170) + k);
+    final r = unit * life.jackGlowRadius * (0.95 + 0.1 * pulse);
+    canvas.save();
+    canvas.translate(foot.dx, foot.dy - unit * life.hopperHeight * 0.1);
+    canvas.scale(1, 0.4); // a glow on the floor is flat
+    _glow(canvas, Offset.zero, r, const Color(0xFFFF8C00), 0.28 + 0.14 * pulse);
+    canvas.restore();
+
+    final w = unit * life.hopperHeight * life.hopperAspect * 0.8 *
+        (1 - 0.4 * pose.lift);
+    _p.color = Colors.black.withOpacity(0.35 * (1 - 0.5 * pose.lift));
+    canvas.drawOval(
+        Rect.fromCenter(center: foot, width: w, height: w * 0.25), _p);
   }
 
   void _airSparkle(Canvas canvas, Size size, Offset Function(Pt) at,

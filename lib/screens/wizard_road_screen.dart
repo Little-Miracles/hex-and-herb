@@ -20,8 +20,11 @@ import '../game/wizard_return_plan.dart' show WizardExit;
 import '../game/rope_round.dart' show PointsLedger;
 import '../game/tower_spell_choice.dart';
 import '../game/voice_service.dart';
+import '../game/yaga_trip.dart';
+import '../widgets/balcony_bats.dart';
 import '../widgets/book_button.dart';
 import '../widgets/cover_frames.dart';
+import '../widgets/gate_light_swell.dart';
 import '../widgets/gate_stage.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/glow_prints.dart';
@@ -31,7 +34,6 @@ import '../widgets/star_space.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tower_cards.dart';
-import '../widgets/wizard_view.dart' show BalconyLifePainter;
 import '../widgets/yaga_kick_view.dart';
 
 export '../game/wizard_return_plan.dart' show WizardExit;
@@ -53,10 +55,16 @@ enum WizardStage {
 
 /// Passed in `RouteSettings.arguments`. Default: start at the tower.
 class WizardRoadArgs {
-  const WizardRoadArgs({this.startAtStarSpace = false});
+  const WizardRoadArgs({
+    this.startAtStarSpace = false,
+    this.startAtYaga = false,
+  });
 
   /// Skip the tower and the footprints and start in the star space.
   final bool startAtStarSpace;
+
+  /// Debug jump: go straight to Baba Yaga's hut outcome, no gate needed.
+  final bool startAtYaga;
 }
 
 /// The Wizard's road: a small stage machine (see the design document).
@@ -71,6 +79,7 @@ class WizardRoadScreen extends StatefulWidget {
     @visibleForTesting this.random,
     @visibleForTesting this.sfx,
     @visibleForTesting this.ledger,
+    @visibleForTesting this.trip,
   });
 
   /// Normally null: the route settings carry the arguments.
@@ -87,6 +96,9 @@ class WizardRoadScreen extends StatefulWidget {
 
   /// Where wrong-gate points are taken from. Default: [JournalState.instance].
   final PointsLedger? ledger;
+
+  /// Which trip the player is on. Default: [YagaTrip.instance].
+  final YagaTrip? trip;
 
   @override
   State<WizardRoadScreen> createState() => _WizardRoadScreenState();
@@ -113,7 +125,7 @@ abstract class _Snd {
   static const String academyChimes = 'academy_chimes';
   static const String windHowl = 'wind_howl';
   static const String creak = 'creak';
-  static const String hutStomp = 'hut_stomp';
+  static const String bam = 'bam';
 }
 
 /// Rim colour of the Wizard's bubble (dialogue rules: the Wizard is blue).
@@ -129,6 +141,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   late final AnimationController _mistIn; // mist fades in, once
   late final AnimationController _swirl; // mist swirl, looping
   late final AnimationController _slide; // camera slide, 0 tower .. 1 sky
+  late final AnimationController _glow; // right gate: its light swells
 
   WizardRoadConfig? _cfg;
   late final math.Random _random = widget.random ?? math.Random();
@@ -163,7 +176,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   bool _waitingLab = false; // loading indicator while the lab decodes
 
   // Outcomes.
-  bool _whiteFlash = false; // right gate: the screen fills with light
+  bool _gateLit = false; // right gate: its light spreads over the screen
+  Offset _glowOrigin = Offset.zero;
+  Color _glowColor = _black;
   bool _blackFlash = false; // wrong gate: the screen flashes to black
 
   // Yaga outcome.
@@ -179,6 +194,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   bool get _go => mounted && _alive;
 
+  /// The star space and the gates stay up while the right gate's light
+  /// swells, so the screen never goes black.
+  bool get _starSpaceShown =>
+      _stage == WizardStage.starSpace || _stage == WizardStage.opening;
+
   @override
   void initState() {
     super.initState();
@@ -189,6 +209,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _mistIn = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _slide = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
   }
 
@@ -216,6 +237,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _mistIn.dispose();
     _swirl.dispose();
     _slide.dispose();
+    _glow.dispose();
     super.dispose();
   }
 
@@ -282,12 +304,19 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _swirl.duration =
         Duration(milliseconds: (cfg.tower.mist.swirlSec * 1000).round());
     _slide.duration = Duration(milliseconds: cfg.tower.cameraSlideMs);
+    _glow.duration = Duration(milliseconds: cfg.open.glowMs);
     setState(() => _cfg = cfg);
 
     final fromRoute = ModalRoute.of(context)?.settings.arguments;
     final args = widget.args ??
         (fromRoute is WizardRoadArgs ? fromRoute : const WizardRoadArgs());
-    if (args.startAtStarSpace) {
+    if (args.startAtYaga) {
+      // Debug jump: the hut outcome without losing a gate.
+      _starSpaceEntered = true;
+      _slide.value = 1;
+      setState(() => _towerOn = false);
+      await _runYagaOutcome(cfg);
+    } else if (args.startAtStarSpace) {
       // Skips the tower and the footprints (debug jump, glowing sign).
       _starSpaceEntered = true;
       _slide.value = 1;
@@ -430,6 +459,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         holdTimeMs: cfg.hold.holdTimeMs,
         percentStep: cfg.hold.percentStep,
         random: _random,
+        trip: widget.trip ?? YagaTrip.instance,
       );
     });
     _play(_Snd.academyChimes);
@@ -502,23 +532,29 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   // ── Gate outcomes ─────────────────────────────────────────────────────────
 
-  /// Right gate at 100%: the window opens wide, a flash fills the screen and
-  /// the laboratory fades in. The candle has stopped and input is closed
-  /// (GateStage does both).
+  /// Right gate at 100%: the window opens wide and its light swells in the
+  /// gate's own colour until it fills the screen; the laboratory then fades in
+  /// through that light. The star space and the gates stay on screen the whole
+  /// time, so no black or grey frame shows. The candle has stopped and input
+  /// is closed (GateStage does both).
   Future<void> _onRightGate(Gate gate) async {
     final cfg = _cfg;
     if (!_go || cfg == null || _stage != WizardStage.starSpace) return;
+    final rect = _gates.gateRect(gate.index);
     setState(() {
       _stage = WizardStage.opening;
-      _whiteFlash = true;
+      _gateLit = true;
+      _glowOrigin = rect?.center ?? Offset(_screenSize.width / 2, _screenSize.height / 2);
+      _glowColor = Color(cfg.starSpace.gates[gate.index].color);
       final old = _holdHint;
       if (old != null) _bubbleClosed(old);
     });
     _play(_Snd.veilShimmer);
     final open = cfg.open;
     unawaited(_gates.openWide(gate.index, open.openWideMs));
+    _glow.forward(from: 0);
     _preloadLab();
-    await _wait(open.flashMs);
+    await _wait(open.glowMs);
     if (!_go) return;
     if (!_labReady) {
       // At most preloadMaxMs; then the lab opens with its own placeholders.
@@ -564,9 +600,10 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   // ── Yaga outcome ──────────────────────────────────────────────────────────
 
-  /// The hut fades in, Baba Yaga walks in and speaks, then she kicks the
-  /// apprentice out. Taps do nothing here: the view takes none and the stage
-  /// has no handler. Same order and timings with the sound off.
+  /// The hut fades in, Baba Yaga slides in and speaks, then she swings the
+  /// spoon and the apprentice is knocked out. Taps do nothing here: the view
+  /// takes none and the stage has no handler. Same order and timings with the
+  /// sound off.
   Future<void> _runYagaOutcome(WizardRoadConfig cfg) async {
     if (_timeline != null) return;
     final kick = cfg.yagaKick;
@@ -579,7 +616,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     await WidgetsBinding.instance.endOfFrame;
     if (!_go) return;
     _play(_Snd.creak);
-    await _kick.walkIn();
+    await _kick.slideIn();
     if (!_go) return;
 
     final head = _kick.headFraction ?? const Offset(0.5, 0.4);
@@ -597,21 +634,17 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     );
     if (!_go || _kickStarted) return;
     _kickStarted = true;
-    unawaited(_sfx?.stopAll()); // the cackle must not run into the thump
+    unawaited(_sfx?.stopAll()); // the cackle must not run into the hit
     await _kick.kick();
     if (!_go) return;
     setState(() => _stage = WizardStage.leaving);
     Navigator.of(context).pop(WizardExit.yagaKick);
   }
 
-  /// The thump: the first part of the stomp, cut after `thumpMs`.
-  void _onThump() {
-    final cfg = _cfg;
-    if (!_go || cfg == null) return;
-    _play(_Snd.hutStomp);
-    unawaited(_wait(cfg.yagaKick.thumpMs).then((_) {
-      if (_go) unawaited(_sfx?.stopAll());
-    }));
+  /// The last swing frame: the wooden BONK and the boing.
+  void _onHit() {
+    if (!_go) return;
+    _play(_Snd.bam);
   }
 
   void _onWobbleEnd() {
@@ -659,7 +692,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
                   offset: Offset(size.width * _slide.value, 0), child: child),
               child: _towerLayer(cfg, size),
             ),
-          if (cfg != null && _stage == WizardStage.starSpace)
+          if (cfg != null && _starSpaceShown)
             AnimatedBuilder(
               animation: _slide,
               builder: (_, child) => Transform.translate(
@@ -670,7 +703,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
             ),
           if (cfg != null && _choice != null && _stage == WizardStage.tower)
             _cardsLayer(cfg),
-          if (cfg != null && _round != null && _stage == WizardStage.starSpace)
+          if (cfg != null && _round != null && _starSpaceShown)
             GateStage(
               key: const Key('wizard_gate_stage'),
               config: cfg,
@@ -689,9 +722,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
               key: const Key('wizard_yaga_kick'),
               config: cfg.yagaKick,
               timeline: _timeline!,
-              bonkText: _text('bonk'),
+              bamText: _text('bonk'),
               controller: _kick,
-              onThump: _onThump,
+              onHit: _onHit,
             ),
           if (_bubbles.isNotEmpty)
             BubbleStage(
@@ -711,25 +744,36 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
                   ? (_) => _gates.avoidRects
                   : null,
             ),
-          // Right gate: light fills the screen. Wrong gate: a black flash.
-          RoadFlash(
-            key: const Key('wizard_white_flash'),
-            opacity: _whiteFlash ? 1 : 0,
-            duration: Duration(milliseconds: cfg?.open.flashMs ?? 600),
-            color: const Color(0xFFEAF2FF),
-          ),
+          // Right gate: its own coloured light fills the screen (never white).
+          // Wrong gate: a black flash.
+          if (cfg != null && _gateLit)
+            GateLightSwell(
+              key: const Key('wizard_gate_light'),
+              progress: _glow,
+              origin: _glowOrigin,
+              color: _glowColor,
+              peak: cfg.open.glowPeak,
+              softEdge: cfg.open.glowSoftEdge,
+              sparkles: cfg.open.glowSparkles,
+            ),
           RoadFlash(
             key: const Key('wizard_black_flash'),
             opacity: _blackFlash ? 1 : 0,
             duration: Duration(milliseconds: cfg?.wrong.blackFlashMs ?? 300),
           ),
-          if (cfg == null || _loadFailed || _waitingLab)
+          if (cfg == null || _loadFailed)
             const ColoredBox(
               key: Key('wizard_loading'),
               color: _black,
               child: Center(
                 child: CircularProgressIndicator(color: Color(0xFF8FD6C8)),
               ),
+            )
+          else if (_waitingLab)
+            // Only a spinner over the coloured light: no black sheet.
+            const Center(
+              key: Key('wizard_loading'),
+              child: CircularProgressIndicator(color: Color(0xFF8FD6C8)),
             ),
           // Last, so nothing covers the controls.
           const TopBar(bookButton: BookButton()),
@@ -767,10 +811,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
             child: RepaintBoundary(
               child: AnimatedBuilder(
                 animation: _life,
-                builder: (_, __) => CustomPaint(
-                  size: Size.infinite,
-                  painter: BalconyLifePainter(
-                      t: _life.value, balcony: balcony, unit: map.side),
+                builder: (_, __) => BalconyBats(
+                  cfg: cfg.tower.bats,
+                  t: _life.value,
+                  balcony: balcony,
+                  unit: map.side,
                 ),
               ),
             ),

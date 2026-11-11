@@ -4,6 +4,7 @@
 // life layer letting touches through, a missing picture and the bubble never
 // covering the Wizard on the four layouts.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:hex_and_herb/data/wizard_road_config.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/book_button.dart';
 import 'package:hex_and_herb/widgets/glow_mist.dart';
+import 'package:hex_and_herb/widgets/hut_inside_effects.dart' show coverPoint;
 import 'package:hex_and_herb/widgets/lab_life.dart';
 import 'package:hex_and_herb/widgets/placeholder_asset.dart';
 import 'package:hex_and_herb/widgets/top_bar.dart';
@@ -76,8 +78,199 @@ WizardRoadConfig _withBackdrop(WizardRoadConfig cfg, String path) {
   return result.config!;
 }
 
+/// Screen centre of bat [i] when it hangs from its anchor.
+Offset _hangCentre(WidgetTester tester, WizardRig rig, Size size, int i) {
+  final lab = rig.cfg.lab;
+  final aspect = lab.imageAspect;
+  final align = Alignment(_viewX(tester), 0);
+  final top = coverPoint(size, aspect, align, lab.life.batAnchors[i]);
+  final pictureH = max(size.height, size.width / aspect);
+  return top + Offset(0, lab.life.batHeight * pictureH / 2);
+}
+
+Finder _bat(int i) => find.byKey(ValueKey('lab_bat_$i'));
+String _batFile(WidgetTester tester, int i) =>
+    (tester.widget<Image>(_bat(i)).image as AssetImage).assetName;
+
+/// The transform right around bat [i]'s picture (sway, mirror or flap).
+Matrix4 _batTransform(WidgetTester tester, int i) => tester
+    .widget<Transform>(
+        find.ancestor(of: _bat(i), matching: find.byType(Transform)).first)
+    .transform;
+
+Finder _jack(int k) => find.byKey(ValueKey('lab_jack_$k'));
+
+String _jackFile(WidgetTester tester, int k) =>
+    (tester.widget<Image>(_jack(k)).image as AssetImage).assetName;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('two bats hang head down by their top edge and sway',
+      (tester) async {
+    final rig = await _pumpLab(tester, _laptop);
+    await tester.pump(const Duration(milliseconds: 500));
+    final h = rig.cfg.lab.life.batHeight * max(800.0, 1280 / rig.cfg.lab.imageAspect);
+    expect(rig.cfg.lab.life.batAnchors, hasLength(2));
+    expect(_bat(0), findsOneWidget);
+    expect(_bat(1), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      final want = _hangCentre(tester, rig, _laptop, i);
+      final got = tester.getCenter(_bat(i));
+      expect((got - want).distance, lessThan(h * 0.15),
+          reason: 'bat $i hangs at its anchor');
+      // The picture is already head down: it is not turned over.
+      expect(_batFile(tester, i), rig.cfg.lab.life.batHangImage);
+      expect(_batTransform(tester, i).storage[0], greaterThan(0.9));
+      expect(tester.getSize(_bat(i)).height, closeTo(h, 0.5));
+    }
+    // The left anchor is left of the chandelier, the right one is right of it.
+    expect(rig.cfg.lab.life.batAnchors[0].x, lessThan(0.5));
+    expect(rig.cfg.lab.life.batAnchors[1].x, greaterThan(0.5));
+    // Slow sway: the position changes a little.
+    final a = tester.getCenter(_bat(0));
+    await tester.pump(const Duration(milliseconds: 900));
+    final b = tester.getCenter(_bat(0));
+    expect((a - b).distance, greaterThan(0));
+    expect((a - b).distance, lessThan(h * 0.15));
+    await leaveWizard(tester);
+  });
+
+  testWidgets('one bat at a time drops, flies with open wings and returns',
+      (tester) async {
+    final rig = await _pumpLab(tester, _laptop);
+    final life = rig.cfg.lab.life;
+    // The greeting bubbles are done first: no bat drops while one is open.
+    await _skipBubbles(tester, () => bubbleEntries(tester).isEmpty);
+    var flights = 0;
+    var wasFlying = false;
+    var maxAtOnce = 0;
+    var sawSide = false;
+    var sawFront = false;
+    var flapLow = 1.0;
+    final prev = <int, Offset>{};
+    final wizard = tester.getRect(find.byKey(const Key('lab_wizard_sprite')));
+    for (var t = 0; t < 75000; t += 100) {
+      await tester.pump(const Duration(milliseconds: 100));
+      var flying = 0;
+      for (var i = 0; i < 2; i++) {
+        final file = _batFile(tester, i);
+        final m = _batTransform(tester, i);
+        final centre = tester.getCenter(_bat(i));
+        if (file == life.batHangImage) {
+          // Hanging: head down, folded, never turned over.
+          expect(m.storage[0], greaterThan(0.9));
+          prev.remove(i);
+          continue;
+        }
+        flying++;
+        // Flying: wings open, right way up, never over the Wizard's face.
+        expect([life.batFlySideImage, life.batFlyImage], contains(file));
+        expect(m.storage[5], inInclusiveRange(life.batFlapMin - 1e-6, 1.0 + 1e-6),
+            reason: 'wing height');
+        flapLow = min(flapLow, m.storage[5]);
+        expect(m.storage[1].abs(), lessThan(1e-9), reason: 'not turned');
+        expect(tester.getRect(_bat(i)).overlaps(wizard.deflate(2)), isFalse,
+            reason: 'a bat flew over the Wizard');
+        if (file == life.batFlyImage) {
+          sawFront = true;
+          expect(m.storage[0], greaterThan(0), reason: 'front view not mirrored');
+        } else {
+          sawSide = true;
+          // The picture faces left: mirrored when the bat flies right.
+          final before = prev[i];
+          if (before != null && (centre.dx - before.dx).abs() > 6) {
+            expect(m.storage[0] < 0, centre.dx > before.dx,
+                reason: 'mirrored by the flight direction');
+          }
+        }
+        prev[i] = centre;
+      }
+      maxAtOnce = max(maxAtOnce, flying);
+      if (flying > 0 && !wasFlying) flights++;
+      wasFlying = flying > 0;
+    }
+    expect(maxAtOnce, lessThanOrEqualTo(1), reason: 'one bat at a time');
+    expect(flights, greaterThanOrEqualTo(2), reason: '8 to 15 s apart');
+    expect(sawSide, isTrue);
+    expect(sawFront, isTrue, reason: 'it turns towards the viewer');
+    expect(flapLow, lessThan(0.95), reason: 'the wings flap');
+    // And they are back on their hooks.
+    await pumpFor(tester, 6000, step: 100);
+    for (var i = 0; i < 2; i++) {
+      expect(_batFile(tester, i), life.batHangImage);
+    }
+    await leaveWizard(tester);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  testWidgets('pumpkins play the jack frames, hop one at a time and keep out '
+      'of the Wizard area', (tester) async {
+    final rig = await _pumpLab(tester, _laptop);
+    final lab = rig.cfg.lab;
+    final spots = lab.life.spots;
+    expect(spots.length, inInclusiveRange(2, 3));
+    expect(find.byType(PlaceholderWidget), findsNothing);
+    final aspect = lab.imageAspect;
+    final pictureH = max(800.0, 1280 / aspect);
+    final h = lab.life.hopperHeight * pictureH;
+    expect(h / pictureH, closeTo(0.07, 0.001), reason: 'about 7% of the height');
+
+    final frames = RegExp(r'^assets/images/wizard_road/jack_(\d\d)\.webp$');
+    final seenFrames = <int, Set<String>>{};
+    final startFrames = <String>{};
+    var hopsSeen = 0;
+    var wasHopping = false;
+    var maxHopping = 0;
+    final wizard = tester.getRect(find.byKey(const Key('lab_wizard_sprite')));
+    for (var t = 0; t < 30000; t += 100) {
+      await tester.pump(const Duration(milliseconds: 100));
+      final align = Alignment(_viewX(tester), 0);
+      var hopping = 0;
+      for (var k = 0; k < spots.length; k++) {
+        expect(_jack(k), findsOneWidget);
+        final file = _jackFile(tester, k);
+        expect(frames.hasMatch(file), isTrue, reason: file);
+        seenFrames.putIfAbsent(k, () => {}).add(file);
+        if (t == 0) startFrames.add(file);
+        final rect = tester.getRect(_jack(k));
+        // Never inside the Wizard's area, hop included.
+        expect(rect.overlaps(wizard.inflate(2)), isFalse,
+            reason: 'pumpkin $k is inside the Wizard area at $t ms');
+        final foot = coverPoint(_laptop, aspect, align, spots[k]);
+        if (foot.dy - rect.bottom > 3) hopping++;
+      }
+      maxHopping = max(maxHopping, hopping);
+      if (hopping > 0 && !wasHopping) hopsSeen++;
+      wasHopping = hopping > 0;
+    }
+    expect(maxHopping, lessThanOrEqualTo(1), reason: 'never two at once');
+    expect(hopsSeen, greaterThanOrEqualTo(3));
+    // The candle keeps flickering: every pumpkin shows many frames, also
+    // across hops.
+    for (final k in seenFrames.keys) {
+      expect(seenFrames[k]!.length, greaterThan(20));
+    }
+    await leaveWizard(tester);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('the real pumpkin spots are on the floor at the sides, outside the '
+      'Wizard area', () {
+    final lab = WizardRoadConfig.fromJson(
+            jsonDecode(File(WizardRoadConfig.assetPath).readAsStringSync()))
+        .config!
+        .lab;
+    final area = lab.wizardArea;
+    for (final s in lab.life.spots) {
+      expect(lab.jackKeepsOut(s), isTrue);
+      expect(lab.jackBox(s).overlaps(area), isFalse);
+      expect(s.y, greaterThan(0.75), reason: 'on the floor');
+      expect(s.x < area.left || s.x > area.right, isTrue);
+    }
+    expect(lab.life.spots.any((s) => s.x < 0.4), isTrue, reason: 'left side');
+    expect(lab.life.spots.any((s) => s.x > 0.6), isTrue, reason: 'right side');
+    expect(lab.life.jackCount, 70);
+    expect(lab.life.jackFps, 12);
+  });
 
   testWidgets('shows the picture with no placeholder, then mist and the Wizard',
       (tester) async {

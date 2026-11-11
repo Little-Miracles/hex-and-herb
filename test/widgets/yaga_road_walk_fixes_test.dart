@@ -45,9 +45,9 @@ void main() {
       final cfg = _realConfig();
       expect(cfg.road.fog.startOpacity, lessThanOrEqualTo(0.9));
       expect(kMaxFogOpacity, 0.9);
-      expect(cfg.road.fog.startOpacity, 0.85);
-      expect(cfg.road.fog.coverTop, 0.6);
-      expect(cfg.road.fog.reducePerStep, 0.12);
+      expect(cfg.road.fog.startOpacity, 0.9);
+      expect(cfg.road.fog.coverTop, 0.8);
+      expect(cfg.road.fog.reducePerStep, 0.07);
       expect(cfg.ropes.candle.heightPx, 40);
       expect(cfg.ropes.pullBubbleMs, 1500);
       expect(cfg.ropes.timerSeconds, 10);

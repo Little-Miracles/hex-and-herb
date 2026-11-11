@@ -115,6 +115,17 @@ Map<String, dynamic> _randomJson(Gen g) {
     'breathSec': g.doubleInRange(0.5, 5),
     'handMs': g.intInRange(1, 5000),
   };
+  final softAfter = g.intInRange(1, 10);
+  final softGlow = g.doubleInRange(0, 0.5);
+  ropes['assist'] = {
+    'softAfter': softAfter,
+    'strongAfter': softAfter + g.intInRange(0, 10),
+    'softGlow': softGlow,
+    'strongGlow': softGlow + g.doubleInRange(0, 0.5),
+    'pulseSec': g.doubleInRange(0.3, 3),
+    'wiggleMs': g.intInRange(1, 2000),
+    'wiggleDeg': g.doubleInRange(0, 30),
+  };
 
   final glade = j['glade'] as Map<String, dynamic>;
   glade['ringsSec'] = g.doubleInRange(0.5, 4);
@@ -171,6 +182,18 @@ Map<String, dynamic> _randomJson(Gen g) {
   };
   wiz['whirlMs'] = g.intInRange(1, 1500);
   wiz['fadeToCrossroadsMs'] = g.intInRange(1, 1500);
+  wiz['bats'] = {
+    'image': 'assets/images/${g.word()}.webp',
+    'count': g.intInRange(1, 4),
+    'height': g.doubleInRange(0.01, 0.2),
+    'flapHz': g.doubleInRange(1, 12),
+    'flapMin': g.doubleInRange(0.5, 1),
+    'centerDx': g.doubleInRange(-0.3, 0.3),
+    'centerDy': g.doubleInRange(-0.3, 0.3),
+    'radiusX': g.doubleInRange(0.02, 0.3),
+    'radiusY': g.doubleInRange(0.01, 0.2),
+    'radiusStep': g.doubleInRange(0, 0.1),
+  };
 
   final hut = j['hut'] as Map<String, dynamic>;
   hut['backdrop'] = 'assets/images/${g.word()}.webp';
@@ -256,6 +279,9 @@ const List<_Case> _cases = [
   _Case(['ropes', 'candle', 'heightPx']),
   _Case(['ropes', 'hint', 'handMs']),
   _Case(['ropes', 'pullBubbleMs']),
+  _Case(['ropes', 'assist']),
+  _Case(['ropes', 'assist', 'strongAfter']),
+  _Case(['ropes', 'assist', 'wiggleMs']),
   _Case(['glade', 'spellCards', 'wobbleMs']),
   _Case(['glade', 'turnWaitMaxMs']),
   _Case(['wizardRoad', 'lightning', 'flashOpacity']),
@@ -271,6 +297,8 @@ const List<_Case> _cases = [
   _Case(['wizardRoad', 'balcony']),
   _Case(['wizardRoad', 'lightning', 'shakePx']),
   _Case(['wizardRoad', 'whirlMs']),
+  _Case(['wizardRoad', 'bats']),
+  _Case(['wizardRoad', 'bats', 'flapHz']),
   _Case(['hut', 'pan', 'enabled']),
   _Case(['hut', 'focusX', 'phonePortrait']),
   _Case(['hut', 'fire']),

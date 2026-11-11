@@ -1,34 +1,33 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/wizard_road_config.dart' show BabaCfg, Pt, YagaKickCfg;
+import '../game/frame_cache.dart';
 import '../game/kick_plan.dart';
+import 'bam_burst.dart';
 import 'hut_inside_effects.dart' show coverPoint;
 import 'placeholder_asset.dart';
-import 'tr_text.dart';
 
 /// Lets the screen run the two parts of the outcome one after the other.
 class YagaKickController {
   _YagaKickViewState? _state;
 
-  /// Baba Yaga walks in from the left edge. Waits for the hut to be fully
-  /// shown first. Completes when she has stopped. Runs once.
-  Future<void> walkIn() => _state?._walkIn() ?? Future<void>.value();
+  /// The hut is fully shown, then Baba Yaga slides in from the left edge on
+  /// the first swing frame. Completes when she has stopped. Runs once.
+  Future<void> slideIn() => _state?._slideIn() ?? Future<void>.value();
 
-  /// The kick: lean and lunge, thump, jolt, BONK, tumble. Runs once and
-  /// completes when the picture has left the screen.
+  /// The hit: the swing frames, the BAM burst with the jolt, the tumble. Runs
+  /// once and completes when the picture has left the screen.
   Future<void> kick() => _state?._kick() ?? Future<void>.value();
 
-  /// Where Baba Yaga's head is, as fractions of the view (x, y in 0..1), for
+  /// Beside Baba Yaga's face, as fractions of the view (x, y in 0..1), for
   /// placing her speech bubble. Null before the first build.
   Offset? get headFraction => _state?._headFraction;
 }
 
-/// The Yaga outcome picture: the hut fades in, Baba Yaga walks in, and at the
-/// end she kicks the apprentice out in cartoon style. No sparkles, no
-/// lightning, no glow.
+/// The Yaga outcome picture: the hut fades in, Baba Yaga slides in, and at
+/// the end she hits the apprentice out with the wooden spoon, comic style.
 ///
 /// Every number comes from [config] and [timeline]. Pictures that fail to
 /// load become a labelled [PlaceholderWidget] at the same spot and size. The
@@ -38,20 +37,20 @@ class YagaKickView extends StatefulWidget {
     super.key,
     required this.config,
     required this.timeline,
-    required this.bonkText,
+    required this.bamText,
     this.controller,
-    this.onThump,
+    this.onHit,
   });
 
   final YagaKickCfg config;
   final KickTimeline timeline;
 
   /// English source of the burst word; translated on the fly.
-  final String bonkText;
+  final String bamText;
   final YagaKickController? controller;
 
-  /// The thump segment begins (the screen plays the stomp and cuts it).
-  final VoidCallback? onThump;
+  /// The last swing frame is on screen (the screen plays the BAM sound).
+  final VoidCallback? onHit;
 
   @override
   State<YagaKickView> createState() => _YagaKickViewState();
@@ -60,16 +59,20 @@ class YagaKickView extends StatefulWidget {
 class _YagaKickViewState extends State<YagaKickView>
     with TickerProviderStateMixin {
   late final AnimationController _fade;
-  late final AnimationController _walk;
+  late final AnimationController _slide;
   late final AnimationController _kickClock;
 
-  bool _walkStarted = false;
+  bool _slideStarted = false;
   bool _kickStarted = false;
-  bool _thumped = false;
+  bool _hit = false;
+  bool _preloaded = false;
   Offset? _headFraction;
 
   YagaKickCfg get _cfg => widget.config;
   BabaCfg get _baba => _cfg.baba;
+
+  late final List<String> _frames = numberedFrames(
+      _baba.framesDir, _baba.framesPrefix, _baba.frameCount);
 
   @override
   void initState() {
@@ -79,14 +82,23 @@ class _YagaKickViewState extends State<YagaKickView>
       vsync: this,
       duration: Duration(milliseconds: _cfg.fadeMs),
     )..forward();
-    _walk = AnimationController(
+    _slide = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: _baba.walkMs),
+      duration: Duration(milliseconds: _baba.slideMs),
     );
     _kickClock = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: math.max(1, widget.timeline.totalMs)),
     )..addListener(_onKickTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_preloaded) return;
+    _preloaded = true;
+    // Decode the frames while the hut fades in and she talks.
+    preloadFrames(context, _frames);
   }
 
   @override
@@ -102,17 +114,19 @@ class _YagaKickViewState extends State<YagaKickView>
   void dispose() {
     widget.controller?._state = null;
     _fade.dispose();
-    _walk.dispose();
+    _slide.dispose();
     _kickClock.dispose();
+    // 37 big frames; the next screen does not need them.
+    evictFrames(_frames);
     super.dispose();
   }
 
-  Future<void> _walkIn() async {
-    if (_walkStarted) return;
-    _walkStarted = true;
+  Future<void> _slideIn() async {
+    if (_slideStarted) return;
+    _slideStarted = true;
     if (!_fade.isCompleted) await _fade.forward();
     if (!mounted) return;
-    await _walk.forward();
+    await _slide.forward();
   }
 
   Future<void> _kick() async {
@@ -123,10 +137,9 @@ class _YagaKickViewState extends State<YagaKickView>
   }
 
   void _onKickTick() {
-    final ms = _kickClock.value * widget.timeline.totalMs;
-    if (!_thumped && ms >= widget.timeline.thump.startMs) {
-      _thumped = true;
-      widget.onThump?.call();
+    if (!_hit && _ms >= widget.timeline.bam.startMs) {
+      _hit = true;
+      widget.onHit?.call();
     }
   }
 
@@ -140,7 +153,7 @@ class _YagaKickViewState extends State<YagaKickView>
       child: LayoutBuilder(builder: (context, box) {
         final size = box.biggest;
         return AnimatedBuilder(
-          animation: Listenable.merge([_fade, _walk, _kickClock]),
+          animation: Listenable.merge([_fade, _slide, _kickClock]),
           builder: (context, _) => _scene(size),
         );
       }),
@@ -152,7 +165,7 @@ class _YagaKickViewState extends State<YagaKickView>
     final ms = _ms;
     final unit = math.max(size.height, size.width / _cfg.imageAspect);
 
-    // Jolt of the whole picture.
+    // Jolt of the whole picture, starting with the hit.
     final jolt = joltOffset(
       (ms - tl.jolt.startMs).floor(),
       tl.jolt.durationMs,
@@ -160,7 +173,12 @@ class _YagaKickViewState extends State<YagaKickView>
       tl.joltSeed,
     );
 
-    var picture = Stack(
+    final baba = _babaGeometry(size, unit);
+    final inBam = ms >= tl.bam.startMs && ms < tl.bam.endMs;
+    final flashing = inBam &&
+        tl.flashes.any((f) => ms >= f.startMs && ms < f.endMs);
+
+    final picture = Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
@@ -173,8 +191,13 @@ class _YagaKickViewState extends State<YagaKickView>
             color: const Color(0xFF3A2A16),
           ),
         ),
-        _babaWidget(size, unit, ms),
-        if (ms >= tl.bonk.startMs && ms < tl.bonk.endMs) _bonk(size, unit, ms),
+        _babaWidget(baba, ms),
+        if (ms >= tl.bam.startMs) _burst(baba, unit, ms),
+        // Quick white flashes, like the lightning on the road.
+        if (flashing)
+          const Positioned.fill(
+            child: ColoredBox(color: Color(0xCCFFFFFF)),
+          ),
       ],
     );
 
@@ -182,8 +205,8 @@ class _YagaKickViewState extends State<YagaKickView>
 
     // Tumble: the whole picture turns and leaves to the right.
     if (ms > tl.tumble.startMs) {
-      final q = Curves.easeIn
-          .transform(((ms - tl.tumble.startMs) / tl.tumble.durationMs).clamp(0.0, 1.0));
+      final q = Curves.easeIn.transform(
+          ((ms - tl.tumble.startMs) / tl.tumble.durationMs).clamp(0.0, 1.0));
       final travel = 1.2 * size.width + 0.6 * size.height;
       out = Transform.translate(
         offset: Offset(travel * q, size.height * 0.1 * q),
@@ -193,162 +216,79 @@ class _YagaKickViewState extends State<YagaKickView>
     return Opacity(opacity: _fade.value, child: out);
   }
 
-  Widget _babaWidget(Size size, double unit, double ms) {
+  /// Where her frame stands: top-left corner and size on screen.
+  ({Rect box, Offset foot}) _babaGeometry(Size size, double unit) {
     final b = _baba;
-    final tl = widget.timeline;
     final h = b.heightFraction * unit;
-    final walkP = _walk.value;
-    final x = b.startX + (b.stopX - b.startX) * walkP;
-    // Small bounce with every step, never more than the config allows.
-    final bounce = walkP > 0 && walkP < 1
-        ? math.sin(walkP * b.steps * math.pi).abs() * b.bounce * h
-        : 0.0;
+    final w = h * b.frameAspect;
+    final x = b.startX +
+        (b.stopX - b.startX) * Curves.easeOutCubic.transform(_slide.value);
+    // Her feet stand on the floor line; the frame has a little room below.
     final foot = coverPoint(size, _cfg.imageAspect, Alignment.center, Pt(x, b.y));
-
-    // Lean forward and lunge during the tilt, then hold the pose.
-    final tiltP = Curves.easeOut.transform(
-        ((ms - tl.tilt.startMs) / tl.tilt.durationMs).clamp(0.0, 1.0));
-    final dir = b.flipX ? -1.0 : 1.0;
-    final lunge = dir * unit * 0.05 * tiltP;
-    final angle = dir * 0.3 * tiltP;
-
+    final left = foot.dx - w / 2;
+    final top = foot.dy - h * b.footY;
+    final box = Rect.fromLTWH(left, top, w, h);
+    final face = Offset(
+        box.left + box.width * b.faceAnchor.x, box.top + box.height * b.faceAnchor.y);
     _headFraction = Offset(
-      ((foot.dx + lunge) / size.width).clamp(0.0, 1.0),
-      ((foot.dy - bounce - h * 0.85) / size.height).clamp(0.0, 1.0),
+      (face.dx / size.width).clamp(0.0, 1.0),
+      (face.dy / size.height).clamp(0.0, 1.0),
     );
+    return (box: box, foot: foot);
+  }
 
-    final picture = Image.asset(
-      b.image,
-      fit: BoxFit.fitHeight,
-      errorBuilder: (context, error, stack) => PlaceholderWidget(
-        label: _name(b.image),
-        color: const Color(0xFF8A2F2F),
-        width: h * 0.55,
-        height: h,
+  Widget _babaWidget(({Rect box, Offset foot}) g, double ms) {
+    final b = _baba;
+    final index = swingFrameAt(
+        (ms - widget.timeline.swing.startMs).floor(), b.fps, b.frameCount);
+    final path = _frames[index];
+    return Positioned.fromRect(
+      rect: g.box,
+      child: Image.asset(
+        path,
+        fit: BoxFit.fitHeight,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stack) => PlaceholderWidget(
+          label: _name(path),
+          color: const Color(0xFF8A2F2F),
+          width: g.box.width,
+          height: g.box.height,
+        ),
       ),
     );
+  }
+
+  /// The BAM burst at the spoon head; it goes with the picture when it tumbles.
+  Widget _burst(({Rect box, Offset foot}) g, double unit, double ms) {
+    final tl = widget.timeline;
+    final b = _baba;
+    final at = Offset(g.box.left + g.box.width * b.bamAnchor.x,
+        g.box.top + g.box.height * b.bamAnchor.y);
+    final radius = _cfg.burstSize * unit;
+    final box = radius * 2.6;
+    var fade = 1.0;
+    if (ms > tl.bam.endMs) {
+      fade = (1 - (ms - tl.bam.endMs) / (tl.tumble.durationMs * 0.5))
+          .clamp(0.0, 1.0);
+    }
     return Positioned(
-      left: foot.dx + lunge,
-      top: foot.dy - bounce,
-      child: FractionalTranslation(
-        translation: const Offset(-0.5, -1),
-        child: Transform.rotate(
-          angle: angle,
-          alignment: Alignment.bottomCenter,
-          child: SizedBox(
-            height: h,
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.diagonal3Values(b.flipX ? -1 : 1, 1, 1),
-              child: picture,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// "BONK!" in thick cartoon letters with spinning flat stars around it.
-  Widget _bonk(Size size, double unit, double ms) {
-    final seg = widget.timeline.bonk;
-    final q = ((ms - seg.startMs) / seg.durationMs).clamp(0.0, 1.0);
-    final pop = Curves.easeOutBack.transform(math.min(1.0, q * 3));
-    final fade = q > 0.8 ? (1 - q) / 0.2 : 1.0;
-    final fontSize = unit * 0.16;
-    final base = TextStyle(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w900,
-      letterSpacing: 2,
-    );
-    return Positioned.fill(
+      left: at.dx - box / 2,
+      top: at.dy - box / 2,
+      width: box,
+      height: box,
       child: Opacity(
-        opacity: fade.clamp(0.0, 1.0),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: size,
-              painter: _StarsPainter(
-                count: widget.timeline.starCount,
-                progress: q,
-                unit: unit,
-              ),
-            ),
-            Transform.scale(
-              scale: pop,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Text(
-                    widget.bonkText,
-                    style: base.copyWith(
-                      foreground: Paint()
-                        ..style = PaintingStyle.stroke
-                        ..strokeWidth = fontSize * 0.14
-                        ..strokeJoin = StrokeJoin.round
-                        ..color = const Color(0xFF20110A),
-                    ),
-                  ),
-                  Text(
-                    widget.bonkText,
-                    style: base.copyWith(color: const Color(0xFFFFD84A)),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        opacity: fade,
+        child: BamBurst(
+          text: widget.bamText,
+          radius: radius,
+          msSinceHit: (ms - tl.bam.startMs).floor(),
+          popMs: tl.popMs,
+          flickerMs: tl.bam.durationMs,
+          rays: _cfg.rays,
+          sparks: _cfg.sparks,
+          seed: tl.burstSeed,
         ),
       ),
     );
   }
-}
-
-/// Flat five-pointed cartoon stars flying out of the middle and spinning.
-class _StarsPainter extends CustomPainter {
-  const _StarsPainter({
-    required this.count,
-    required this.progress,
-    required this.unit,
-  });
-
-  final int count;
-  final double progress;
-  final double unit;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final fill = Paint()..color = const Color(0xFFFFD84A);
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = unit * 0.006
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0xFF20110A);
-    for (var i = 0; i < count; i++) {
-      final a = 2 * math.pi * i / count + 0.3;
-      final dist = unit * (0.12 + 0.22 * Curves.easeOut.transform(progress));
-      final p = c + Offset(math.cos(a), math.sin(a)) * dist;
-      final r = unit * (0.03 + 0.012 * (i % 3));
-      final path = _star(p, r, progress * math.pi * 4 * (i.isEven ? 1 : -1));
-      canvas.drawPath(path, fill);
-      canvas.drawPath(path, edge);
-    }
-  }
-
-  Path _star(Offset c, double r, double spin) {
-    final path = Path();
-    for (var k = 0; k < 10; k++) {
-      final rad = k.isEven ? r : r * 0.45;
-      final a = spin + k * math.pi / 5 - math.pi / 2;
-      final pt = c + Offset(math.cos(a), math.sin(a)) * rad;
-      k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
-    }
-    return path..close();
-  }
-
-  @override
-  bool shouldRepaint(_StarsPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
-      oldDelegate.count != count ||
-      oldDelegate.unit != unit;
 }

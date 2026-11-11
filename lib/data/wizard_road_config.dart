@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'balcony_bats_cfg.dart';
 import 'yaga_road_config.dart' show Pt, kRoadLayouts;
 
+export 'balcony_bats_cfg.dart' show BalconyBatsCfg;
 export 'yaga_road_config.dart' show Pt;
 
 /// Shown in place of a text that is missing in the file. Never invent text.
@@ -42,6 +44,7 @@ const List<String> kWizardSoundNames = [
   'footsteps',
   'apprentice_oh',
   'hut_stomp',
+  'bam',
 ];
 
 /// Why a field of `wizard_road.json` was rejected.
@@ -166,13 +169,17 @@ class PtRule extends WizardRule {
 }
 
 class PtListRule extends WizardRule {
-  const PtListRule(this.minLen);
+  const PtListRule(this.minLen, {this.maxLen});
   final int minLen;
+
+  /// Null: no upper limit.
+  final int? maxLen;
 
   @override
   bool accepts(Object value) =>
       value is List &&
       value.length >= minLen &&
+      (maxLen == null || value.length <= maxLen!) &&
       value.every((e) => e != null && const PtRule().accepts(e));
 }
 
@@ -244,6 +251,17 @@ Map<String, WizardRule> _buildRules() {
     r['tower.footprints.points.$l'] = const PtListRule(2);
   }
   r['tower.cameraSlideMs'] = const IntRule(100, 3000);
+  // Bats circling near the top of the tower.
+  r['tower.bats.image'] = const StrRule();
+  r['tower.bats.count'] = const IntRule(1, 4);
+  r['tower.bats.height'] = const NumRule(0.005, 0.2);
+  r['tower.bats.flapHz'] = const NumRule(1, 12);
+  r['tower.bats.flapMin'] = const NumRule(0.5, 1);
+  r['tower.bats.centerDx'] = const NumRule(-0.3, 0.3);
+  r['tower.bats.centerDy'] = const NumRule(-0.3, 0.3);
+  r['tower.bats.radiusX'] = const NumRule(0.01, 0.3);
+  r['tower.bats.radiusY'] = const NumRule(0.005, 0.2);
+  r['tower.bats.radiusStep'] = const NumRule(0, 0.1);
 
   // starSpace
   r['starSpace.sky.top'] = const ColorRule();
@@ -283,8 +301,13 @@ Map<String, WizardRule> _buildRules() {
   r['hold.glowFadeOutMs'] = const IntRule(0, 500);
   r['hold.hintBubbleColor'] = const ColorRule();
   r['hold.hintBubbleSide'] = side;
-  r['open.flashMs'] = const IntRule(600, 600);
-  r['open.fadeMs'] = const IntRule(800, 800);
+  // The light inside the chosen gate swells in its own colour (glowMs), then
+  // the laboratory fades in through it (fadeMs). Never white, never grey.
+  r['open.glowMs'] = const IntRule(300, 800);
+  r['open.fadeMs'] = const IntRule(400, 1000);
+  r['open.glowPeak'] = const NumRule(0.2, 0.7);
+  r['open.glowSoftEdge'] = const NumRule(0.1, 0.6);
+  r['open.glowSparkles'] = const IntRule(0, 30);
   r['open.openWideMs'] = const IntRule(50, 1000);
   r['open.preloadMaxMs'] = const IntRule(500, 10000);
   r['wrong.crackMs'] = const IntRule(600, 600);
@@ -311,6 +334,8 @@ Map<String, WizardRule> _buildRules() {
   r['lab.wizard.image'] = const StrRule();
   r['lab.wizard.anchor'] = const PtRule();
   r['lab.wizard.heightFraction'] = size;
+  // Width / height of the Wizard picture (keeps the pumpkins out of his area).
+  r['lab.wizard.aspect'] = const NumRule(0.1, 1.5);
   for (final l in kRoadLayouts) {
     r['lab.wizard.bubbleSide.$l'] = side;
   }
@@ -333,19 +358,46 @@ Map<String, WizardRule> _buildRules() {
   r['lab.life.ghosts.pauseMaxSec'] = const NumRule(2, 10);
   r['lab.life.ghosts.crossMinSec'] = const NumRule(8, 20);
   r['lab.life.ghosts.crossMaxSec'] = const NumRule(8, 20);
-  r['lab.life.bat.image'] = const StrRule();
+  r['lab.life.bat.hangImage'] = const StrRule();
+  r['lab.life.bat.flyImage'] = const StrRule();
+  r['lab.life.bat.flySideImage'] = const StrRule();
+  // Heights are fractions of the picture height: hanging, and flying.
   r['lab.life.bat.height'] = size;
-  r['lab.life.bat.y'] = frac;
-  r['lab.life.bat.everyMinSec'] = const NumRule(10, 30);
-  r['lab.life.bat.everyMaxSec'] = const NumRule(10, 30);
+  r['lab.life.bat.flyHeight'] = size;
+  // Wing flap: times per second, and the smallest wing height (1 = open).
+  r['lab.life.bat.flapHz'] = const NumRule(1, 12);
+  r['lab.life.bat.flapMin'] = const NumRule(0.5, 1);
+  // Part of the flight spent hanging at both ends (drop and landing).
+  r['lab.life.bat.dropAt'] = const NumRule(0, 0.3);
+  r['lab.life.bat.landAt'] = const NumRule(0.7, 1);
+  // Below this share of the top sideways speed the bat faces the viewer.
+  r['lab.life.bat.frontBelow'] = frac;
+  // Where the two bats hang (top of the bat, feet on the beam).
+  r['lab.life.bat.anchors'] = const PtListRule(2, maxLen: 2);
+  r['lab.life.bat.swayDeg'] = const NumRule(0, 15);
+  r['lab.life.bat.swaySec'] = const NumRule(1, 10);
+  r['lab.life.bat.everyMinSec'] = const NumRule(8, 15);
+  r['lab.life.bat.everyMaxSec'] = const NumRule(8, 15);
   r['lab.life.bat.crossMinSec'] = const NumRule(3, 6);
   r['lab.life.bat.crossMaxSec'] = const NumRule(3, 6);
-  r['lab.life.hoppers.count'] = const IntRule(2, 3);
+  r['lab.life.bat.loop.dx'] = const NumRule(0, 0.2);
+  r['lab.life.bat.loop.dy'] = const NumRule(0, 0.1);
+  r['lab.life.bat.loop.rx'] = const NumRule(0, 0.1);
+  r['lab.life.bat.loop.ry'] = const NumRule(0, 0.06);
   r['lab.life.hoppers.height'] = size;
+  r['lab.life.hoppers.aspect'] = const NumRule(0.5, 3);
+  r['lab.life.hoppers.spots'] = const PtListRule(2, maxLen: 3);
+  r['lab.life.hoppers.frames.dir'] = const StrRule();
+  r['lab.life.hoppers.frames.prefix'] = const StrRule();
+  r['lab.life.hoppers.frames.count'] = const IntRule(2, 200);
+  r['lab.life.hoppers.frames.fps'] = const IntRule(1, 60);
+  r['lab.life.hoppers.glowRadius'] = const NumRule(0.01, 0.3);
+  r['lab.life.hoppers.keepOutMargin'] = const NumRule(0, 0.2);
+  r['lab.life.hoppers.hopHeight'] = const NumRule(0, 0.2);
   r['lab.life.hoppers.hopMinMs'] = const IntRule(400, 800);
   r['lab.life.hoppers.hopMaxMs'] = const IntRule(400, 800);
-  r['lab.life.hoppers.pauseMinSec'] = const NumRule(2, 8);
-  r['lab.life.hoppers.pauseMaxSec'] = const NumRule(2, 8);
+  r['lab.life.hoppers.pauseMinSec'] = const NumRule(2, 6);
+  r['lab.life.hoppers.pauseMaxSec'] = const NumRule(2, 6);
   r['lab.life.airSparkles.count'] = const IntRule(10, 20);
   r['lab.life.airSparkles.driftMinSec'] = const NumRule(3, 8);
   r['lab.life.airSparkles.driftMaxSec'] = const NumRule(3, 8);
@@ -354,23 +406,31 @@ Map<String, WizardRule> _buildRules() {
   r['yagaKick.backdrop'] = const StrRule();
   r['yagaKick.imageSize'] = const IntPairRule();
   r['yagaKick.fadeMs'] = const IntRule(300, 1000);
-  r['yagaKick.baba.image'] = const StrRule();
-  r['yagaKick.baba.flipX'] = const BoolRule();
+  r['yagaKick.baba.frames.dir'] = const StrRule();
+  r['yagaKick.baba.frames.prefix'] = const StrRule();
+  r['yagaKick.baba.frames.count'] = const IntRule(2, 200);
+  r['yagaKick.baba.frames.fps'] = const IntRule(1, 60);
+  r['yagaKick.baba.frameSize'] = const IntPairRule();
   r['yagaKick.baba.heightFraction'] = size;
   r['yagaKick.baba.startX'] = const NumRule(-0.5, 1);
   r['yagaKick.baba.stopX'] = frac;
   r['yagaKick.baba.y'] = frac;
-  r['yagaKick.baba.walkMs'] = const IntRule(300, 5000);
-  r['yagaKick.baba.steps'] = const IntRule(1, 20);
-  r['yagaKick.baba.bounce'] = const NumRule(0, 0.03);
+  // Feet line inside the frame (fraction of the frame height from the top).
+  r['yagaKick.baba.footY'] = frac;
+  r['yagaKick.baba.slideMs'] = const IntRule(100, 1000);
+  r['yagaKick.baba.faceAnchor'] = const PtRule();
+  r['yagaKick.baba.bamAnchor'] = const PtRule();
   r['yagaKick.baba.bubbleSide'] = side;
   r['yagaKick.baba.bubbleColor'] = const ColorRule();
-  r['yagaKick.tiltMs'] = const IntRule(200, 500);
-  r['yagaKick.thumpMs'] = const IntRule(100, 400);
   r['yagaKick.joltMs'] = const IntRule(100, 400);
   r['yagaKick.joltPx'] = const NumRule(1, 40);
-  r['yagaKick.bonkMs'] = const IntRule(200, 500);
-  r['yagaKick.stars'] = const IntRule(5, 8);
+  r['yagaKick.bamMs'] = const IntRule(400, 900);
+  r['yagaKick.popMs'] = const IntRule(150, 350);
+  r['yagaKick.flashes'] = const IntRule(3, 4);
+  r['yagaKick.flashMs'] = const IntRule(30, 100);
+  r['yagaKick.rays'] = const IntRule(10, 24);
+  r['yagaKick.sparks'] = const IntRule(6, 30);
+  r['yagaKick.burstSize'] = const NumRule(0.1, 0.8);
   r['yagaKick.tumbleMs'] = const IntRule(400, 1000);
 
   // helper lines (the lists may be empty or absent)
@@ -519,6 +579,7 @@ class TowerCfg extends _V {
   MistCfg get mist => MistCfg(_m('mist'));
   FootprintsCfg get footprints => FootprintsCfg(_m('footprints'));
   int get cameraSlideMs => _i('cameraSlideMs');
+  BalconyBatsCfg get bats => BalconyBatsCfg.fromMap(_m('bats'));
 }
 
 class SkyCfg extends _V {
@@ -590,8 +651,15 @@ class HoldCfg extends _V {
 
 class OpenCfg extends _V {
   const OpenCfg(super.m);
-  int get flashMs => _i('flashMs');
+  int get glowMs => _i('glowMs');
   int get fadeMs => _i('fadeMs');
+
+  /// Strongest opacity of the coloured light (never above 0.7).
+  double get glowPeak => _d('glowPeak');
+
+  /// Share of the radius where the glow fades out softly.
+  double get glowSoftEdge => _d('glowSoftEdge');
+  int get glowSparkles => _i('glowSparkles');
   int get openWideMs => _i('openWideMs');
   int get preloadMaxMs => _i('preloadMaxMs');
 }
@@ -632,6 +700,9 @@ class LabWizardCfg extends _V {
   String get image => _s('image');
   Pt get anchor => _p('anchor');
   double get heightFraction => _d('heightFraction');
+
+  /// Width / height of the picture.
+  double get aspect => _d('aspect');
   String bubbleSideFor(String layout) => _m('bubbleSide')[layout] as String;
 }
 
@@ -668,17 +739,47 @@ class LabLifeCfg extends _V {
       (_ghosts['crossMaxSec'] as num).toDouble());
 
   Map<String, dynamic> get _bat => _m('bat');
-  String get batImage => _bat['image'] as String;
+  String get batHangImage => _bat['hangImage'] as String;
+  String get batFlyImage => _bat['flyImage'] as String;
+  String get batFlySideImage => _bat['flySideImage'] as String;
+
+  /// Height of the hanging bat (fraction of the picture height).
   double get batHeight => (_bat['height'] as num).toDouble();
-  double get batY => (_bat['y'] as num).toDouble();
+  double get batFlyHeight => (_bat['flyHeight'] as num).toDouble();
+  double get batFlapHz => (_bat['flapHz'] as num).toDouble();
+  double get batFlapMin => (_bat['flapMin'] as num).toDouble();
+  double get batDropAt => (_bat['dropAt'] as num).toDouble();
+  double get batLandAt => (_bat['landAt'] as num).toDouble();
+  double get batFrontBelow => (_bat['frontBelow'] as num).toDouble();
+
+  /// Where the bats hang (the top of the bat), one point each.
+  List<Pt> get batAnchors => _pts(_bat['anchors'] as List);
+  double get batSwayDeg => (_bat['swayDeg'] as num).toDouble();
+  double get batSwaySec => (_bat['swaySec'] as num).toDouble();
   RangeCfg get batEverySec => RangeCfg((_bat['everyMinSec'] as num).toDouble(),
       (_bat['everyMaxSec'] as num).toDouble());
+
+  /// How long one flight lasts.
   RangeCfg get batCrossSec => RangeCfg((_bat['crossMinSec'] as num).toDouble(),
       (_bat['crossMaxSec'] as num).toDouble());
+  Map<String, dynamic> get batLoop => _bat['loop'] as Map<String, dynamic>;
 
   Map<String, dynamic> get _hop => _m('hoppers');
-  int get hopperCount => (_hop['count'] as num).toInt();
+  int get hopperCount => spots.length;
   double get hopperHeight => (_hop['height'] as num).toDouble();
+
+  /// Width / height of one jack-o'-lantern frame.
+  double get hopperAspect => (_hop['aspect'] as num).toDouble();
+
+  /// Where the pumpkins stand (feet), fractions of the picture.
+  List<Pt> get spots => _pts(_hop['spots'] as List);
+  String get jackDir => (_hop['frames'] as Map)['dir'] as String;
+  String get jackPrefix => (_hop['frames'] as Map)['prefix'] as String;
+  int get jackCount => ((_hop['frames'] as Map)['count'] as num).toInt();
+  int get jackFps => ((_hop['frames'] as Map)['fps'] as num).toInt();
+  double get jackGlowRadius => (_hop['glowRadius'] as num).toDouble();
+  double get keepOutMargin => (_hop['keepOutMargin'] as num).toDouble();
+  double get hopHeight => (_hop['hopHeight'] as num).toDouble();
   RangeCfg get hopMs => RangeCfg((_hop['hopMinMs'] as num).toDouble(),
       (_hop['hopMaxMs'] as num).toDouble());
   RangeCfg get hopPauseSec => RangeCfg((_hop['pauseMinSec'] as num).toDouble(),
@@ -698,7 +799,7 @@ class LabLifeCfg extends _V {
       steamPuffs +
       beamSparkles +
       ghostCount +
-      1 +
+      batAnchors.length +
       hopperCount +
       airSparkleCount;
 }
@@ -716,19 +817,59 @@ class LabCfg extends _V {
   LabMistCfg get mist => LabMistCfg(_m('mist'));
   LabWizardCfg get wizard => LabWizardCfg(_m('wizard'));
   LabLifeCfg get life => LabLifeCfg(_m('life'));
+
+  /// The Wizard's area (feet, body and a margin around him) as fractions of
+  /// the picture: x of the width, y of the height.
+  Rect get wizardArea {
+    final ratio = imageSize[1] / imageSize[0];
+    final h = wizard.heightFraction;
+    final w = h * wizard.aspect * ratio;
+    final m = life.keepOutMargin;
+    final a = wizard.anchor;
+    return Rect.fromLTRB(a.x - w / 2 - m * ratio, a.y - h - m,
+        a.x + w / 2 + m * ratio, a.y + m);
+  }
+
+  /// The box a pumpkin standing at [spot] can fill, hop included.
+  Rect jackBox(Pt spot) {
+    final ratio = imageSize[1] / imageSize[0];
+    final h = life.hopperHeight;
+    final w = h * life.hopperAspect * ratio;
+    return Rect.fromLTRB(
+        spot.x - w / 2, spot.y - h - life.hopHeight, spot.x + w / 2, spot.y);
+  }
+
+  /// True when a pumpkin at [spot] stays out of the Wizard's area.
+  bool jackKeepsOut(Pt spot) => !wizardArea.overlaps(jackBox(spot));
 }
 
 class BabaCfg extends _V {
   const BabaCfg(super.m);
-  String get image => _s('image');
-  bool get flipX => _b('flipX');
+
+  /// The swing frames: `<dir>/<prefix>_01.webp` ... `_<count>.webp`.
+  String get framesDir => (m['frames'] as Map)['dir'] as String;
+  String get framesPrefix => (m['frames'] as Map)['prefix'] as String;
+  int get frameCount => ((m['frames'] as Map)['count'] as num).toInt();
+  int get fps => ((m['frames'] as Map)['fps'] as num).toInt();
+
+  /// Width and height of one frame in pixels.
+  List<int> get frameSize =>
+      [for (final v in m['frameSize'] as List) (v as num).toInt()];
+  double get frameAspect => frameSize[0] / frameSize[1];
   double get heightFraction => _d('heightFraction');
   double get startX => _d('startX');
   double get stopX => _d('stopX');
   double get y => _d('y');
-  int get walkMs => _i('walkMs');
-  int get steps => _i('steps');
-  double get bounce => _d('bounce');
+
+  /// Where her feet are inside the frame (fraction of the frame height).
+  double get footY => _d('footY');
+  int get slideMs => _i('slideMs');
+
+  /// Beside her face, in fractions of the frame (for the speech bubble).
+  Pt get faceAnchor => _p('faceAnchor');
+
+  /// The spoon head in the last frame, in fractions of the frame.
+  Pt get bamAnchor => _p('bamAnchor');
 
   /// Side of Baba Yaga's speech bubble and its rim colour.
   String get bubbleSide => _s('bubbleSide');
@@ -743,12 +884,19 @@ class YagaKickCfg extends _V {
   double get imageAspect => imageSize[0] / imageSize[1];
   int get fadeMs => _i('fadeMs');
   BabaCfg get baba => BabaCfg(_m('baba'));
-  int get tiltMs => _i('tiltMs');
-  int get thumpMs => _i('thumpMs');
   int get joltMs => _i('joltMs');
   double get joltPx => _d('joltPx');
-  int get bonkMs => _i('bonkMs');
-  int get stars => _i('stars');
+
+  /// The BAM burst: how long it stays lively, how long the pop-in takes.
+  int get bamMs => _i('bamMs');
+  int get popMs => _i('popMs');
+  int get flashes => _i('flashes');
+  int get flashMs => _i('flashMs');
+  int get rays => _i('rays');
+  int get sparks => _i('sparks');
+
+  /// Burst radius as a fraction of the picture height.
+  double get burstSize => _d('burstSize');
   int get tumbleMs => _i('tumbleMs');
 }
 
@@ -895,12 +1043,18 @@ class WizardRoadConfig {
     if ((_at(d, 'starSpace.gates') as List).length != 3) {
       bad('starSpace.gates');
     }
-    final kick = _num(d, 'yagaKick.tiltMs') +
-        _num(d, 'yagaKick.thumpMs') +
-        _num(d, 'yagaKick.joltMs') +
-        _num(d, 'yagaKick.bonkMs') +
-        _num(d, 'yagaKick.tumbleMs');
-    if (kick > 3000) bad('yagaKick.tumbleMs');
+    if (_num(d, 'yagaKick.popMs') > _num(d, 'yagaKick.bamMs')) {
+      bad('yagaKick.popMs');
+    }
+    if (_num(d, 'yagaKick.joltMs') > _num(d, 'yagaKick.bamMs')) {
+      bad('yagaKick.joltMs');
+    }
+    final lab = LabCfg(Map<String, dynamic>.from(_at(d, 'lab') as Map));
+    for (var i = 0; i < lab.life.spots.length; i++) {
+      if (!lab.jackKeepsOut(lab.life.spots[i])) {
+        bad('lab.life.hoppers.spots[$i]');
+      }
+    }
     if (LabLifeCfg(Map<String, dynamic>.from(_at(d, 'lab.life') as Map))
             .animatedItems >
         60) {

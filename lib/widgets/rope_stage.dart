@@ -10,6 +10,7 @@ import '../data/yaga_road_texts.dart';
 import '../game/pull_bubble_place.dart';
 import '../game/road_plans.dart';
 import '../game/road_sfx.dart';
+import '../game/rope_hint.dart';
 import '../game/rope_body.dart';
 import '../game/rope_round.dart';
 import '../theme.dart';
@@ -51,6 +52,7 @@ class RopeStage extends StatefulWidget {
     required this.onWrongPull,
     this.active = true,
     this.controller,
+    this.hintTracker,
   });
 
   final YagaRoadConfig config;
@@ -72,6 +74,9 @@ class RopeStage extends StatefulWidget {
   final bool active;
   final RopeStageController? controller;
 
+  /// Counts wrong pulls in a row. Null: the shared one of the app.
+  final RopeHintTracker? hintTracker;
+
   static const String _dir = 'assets/images/yaga_road';
   static const double minHitWidth = 44;
 
@@ -90,6 +95,12 @@ class RopeStage extends StatefulWidget {
 
   /// Key of the "Pull me!" bubble.
   static const Key pullBubbleKey = Key('rope_pull_bubble');
+
+  /// Key of the warm glow around the hinted creature (only while it shows).
+  static const Key assistGlowKey = Key('assist_glow');
+
+  /// Key of the tiny sparkle on the hinted creature's "Pull me!" bubble.
+  static const Key assistSparkleKey = Key('assist_sparkle');
 
   /// Key of the one-time hand gesture.
   static const Key handKey = Key('rope_hand');
@@ -148,6 +159,7 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
   late final AnimationController _flicker;
   late final AnimationController _breath; // the hint glows up and down
   late final AnimationController _hand; // the one-time gesture
+  late final AnimationController _wiggle; // the hint's extra wiggle
   final ValueNotifier<int> _frame = ValueNotifier<int>(0);
 
   late List<RopeBody> _bodies;
@@ -157,6 +169,9 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
   final List<double> _scramble = [0, 0, 0]; // seconds left
   final List<double> _scrambleSpeed = [0, 0, 0];
   final List<bool> _bubbleDone = [false, false, false];
+  // The help after wrong pulls in a row, fixed when the round begins.
+  RopeHintLevel _hintLevel = RopeHintLevel.none;
+  int? _hintRope;
   double _handFrom = 0; // middle creature y (screen fraction) at gesture start
 
   _Mode _mode = _Mode.idle;
@@ -177,6 +192,8 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
   double _downY = 0;
 
   RopesCfg get _cfg => widget.config.ropes;
+  RopeHintTracker get _tracker =>
+      widget.hintTracker ?? RopeHintTracker.instance;
 
   @override
   void initState() {
@@ -196,6 +213,10 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     _hand = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.config.ropes.hint.handMs),
+    );
+    _wiggle = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.config.ropes.assist.wiggleMs),
     );
     _ticker = createTicker(_onTick)..start();
     if (widget.active) _beginRound();
@@ -218,6 +239,7 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     _flicker.dispose();
     _breath.dispose();
     _hand.dispose();
+    _wiggle.dispose();
     _frame.dispose();
     super.dispose();
   }
@@ -261,6 +283,10 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     _clock = 0;
     _candleElapsed = 0;
     _clearBubbles();
+    _wiggle.value = 0;
+    _hintLevel = _tracker.level(
+        softAfter: _cfg.assist.softAfter, strongAfter: _cfg.assist.strongAfter);
+    _hintRope = hintedRope(_assign, widget.round.rightCreature, _hintLevel);
     _mode = _Mode.appearing;
   }
 
@@ -340,6 +366,7 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
 
   void _creatureAppears(int i) {
     unawaited(widget.sfx.play('creature_squeak'));
+    if (i == _hintRope) _wiggle.forward(from: 0);
   }
 
   /// A creature that has come all the way down gets its bubble in turn.
@@ -419,9 +446,11 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     final result = widget.round.drag(c, dy >= pull * h ? math.max(frac, pull) : frac);
     switch (result) {
       case PullResult.right:
+        _tracker.recordRight();
         _finish();
         widget.onRightPull(_cfg.ropes[rope].x);
       case PullResult.wrong:
+        _tracker.recordWrong();
         _finish();
         widget.onWrongPull();
       case PullResult.none:
@@ -646,6 +675,7 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
             fit: StackFit.expand,
             children: [
               CustomPaint(painter: _PullBubblePainter(rect, tip, color)),
+              if (i == _hintRope) _bubbleSparkle(rect),
               Positioned.fromRect(
                 rect: rect,
                 child: Center(
@@ -664,6 +694,21 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// A tiny twinkling star on the corner of the hinted creature's bubble.
+  Widget _bubbleSparkle(Rect rect) {
+    final tw = 0.55 + 0.45 * math.sin(_clock * 7);
+    return Positioned(
+      left: rect.right - 9,
+      top: rect.top - 9,
+      width: 18,
+      height: 18,
+      child: CustomPaint(
+        key: RopeStage.assistSparkleKey,
+        painter: _SparklePainter(tw),
       ),
     );
   }
@@ -710,6 +755,44 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     return y - (1 - t) * (y + h);
   }
 
+  /// The creature swings once on its rope (it hangs from the top).
+  Widget _wiggled(Widget child) => AnimatedBuilder(
+        animation: _wiggle,
+        child: child,
+        builder: (context, child) {
+          final t = _wiggle.value;
+          final a = math.sin(t * math.pi * 3) *
+              (1 - t) *
+              _cfg.assist.wiggleDeg *
+              math.pi /
+              180;
+          return Transform.rotate(
+              angle: a, alignment: Alignment.topCenter, child: child);
+        },
+      );
+
+  /// A faint warm glow behind the hinted creature; it pulses when strong.
+  Widget _assistGlow(int i) {
+    final a = _cfg.assist;
+    final strong = _hintLevel == RopeHintLevel.strong;
+    final pulse = strong
+        ? 0.5 + 0.5 * math.sin(_clock * 2 * math.pi / a.pulseSec)
+        : 1.0;
+    final base = strong ? a.strongGlow : a.softGlow;
+    final opacity = base * (strong ? 0.35 + 0.65 * pulse : 1.0) *
+        Curves.easeOut.transform(_appear[i].clamp(0.0, 1.0));
+    return DecoratedBox(
+      key: RopeStage.assistGlowKey,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: [
+          const Color(0xFFFFC46B).withOpacity(opacity.clamp(0.0, 1.0)),
+          const Color(0xFFFFC46B).withOpacity(0),
+        ]),
+      ),
+    );
+  }
+
   Widget _hitBox(int i, Size size, double top, double h, double half) {
     final x = _cfg.ropes[i].x * size.width;
     final bottom = math.max(0.0, top + h);
@@ -728,16 +811,29 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
+            if (i == _hintRope)
+              Positioned(
+                left: half - h * 0.9,
+                top: top - h * 0.2,
+                width: h * 1.8,
+                height: h * 1.8,
+                child: IgnorePointer(child: _assistGlow(i)),
+              ),
             Positioned(
               left: half - h / 2,
               top: top,
               width: h,
               height: h,
               child: IgnorePointer(
-                child: KeyedSubtree(
-                  key: ValueKey<Creature>(_assign[i]),
-                  child: _creature(_assign[i], h),
-                ),
+                child: i == _hintRope
+                    ? _wiggled(KeyedSubtree(
+                        key: ValueKey<Creature>(_assign[i]),
+                        child: _creature(_assign[i], h),
+                      ))
+                    : KeyedSubtree(
+                        key: ValueKey<Creature>(_assign[i]),
+                        child: _creature(_assign[i], h),
+                      ),
               ),
             ),
           ],
@@ -806,6 +902,29 @@ class _PullBubblePainter extends CustomPainter {
   @override
   bool shouldRepaint(_PullBubblePainter old) =>
       old.rect != rect || old.tip != tip || old.color != color;
+}
+
+class _SparklePainter extends CustomPainter {
+  const _SparklePainter(this.strength);
+
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 * strength;
+    final path = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r);
+    canvas.drawPath(
+        path, Paint()..color = const Color(0xFFFFE9A8).withOpacity(0.9));
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter old) => old.strength != strength;
 }
 
 class _HandPainter extends CustomPainter {
