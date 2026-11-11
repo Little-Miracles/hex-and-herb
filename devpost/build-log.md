@@ -86,3 +86,16 @@ The rule that never changes: **every magic potion hides a real recipe.**
 | **The recipe is written into the book** | — | The real recipe is the prize, and it lives in the player's own book |
 | **The path choice uses the author's Canva clips** | — | The choice of path plays as a short film made by the author |
 | **The signposts are drawn in code** so that they translate | — | The signs follow the language the player picked |
+
+## 10 November — the road to Baba Yaga
+
+| What we decided | What we noticed | Why it matters |
+|---|---|---|
+| **The road to Baba Yaga**: fog and darkness are drawn in code | — | The forest stays light for an old laptop |
+| **Glowing hand prints** mark the way | — | The player sees where to go |
+| **Three creatures on ropes**: the player pulls one with a drag gesture, and a candle is the timer | — | The choice has a clock |
+| **The right creature is random** | — | Every playthrough is different |
+| **The hut walks and turns.** It is made from the author's images, animated in Canva, with frames matched in brightness | Frames with different brightness flickered | The steps look smooth |
+| **Sounds are made in code**: wind, creaks, squeaks, chicken-leg steps and thunder | — | Sounds stay original |
+| **A wrong turn leads back to the crossroads** | — | Mistakes are part of the game |
+| **A wrong turn can also lead onto the Wizard's road** | — | The two paths connect |

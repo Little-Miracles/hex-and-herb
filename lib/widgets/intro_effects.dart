@@ -104,10 +104,18 @@ class GhostFlight extends StatelessWidget {
 /// with each ring the darkness clears (a growing circular reveal of [child])
 /// until the picture fills the screen. [t] is 0..1 over ~3 s.
 class DropRipples extends StatelessWidget {
-  const DropRipples({super.key, required this.t, required this.child});
+  const DropRipples({
+    super.key,
+    required this.t,
+    required this.child,
+    this.centre = kVanishPoint,
+  });
 
   final double t;
   final Widget child;
+
+  /// Where the drop lands and the rings start (fractions of the screen).
+  final Offset centre;
 
   static const int rings = 4;
   static const double _dropEnd = 0.18;
@@ -131,7 +139,7 @@ class DropRipples extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
-      final centre = Offset(kVanishPoint.dx * size.width, kVanishPoint.dy * size.height);
+      final centre = Offset(this.centre.dx * size.width, this.centre.dy * size.height);
       final maxR = math.sqrt(size.width * size.width + size.height * size.height);
       final r = revealFraction(t) * maxR;
       return Stack(fit: StackFit.expand, children: [

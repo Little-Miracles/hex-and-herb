@@ -5,7 +5,6 @@
   "crossroads.yaga_sign": "To Baba Yaga",
   "crossroads.locked_tooltip": "Opens later…",
   "wizard.coming_soon": "The Wizard's Workshop — coming soon",
-  "yaga.coming_soon": "Baba Yaga's Hut — coming soon",
   "placeholder.back_button": "Back",
   "sound.on": "Sound on",
   "sound.off": "Sound off",
@@ -50,6 +49,9 @@
     },
     "mummy": {
       "start": "voice_mummy"
+    },
+    "wizard": {
+      "start": "voice_wizard"
     }
   },
   "lineSounds": {
@@ -58,6 +60,10 @@
     "player_apprentice_2": "apprentice_sigh",
     "forgot_words": "apprentice_hm",
     "rules_8": "apprentice_hm",
-    "player_where_first": "apprentice_hm"
+    "player_where_first": "apprentice_hm",
+    "road_apprentice_dark": "apprentice_oh",
+    "road_apprentice_hut": "apprentice_hm",
+    "road_apprentice_inside": "apprentice_oh",
+    "road_apprentice_wizard": "apprentice_hm"
   }
 }

@@ -220,6 +220,10 @@ void main() {
       'forgot_words': 'apprentice_hm',
       'rules_8': 'apprentice_hm',
       'player_where_first': 'apprentice_hm',
+      'road_apprentice_dark': 'apprentice_oh',
+      'road_apprentice_hut': 'apprentice_hm',
+      'road_apprentice_inside': 'apprentice_oh',
+      'road_apprentice_wizard': 'apprentice_hm',
     });
     // Every named file exists.
     final names = [

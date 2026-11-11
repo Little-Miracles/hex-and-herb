@@ -1,0 +1,240 @@
+{
+  "scene": "yaga_road",
+  "note": "Positions are fractions (0..1) of the square backdrop unless it says screen. Durations in seconds. Speeds in screen heights per second.",
+  "road": {
+    "backdrop": "assets/images/yaga_road/yaga_road_bg.webp",
+    "fadeInSec": 1.0,
+    "focus": {
+      "phonePortrait": [0.5, 0.78],
+      "tabletPortrait": [0.5, 0.78],
+      "landscape": [0.5, 0.78],
+      "phoneLandscape": [0.5, 0.78]
+    },
+    "fog": {
+      "coverTop": 0.6,
+      "startOpacity": 0.85,
+      "reducePerStep": 0.12,
+      "layers": [
+        {
+          "speed": 0.02,
+          "sway": 0.03,
+          "opacity": 1.0
+        },
+        {
+          "speed": 0.035,
+          "sway": 0.05,
+          "opacity": 0.8
+        },
+        {
+          "speed": 0.05,
+          "sway": 0.02,
+          "opacity": 0.6
+        }
+      ]
+    },
+    "steps": {
+      "count": 3,
+      "timesMs": [2500, 3500, 4500],
+      "footstepsLeadMs": 200,
+      "footstepsStopMs": 700,
+      "cameraMs": 600,
+      "cameraRise": 0.02,
+      "cameraZoom": 0.015
+    },
+    "footprints": [[0.5, 0.9], [0.52, 0.8], [0.49, 0.72]]
+  },
+  "dark": {
+    "candleOutSec": 0.8,
+    "windLeadMs": 1200,
+    "apprenticeAtMs": 900,
+    "handPrintsAtMs": 1700,
+    "afterPrintsMs": 500,
+    "handPrints": {
+      "min": 6,
+      "max": 6,
+      "gapMinMs": 800,
+      "gapMaxMs": 1000,
+      "left": [[0.12, 0.55], [0.16, 0.4], [0.1, 0.7]],
+      "right": [[0.88, 0.5], [0.84, 0.65], [0.9, 0.35]]
+    },
+    "ghost": {
+      "seconds": 3.0,
+      "fps": 14,
+      "height": 0.4,
+      "y": 0.45
+    },
+    "life": {
+      "eyeNewMinMs": 1500,
+      "eyeNewMaxMs": 2500,
+      "eyeLifeMs": 4200,
+      "eyeSize": 0.03,
+      "fireflies": 6,
+      "treeOpacity": 0.2,
+      "treeWidth": 0.16,
+      "ropesStrength": 0.5
+    }
+  },
+  "ropes": {
+    "timerSeconds": 10,
+    "ropes": [
+      {
+        "x": 0.2,
+        "length": 0.47
+      },
+      {
+        "x": 0.5,
+        "length": 0.64
+      },
+      {
+        "x": 0.8,
+        "length": 0.54
+      }
+    ],
+    "pullDistance": 0.16,
+    "tapTolerance": 0.012,
+    "climbStartSpeed": 0.02,
+    "climbSpeed": 0.1,
+    "climbRampSec": 1.5,
+    "minY": 0.12,
+    "lowerSec": 0.6,
+    "appearDelaySec": 0.8,
+    "scrambleSec": 0.8,
+    "restartPauseSec": 1.2,
+    "creatureHeight": 0.14,
+    "bubbleSpeakerColor": "0xFFD0D0DC",
+    "candle": {
+      "heightPx": 40,
+      "gapPx": 6
+    },
+    "pullBubbleMs": 1500,
+    "hint": {
+      "breathSec": 2.4,
+      "handMs": 2200
+    }
+  },
+  "glade": {
+    "ringsSec": 2.4,
+    "crossfadeMs": 300,
+    "wait": {
+      "dir": "assets/images/yaga_road",
+      "prefix": "hut_wait",
+      "count": 30,
+      "fps": 12
+    },
+    "turn": {
+      "dir": "assets/images/yaga_road",
+      "prefix": "hut_turn",
+      "count": 50,
+      "fps": 12
+    },
+    "door": {
+      "x": 0.49,
+      "y": 0.47,
+      "size": 0.12,
+      "pulseSec": 1.8
+    },
+    "imageCacheMiB": 256,
+    "turnWaitMaxMs": 6000,
+    "spellCards": {
+      "glowMs": 700,
+      "fadeMs": 350,
+      "wobbleMs": 600,
+      "wobblePx": 8
+    }
+  },
+  "wrong": {
+    "flashMs": 400,
+    "afterFlashMs": 400,
+    "fadeBackMs": 700,
+    "lines": [
+      "Ha! The forest spun you round. Try again!",
+      "Wrong rope, little one! The spiders are laughing.",
+      "Back already? The hut won't come to you by itself!"
+    ]
+  },
+  "wizardRoad": {
+    "backdrop": "assets/images/yaga_road/wizard_road_bg.webp",
+    "fadeMs": 500,
+    "balcony": [0.62, 0.27],
+    "clouds": [0.66, 0.06],
+    "lightning": {
+      "min": 2,
+      "max": 3,
+      "flashMinMs": 100,
+      "flashMaxMs": 150,
+      "gapMinMs": 300,
+      "gapMaxMs": 600,
+      "shakeMinMs": 200,
+      "shakeMaxMs": 400,
+      "shakePx": 12,
+      "darken": 0.55,
+      "flashOpacity": 0.6
+    },
+    "whirlMs": 800,
+    "fadeToCrossroadsMs": 700
+  },
+  "hut": {
+    "backdrop": "assets/images/yaga_road/yaga_hut_inside.webp",
+    "openFadeMs": 700,
+    "focusX": {
+      "phonePortrait": 0.84,
+      "tabletPortrait": 0.84,
+      "landscape": 0.6,
+      "phoneLandscape": 0.6
+    },
+    "pan": {
+      "enabled": true,
+      "windowX": 0.6,
+      "fireX": 0.84,
+      "periodSec": 14
+    },
+    "fire": [0.84, 0.77],
+    "cauldron": [0.83, 0.62],
+    "lantern": [0.93, 0.28],
+    "fireParticles": 10,
+    "steamParticles": 12,
+    "lanternGlowSec": 2.5,
+    "glideMs": 4000,
+    "hintMs": 3000
+  },
+  "sounds": {
+    "footsteps": 5.04,
+    "candle_out": 1.23,
+    "creak": 1.65,
+    "wind_howl": 4.05,
+    "apprentice_oh": 0.55,
+    "apprentice_hm": 0.63,
+    "creature_squeak": 0.55,
+    "rope_climb": 0.84,
+    "drop_ripple": 3.03,
+    "laugh_witch_cackle": 3.53,
+    "hut_stomp": 5.04,
+    "spell_wrong": 0.73,
+    "wrong_path_laugh": 2.64,
+    "thunder": 2.64,
+    "ghost_whoosh": 2.25,
+    "laugh_ghost_echo": 5.62
+  },
+  "texts": {
+    "apprentice_dark": "Oh! Where did the light go? What's happening?",
+    "creature_pull": "Pull me!",
+    "rope_hint": "Three creatures know the way. Choose one and pull it down before the candle burns out!",
+    "apprentice_hut": "A hut on chicken legs… I know the words! But which ones?",
+    "apprentice_wrong_1": "Hm… not those words.",
+    "apprentice_wrong_2": "The hut just snorted at me!",
+    "apprentice_wrong_3": "Wrong words — think again!",
+    "spell": "Little hut, little hut, turn your back to the forest and your front to me!",
+    "spell_wrong_front": "Little hut, little hut, turn your front to the forest and your back to me!",
+    "spell_wrong_moon": "Little hut, little hut, turn your back to the moon and your front to the sea!",
+    "spell_wrong_hop": "Little hut, little hut, hop on one leg and dance for me!",
+    "apprentice_inside": "So this is Baba Yaga's hut… It smells of herbs and smoke.",
+    "hut_drag_hint": "‹ drag to look around ›",
+    "apprentice_wizard": "Oops! This is the Wizard's castle… I was going to Baba Yaga!",
+    "btn_go_on": "Go on to the Wizard",
+    "btn_crossroads": "Back to the crossroads",
+    "btn_back_yaga": "Back to Baba Yaga",
+    "wizard_angry": "Who dares to come to my castle uninvited?!",
+    "dragon_anger": "You hop from road to road like a grasshopper!",
+    "keeper_anger": "You were going to Baba Yaga. Dawn is coming, and your book is still empty!"
+  }
+}

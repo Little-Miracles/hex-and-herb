@@ -24,6 +24,7 @@ import '../widgets/book_button.dart';
 import '../widgets/candle_timer.dart';
 import '../widgets/cover_frames.dart';
 import '../widgets/dialogue_label.dart';
+import '../widgets/glow_prints.dart';
 import '../widgets/wick_flame.dart';
 import '../widgets/intro_effects.dart';
 import '../widgets/sparkle_burst.dart';
@@ -1269,7 +1270,7 @@ class _FootprintsPainter extends CustomPainter {
       // Rotate each foot slightly outward (toes splayed).
       final rotation = side * 0.18;
 
-      _drawBoot(
+      paintGlowBoot(
         canvas,
         center: Offset(x, y),
         height: printHeight,
@@ -1288,65 +1289,6 @@ class _FootprintsPainter extends CustomPainter {
     final fadeOutAge = age - _kFootFadeInMs;
     if (fadeOutAge >= _kFootFadeOutMs) return 0.0;
     return 1.0 - fadeOutAge / _kFootFadeOutMs;
-  }
-
-  /// Draws one boot print (rounded sole + a smaller separate heel) centred on
-  /// [center], [height] tall, rotated by [rotation] radians, as a soft blue-teal
-  /// glow (the same [HexColors.ghostGlow] used by the book).
-  void _drawBoot(
-    Canvas canvas, {
-    required Offset center,
-    required double height,
-    required double rotation,
-    required double opacity,
-  }) {
-    final width = height * 0.42;
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(rotation);
-
-    // Blurred halo behind the print.
-    final halo = Paint()
-      ..color = HexColors.ghostGlow.withOpacity(0.35 * opacity)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, height * 0.18);
-    // Brighter core.
-    final core = Paint()
-      ..color = HexColors.ghostGlow.withOpacity(0.85 * opacity)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, height * 0.04);
-
-    // Sole: a rounded capsule covering the top ~62% of the print.
-    final soleRect = Rect.fromLTWH(
-      -width / 2,
-      -height / 2,
-      width,
-      height * 0.62,
-    );
-    final sole = RRect.fromRectAndCorners(
-      soleRect,
-      topLeft: Radius.circular(width * 0.5),
-      topRight: Radius.circular(width * 0.5),
-      bottomLeft: Radius.circular(width * 0.3),
-      bottomRight: Radius.circular(width * 0.3),
-    );
-
-    // Heel: a smaller rounded block near the bottom, slightly narrower.
-    final heelWidth = width * 0.8;
-    final heelRect = Rect.fromLTWH(
-      -heelWidth / 2,
-      height * 0.22,
-      heelWidth,
-      height * 0.28,
-    );
-    final heel =
-        RRect.fromRectAndRadius(heelRect, Radius.circular(heelWidth * 0.4));
-
-    for (final paint in [halo, core]) {
-      canvas.drawRRect(sole, paint);
-      canvas.drawRRect(heel, paint);
-    }
-
-    canvas.restore();
   }
 
   @override

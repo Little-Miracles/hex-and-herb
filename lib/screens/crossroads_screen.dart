@@ -3,6 +3,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
@@ -11,11 +12,14 @@ import '../data/guest_layout.dart';
 import '../data/recipe_data.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
+import '../data/yaga_road_config.dart';
+import '../data/yaga_road_texts.dart';
 import '../game/ambient_rules.dart';
 import '../game/audio_state.dart';
 import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
 import '../game/path_choice.dart';
+import '../game/road_plans.dart';
 import '../game/recipe_store.dart';
 import '../game/voice_service.dart';
 import '../main.dart';
@@ -37,6 +41,7 @@ import '../widgets/smoke_ring.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/swaying_signpost.dart';
 import '../widgets/top_bar.dart';
+import 'yaga_road_screen.dart';
 
 /// The interactive crossroads path-selection screen.
 ///
@@ -125,6 +130,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   final List<_BubbleRequest> _bubbles = [];
   int _bubbleId = 0;
+
+  final math.Random _random = math.Random();
 
   bool get _go => mounted && !_leaving;
 
@@ -217,6 +224,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           _lifted = id;
           _lightPoints = def?.light ?? const <Offset>[];
         });
+      case PathTapResult.openedShortcut:
+        // Back from the Yaga road: straight to the ropes, no light, no clip.
+        _openRoute(null, id, args: const YagaRoadArgs(startAtRopes: true));
     }
   }
 
@@ -252,13 +262,16 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     await _openRoute(_scene?.paths[id], id);
   }
 
-  Future<void> _openRoute(PathDef? def, String id) async {
+  Future<void> _openRoute(PathDef? def, String id,
+      {YagaRoadArgs? args}) async {
     evictFrames(_allClipFrames);
     final route =
         def?.route ?? (id == PathChoice.yaga ? Routes.yaga : Routes.wizard);
-    final back = Navigator.pushNamed(context, route);
+    final back = Navigator.pushNamed<Object?>(context, route, arguments: args);
     _paths.routeOpened();
-    await back;
+    // Routes may be typed differently; only a RoadExit means "sent back".
+    final result = await back;
+    final exit = result is RoadExit ? result : null;
     if (!_go) return;
     // The player came back: the choice opens again.
     setState(() {
@@ -268,8 +281,41 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       _clipFrames = null;
       _hideOverlays = false;
       _preloaded = false;
+      _glowId = null;
     });
-    _unlock();
+    _glow.value = 0;
+    if (exit != null) {
+      await _runReturn(exit);
+    } else {
+      _unlock();
+    }
+  }
+
+  /// The Yaga road sent the player back: a helper talks, then the Baba Yaga
+  /// sign glows and opens the shortcut to the ropes.
+  Future<void> _runReturn(RoadExit exit) async {
+    _paths.unlock();
+    _paths.holdForHelpers();
+    if (mounted) setState(() {});
+    _preloadClips();
+    await StoryData.instance.load();
+    await VoiceService.instance.load();
+    if (exit == RoadExit.wizardAnger) {
+      await _sayText('dragon_road', YagaRoadTexts.resolve('dragon_anger'));
+      await _sayText('keeper_road', YagaRoadTexts.resolve('keeper_anger'));
+    } else {
+      final lines = YagaRoadConfig.lastGood?.wrong.lines ?? const <String>[];
+      if (lines.isNotEmpty) {
+        final helper =
+            pickOne(_random, const ['dragon_road', 'keeper_road']);
+        await _sayText(helper, pickOne(_random, lines));
+      }
+    }
+    if (!_go) return;
+    _paths.openShortcut(yagaOnly: exit == RoadExit.wizardAnger);
+    // The glow is not reversed: it stays until the tap or leaving.
+    setState(() => _glowId = 'glow_yaga');
+    _glow.forward(from: 0);
   }
 
   @override
@@ -315,16 +361,22 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   Future<void> _pause(String key) => _wait(StoryData.instance.pauseMs(key));
 
   Future<void> _say(String speaker, String key,
-      {SpeakerAnchor? anchor, VoidCallback? onStart}) async {
+      {SpeakerAnchor? anchor, VoidCallback? onStart}) =>
+      _sayText(speaker, StoryData.instance.line(key),
+          lineKey: key, anchor: anchor, onStart: onStart);
+
+  /// A line whose text is not in [StoryData] (the Yaga road texts).
+  Future<void> _sayText(String speaker, String text,
+      {String? lineKey, SpeakerAnchor? anchor, VoidCallback? onStart}) async {
     if (!_go) return;
     final done = Completer<void>();
     setState(() => _bubbles.add(_BubbleRequest(
           ++_bubbleId,
           speaker,
-          StoryData.instance.line(key),
+          text,
           anchor ?? StoryData.instance.speaker(speaker),
           done,
-          key,
+          lineKey,
         )));
     onStart?.call();
     await done.future;
@@ -930,7 +982,7 @@ class _BubbleRequest {
       this.id, this.speaker, this.text, this.anchor, this.done, this.key);
   final int id;
   final String speaker;
-  final String key;
+  final String? key;
   final String text;
   final SpeakerAnchor anchor;
   final Completer<void> done;

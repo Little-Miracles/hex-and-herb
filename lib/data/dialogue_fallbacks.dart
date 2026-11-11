@@ -5,7 +5,6 @@ const Map<String, String> kDialogueFallbacks = {
   'title.play_button': 'Play',
   'intro.skip_button': 'Skip',
   'wizard.coming_soon': "The Wizard's Workshop — coming soon",
-  'yaga.coming_soon': "Baba Yaga's Hut — coming soon",
   'placeholder.back_button': 'Back',
   'sound.on': 'Sound on',
   'sound.off': 'Sound off',

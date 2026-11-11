@@ -2,10 +2,10 @@
 library;
 
 /// Where the path choice is.
-enum PathPhase { locked, waiting, lifting, clip, leaving, done }
+enum PathPhase { locked, waiting, lifting, clip, leaving, done, helping }
 
 /// What the screen must do after a tap.
-enum PathTapResult { ignored, startedLightPath, openedCentre }
+enum PathTapResult { ignored, startedLightPath, openedCentre, openedShortcut }
 
 class PathChoice {
   static const String yaga = 'path_yaga';
@@ -17,6 +17,8 @@ class PathChoice {
   int _lightPathsStarted = 0;
   int _clipsStarted = 0;
   int _routesStarted = 0;
+  bool _shortcutOpen = false;
+  bool _yagaOnly = false;
 
   PathPhase get phase => _phase;
 
@@ -32,9 +34,34 @@ class PathChoice {
     if (_phase == PathPhase.locked) _phase = PathPhase.waiting;
   }
 
+  /// Helpers are talking: all taps are ignored until [openShortcut].
+  void holdForHelpers() {
+    if (_phase == PathPhase.locked || _phase == PathPhase.waiting) {
+      _phase = PathPhase.helping;
+    }
+  }
+
+  /// The helpers are done: the Baba Yaga sign opens the shortcut.
+  /// With [yagaOnly] the Wizard sign and the centre pumpkin stay dead.
+  void openShortcut({bool yagaOnly = false}) {
+    if (_phase != PathPhase.helping) return;
+    _phase = PathPhase.waiting;
+    _shortcutOpen = true;
+    _yagaOnly = yagaOnly;
+  }
+
   /// A tap on a sign or on the centre sign.
   PathTapResult tap(String id) {
     if (_phase != PathPhase.waiting) return PathTapResult.ignored;
+    if (_shortcutOpen) {
+      if (id == yaga) {
+        _chosen = id;
+        _phase = PathPhase.leaving;
+        _routesStarted++;
+        return PathTapResult.openedShortcut;
+      }
+      if (_yagaOnly) return PathTapResult.ignored;
+    }
     if (id == yaga || id == wizard) {
       _chosen = id;
       _phase = PathPhase.lifting;

@@ -1,0 +1,140 @@
+import 'dart:math';
+
+/// The three creatures that hang on the ropes.
+enum Creature { spider, bat, ghost }
+
+enum RoundPhase { idle, running, wrongPending, wizardMenu, wizardAngry, glade }
+
+/// What a drag did: nothing yet, ignored, or a completed pull.
+enum PullResult { none, ignored, right, wrong }
+
+enum WrongOutcome { crossroads, wizardRoad }
+
+enum WizardChoice { goOn, crossroads, backToYaga }
+
+/// The part of the player's points that the round needs.
+abstract class PointsLedger {
+  int get score;
+
+  /// Takes up to [amount] points away (never below 0). Returns the points
+  /// really taken.
+  int deduct(int amount);
+}
+
+/// Rules of the rope game without any UI: which creature is right, what a
+/// pull does, and what a wrong pull or the Wizard costs.
+class RopeRound {
+  RopeRound({
+    required this.ledger,
+    required this.pullDistance,
+    Random? random,
+  }) : _random = random ?? Random();
+
+  final PointsLedger ledger;
+
+  /// Same unit as the drag passed to [drag].
+  final double pullDistance;
+  final Random _random;
+
+  RoundPhase _phase = RoundPhase.idle;
+  Creature? _right;
+  Creature? _held;
+  int _round = 0;
+  int _gladeSignals = 0;
+  int _wrongPulls = 0;
+  int _timeouts = 0;
+
+  RoundPhase get phase => _phase;
+
+  /// Not null while the round is running.
+  Creature? get rightCreature => _right;
+  Creature? get held => _held;
+  int get round => _round;
+
+  /// 0 or 1, ever: the glade opens once.
+  int get gladeSignals => _gladeSignals;
+  int get wrongPulls => _wrongPulls;
+  int get timeouts => _timeouts;
+
+  /// Begins a round with a uniformly random right creature.
+  void startRound() {
+    if (_gladeSignals > 0) return;
+    _right = Creature.values[_random.nextInt(Creature.values.length)];
+    _held = null;
+    _phase = RoundPhase.running;
+    _round++;
+  }
+
+  /// The player presses on a creature. Only one can be held.
+  bool grab(Creature c) {
+    if (_phase != RoundPhase.running || _held != null) return false;
+    _held = c;
+    return true;
+  }
+
+  /// [distance] is the downward drag so far. A pull completes when it
+  /// reaches [pullDistance]; later pulls in the same round are ignored.
+  PullResult drag(Creature c, double distance) {
+    if (_phase != RoundPhase.running || _held != c) return PullResult.ignored;
+    if (distance < pullDistance) return PullResult.none;
+    _held = null;
+    if (c == _right) {
+      _phase = RoundPhase.glade;
+      _gladeSignals = 1;
+      return PullResult.right;
+    }
+    _phase = RoundPhase.wrongPending;
+    _wrongPulls++;
+    ledger.deduct(1);
+    return PullResult.wrong;
+  }
+
+  /// The pointer is up. True means the creature scrambles back up.
+  bool release(Creature c) {
+    if (_phase != RoundPhase.running || _held != c) return false;
+    _held = null;
+    return true;
+  }
+
+  /// The candle is out: fresh round, points unchanged, any held creature let go.
+  void timeout() {
+    if (_phase != RoundPhase.running) return;
+    _held = null;
+    _timeouts++;
+    startRound();
+  }
+
+  /// Back to the crossroads or onto the Wizard's road, 50/50.
+  WrongOutcome chooseWrongOutcome() {
+    if (_phase != RoundPhase.wrongPending) {
+      return WrongOutcome.crossroads;
+    }
+    if (_random.nextBool()) {
+      _phase = RoundPhase.idle;
+      return WrongOutcome.crossroads;
+    }
+    _phase = RoundPhase.wizardMenu;
+    return WrongOutcome.wizardRoad;
+  }
+
+  /// One of the three buttons on the Wizard's road. No points change here.
+  void wizardChoose(WizardChoice c) {
+    if (_phase != RoundPhase.wizardMenu) return;
+    switch (c) {
+      case WizardChoice.goOn:
+        _phase = RoundPhase.wizardAngry;
+      case WizardChoice.crossroads:
+        _phase = RoundPhase.idle;
+      case WizardChoice.backToYaga:
+        _phase = RoundPhase.idle;
+        startRound();
+    }
+  }
+
+  /// The Apprentice was thrown back: the one extra point is taken here.
+  void wizardAngerDone() {
+    if (_phase != RoundPhase.wizardAngry) return;
+    ledger.deduct(1);
+    _phase = RoundPhase.idle;
+  }
+}

@@ -24,6 +24,10 @@ class HexColors {
   static const Color ghostGlow    = Color(0xFF7FE9E0);
   static const Color ghostGlowDim = Color(0xFF3FB8B0);
 
+  /// Night mist of the road (blue-grey) and the dark swirl after the storm.
+  static const Color nightMist    = Color(0xFF28324A);
+  static const Color swirlBlue    = Color(0xFF0B1230);
+
   // ── Silver (moved here from the title screen) ───────────────────────────────
   static const Color silver       = Color(0xFFD0D0DC);
   static const Color silverBright = Color(0xFFE8E8E8);

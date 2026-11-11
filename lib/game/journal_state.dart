@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'rope_round.dart';
+
 /// One possible journal entry (from `assets/data/journal.json`).
 class JournalEntryDef {
   const JournalEntryDef({
@@ -47,7 +49,7 @@ class JournalEntry {
 }
 
 /// "+10" floating near the book button. [points] 0 shows a plain "+" (a new
-/// task was added).
+/// task was added); a negative value shows "-N" (points taken away).
 @immutable
 class PointsAward {
   const PointsAward(this.serial, this.points);
@@ -57,7 +59,7 @@ class PointsAward {
 
 /// The journal on the Tonight page: entries appear as the player progresses,
 /// each at most once, and the score only ever goes up. Saved locally.
-class JournalState extends ChangeNotifier {
+class JournalState extends ChangeNotifier implements PointsLedger {
   JournalState();
 
   /// For tests and tools.
@@ -85,6 +87,7 @@ class JournalState extends ChangeNotifier {
 
   bool get loaded => _loaded;
   String get scoreLabel => _scoreLabel;
+  @override
   int get score => _score;
   List<JournalEntry> get entries => List.unmodifiable(_entries);
 
@@ -126,6 +129,19 @@ class JournalState extends ChangeNotifier {
     _changed();
     if (earned > 0) lastAward.value = PointsAward(++_serial, earned);
     return true;
+  }
+
+  /// Takes up to [amount] points away; the score never goes below 0. Returns
+  /// the points really taken. Shows a floating "-N" only when something was
+  /// taken.
+  @override
+  int deduct(int amount) {
+    if (amount <= 0 || _score <= 0) return 0;
+    final taken = amount < _score ? amount : _score;
+    _score -= taken;
+    _changed();
+    lastAward.value = PointsAward(++_serial, -taken);
+    return taken;
   }
 
   void _changed() {

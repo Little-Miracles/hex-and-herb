@@ -11,7 +11,8 @@ import 'screens/crossroads_screen.dart';
 import 'screens/intro_screen.dart';
 import 'screens/title_screen.dart';
 import 'screens/wizard_placeholder_screen.dart';
-import 'screens/yaga_placeholder_screen.dart';
+import 'screens/yaga_hut_screen.dart';
+import 'screens/yaga_road_screen.dart';
 import 'theme.dart';
 
 /// Named route constants for the entire game-start flow.
@@ -22,6 +23,20 @@ abstract class Routes {
   static const String crossroads = '/crossroads';
   static const String wizard     = '/wizard';
   static const String yaga       = '/yaga';
+  static const String yagaHut    = '/yaga-hut';
+}
+
+/// Fade-in page transition (500 ms) used by the Baba Yaga road and hut.
+class FadeRoute<T> extends PageRouteBuilder<T> {
+  FadeRoute({required WidgetBuilder builder, RouteSettings? settings})
+      : super(
+          settings: settings,
+          transitionDuration: const Duration(milliseconds: 500),
+          reverseTransitionDuration: const Duration(milliseconds: 500),
+          pageBuilder: (context, _, __) => builder(context),
+          transitionsBuilder: (_, animation, __, child) =>
+              FadeTransition(opacity: animation, child: child),
+        );
 }
 
 Future<void> main() async {
@@ -61,7 +76,24 @@ class HexAndHerbApp extends StatelessWidget {
         Routes.intro:      (_) => const IntroScreen(),
         Routes.crossroads: (_) => const CrossroadsScreen(),
         Routes.wizard:     (_) => const WizardPlaceholderScreen(),
-        Routes.yaga:       (_) => const YagaPlaceholderScreen(),
+      },
+      onGenerateRoute: (settings) {
+        switch (settings.name) {
+          case Routes.yaga:
+            final args = settings.arguments;
+            return FadeRoute<void>(
+              settings: settings,
+              builder: (_) => YagaRoadScreen(
+                args: args is YagaRoadArgs ? args : const YagaRoadArgs(),
+              ),
+            );
+          case Routes.yagaHut:
+            return FadeRoute<void>(
+              settings: settings,
+              builder: (_) => const YagaHutScreen(),
+            );
+        }
+        return null;
       },
       onUnknownRoute: (settings) => MaterialPageRoute<void>(
         builder: (_) => Scaffold(

@@ -10,6 +10,7 @@ import '../widgets/dialogue_label.dart';
 import '../widgets/globe_button.dart';
 import '../widgets/placeholder_asset.dart';
 import 'crossroads_screen.dart';
+import 'yaga_road_screen.dart' show YagaRoadArgs;
 
 /// The first screen the player sees.
 ///
@@ -58,6 +59,16 @@ class _TitleScreenState extends State<TitleScreen> {
       settings: const RouteSettings(name: Routes.crossroads),
       builder: (_) => const CrossroadsScreen(playStory: true),
     ));
+  }
+
+  /// Debug builds only: jump straight to the Yaga road at the ropes stage.
+  void _debugJumpToYagaRoad() {
+    AudioService.instance.allowPlayback();
+    Navigator.pushNamed(
+      context,
+      Routes.yaga,
+      arguments: const YagaRoadArgs(startAtRopes: true),
+    );
   }
 
   @override
@@ -113,11 +124,23 @@ class _TitleScreenState extends State<TitleScreen> {
             Positioned(
               bottom: 8,
               left: 8,
-              child: IconButton(
-                key: const ValueKey('debug_jump_rules'),
-                tooltip: 'Debug: jump to the rules',
-                icon: const Icon(Icons.bug_report, color: HexColors.silverDark),
-                onPressed: _debugJumpToRules,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: const ValueKey('debug_jump_rules'),
+                    tooltip: 'Debug: jump to the rules',
+                    icon: const Icon(Icons.bug_report,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToRules,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_yaga_road'),
+                    tooltip: 'Debug: jump to the Yaga road ropes',
+                    icon: const Icon(Icons.forest, color: HexColors.silverDark),
+                    onPressed: _debugJumpToYagaRoad,
+                  ),
+                ],
               ),
             ),
 

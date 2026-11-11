@@ -175,7 +175,7 @@ void main() {
 
       final variants = <String, String Function(String)>{
         'English': (t) => t,
-        'Ukrainian length': (t) => _stretch(t, 1.3, 'ення'),
+        'Ukrainian length': (t) => _stretch(t, 1.3, 'eniya'),
         'German length': (t) => _stretch(t, 1.4, 'ungen'),
       };
       var runs = 0;
