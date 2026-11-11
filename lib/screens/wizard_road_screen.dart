@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
 import '../data/wizard_road_texts.dart';
@@ -17,7 +18,10 @@ import '../game/tower_spell_choice.dart';
 import '../game/voice_service.dart';
 import '../widgets/book_button.dart';
 import '../widgets/cover_frames.dart';
+import '../widgets/glow_mist.dart';
+import '../widgets/glow_prints.dart';
 import '../widgets/placeholder_asset.dart';
+import '../widgets/star_space.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tower_cards.dart';
@@ -91,6 +95,8 @@ class _BubbleReq {
 /// Names of the sounds in the `sounds` table of the config.
 abstract class _Snd {
   static const String spellWrong = 'spell_wrong';
+  static const String veilShimmer = 'veil_shimmer';
+  static const String footsteps = 'footsteps';
 }
 
 /// Rim colour of the Wizard's bubble (dialogue rules: the Wizard is blue).
@@ -102,6 +108,10 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   late final AnimationController _fadeIn;
   late final AnimationController _life; // balcony lantern and bats
+  late final AnimationController _flash; // window flash, once
+  late final AnimationController _mistIn; // mist fades in, once
+  late final AnimationController _swirl; // mist swirl, looping
+  late final AnimationController _slide; // camera slide, 0 tower .. 1 sky
 
   WizardRoadConfig? _cfg;
   late final math.Random _random = widget.random ?? math.Random();
@@ -110,7 +120,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   AudioState? _audio;
   AudioState? _fallbackAudio;
 
-  final WizardStage _stage = WizardStage.tower;
+  WizardStage _stage = WizardStage.tower;
   bool _loadFailed = false;
   bool _alive = true;
   Size _screenSize = const Size(1, 1);
@@ -119,6 +129,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   bool _towerReady = false; // the fade-in has finished
   TowerSpellChoice? _choice; // the four cards; null until they are shown
   TowerCard? _chosen; // the right card once tapped
+  bool _flashOn = false;
+  bool _mistOn = false;
+  int _printCount = 0; // footprints shown so far
+  bool _towerOn = true; // the tower group is still on screen
+  bool _starSpaceEntered = false;
 
   // Bubbles.
   final List<_BubbleReq> _bubbles = [];
@@ -134,6 +149,10 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _fadeIn = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1000));
     _life = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+    _flash = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    _mistIn = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+    _slide = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
   }
 
@@ -157,6 +176,10 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     }
     _fadeIn.dispose();
     _life.dispose();
+    _flash.dispose();
+    _mistIn.dispose();
+    _swirl.dispose();
+    _slide.dispose();
     super.dispose();
   }
 
@@ -217,6 +240,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
             seconds: cfg.sounds);
     _ownSfx = given == null;
     _fadeIn.duration = Duration(milliseconds: cfg.tower.fadeInMs);
+    _flash.duration = Duration(milliseconds: cfg.tower.window.flashMs);
+    _mistIn.duration = Duration(milliseconds: cfg.tower.mist.fadeInMs);
+    _swirl.duration =
+        Duration(milliseconds: (cfg.tower.mist.swirlSec * 1000).round());
+    _slide.duration = Duration(milliseconds: cfg.tower.cameraSlideMs);
     setState(() => _cfg = cfg);
     await _runTower(cfg);
   }
@@ -282,7 +310,58 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         _play(_Snd.spellWrong);
       case TowerTap.right:
         setState(() => _chosen = card);
+        final cfg = _cfg;
+        if (cfg != null) unawaited(_runRightCard(cfg));
     }
+  }
+
+  // ── Right card: flash, mist, footprints, camera slide ─────────────────────
+
+  Future<void> _runRightCard(WizardRoadConfig cfg) async {
+    _play(_Snd.veilShimmer);
+    setState(() => _flashOn = true);
+    _flash.forward(from: 0);
+    await _wait(cfg.tower.window.flashMs);
+    if (!_go) return;
+    // The mist stays for the rest of the tower stage; the cards go.
+    setState(() {
+      _flashOn = false;
+      _choice = null;
+      _mistOn = true;
+    });
+    _mistIn.forward(from: 0);
+    _swirl.repeat();
+    // The apprentice's line stays at least 5 s unless tapped (BubbleStage).
+    await _say('apprentice_vanished', 'wizard_road_vanished');
+    if (!_go) return;
+    await _runFootprints(cfg);
+  }
+
+  /// Glowing prints one by one toward the left edge; taps do nothing here.
+  Future<void> _runFootprints(WizardRoadConfig cfg) async {
+    final fp = cfg.tower.footprints;
+    final layout = sceneLayoutFor(_screenSize.width / _screenSize.height).name;
+    final count = fp.pointsFor(layout).length;
+    setState(() => _stage = WizardStage.footprints);
+    _play(_Snd.footsteps);
+    for (var k = 0; k < count; k++) {
+      setState(() => _printCount = k + 1);
+      if (k < count - 1) await _wait(fp.intervalMs);
+      if (!_go) return;
+    }
+    unawaited(_sfx?.stopAll());
+    await _slideToStarSpace(cfg);
+  }
+
+  /// The camera slides left onto the star space. Runs once.
+  Future<void> _slideToStarSpace(WizardRoadConfig cfg) async {
+    if (_starSpaceEntered) return;
+    _starSpaceEntered = true;
+    setState(() => _stage = WizardStage.starSpace);
+    _slide.forward(from: 0);
+    await _wait(cfg.tower.cameraSlideMs);
+    if (!_go) return;
+    setState(() => _towerOn = false);
   }
 
   void _onWobbleEnd() {
@@ -322,8 +401,22 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         _screenSize = size;
         return Stack(fit: StackFit.expand, children: [
           const ColoredBox(color: _black),
-          if (cfg != null && _stage == WizardStage.tower)
-            _towerLayer(cfg, size),
+          if (cfg != null && _towerOn)
+            AnimatedBuilder(
+              animation: _slide,
+              builder: (_, child) => Transform.translate(
+                  offset: Offset(size.width * _slide.value, 0), child: child),
+              child: _towerLayer(cfg, size),
+            ),
+          if (cfg != null && _stage == WizardStage.starSpace)
+            AnimatedBuilder(
+              animation: _slide,
+              builder: (_, child) => Transform.translate(
+                offset: Offset(-size.width * (1 - _slide.value), 0),
+                child: Opacity(opacity: _slide.value, child: child),
+              ),
+              child: StarSpace(sky: cfg.starSpace.sky),
+            ),
           if (cfg != null && _choice != null && _stage == WizardStage.tower)
             _cardsLayer(cfg),
           if (_bubbles.isNotEmpty)
@@ -359,6 +452,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   Widget _towerLayer(WizardRoadConfig cfg, Size size) {
     final map = CoverMapper(size);
     final balcony = map.toScreen(cfg.tower.balcony.x, cfg.tower.balcony.y);
+    final layout = sceneLayoutFor(size.width / size.height).name;
+    final points = cfg.tower.footprints.pointsFor(layout);
+    final shown = math.min(_printCount, points.length);
     return Stack(
       key: const Key('wizard_tower'),
       fit: StackFit.expand,
@@ -389,7 +485,66 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
               ),
             ),
           ),
+        if (_flashOn) _centred(map, cfg.tower.window.anchor, cfg.tower.window.size,
+            (d) => WindowFlash(progress: _flash, diameter: d)),
+        if (_mistOn) _centred(map, cfg.tower.mist.anchor, cfg.tower.mist.size,
+            (d) => _mist(cfg.tower.mist.image, d)),
+        if (shown > 0)
+          IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                key: const Key('wizard_footprints'),
+                size: Size.infinite,
+                painter: GlowPrintsPainter(prints: [
+                  for (var i = 0; i < shown; i++)
+                    GlowPrint(
+                      at: Offset(points[i].x, points[i].y),
+                      heightFraction: cfg.tower.footprints.heightFraction,
+                      rotation: i.isEven ? -0.12 : 0.12,
+                    ),
+                ]),
+              ),
+            ),
+          ),
       ],
+    );
+  }
+
+  /// Puts a square widget of side `size * map.side` on a picture point.
+  Widget _centred(CoverMapper map, Pt anchor, double size,
+      Widget Function(double diameter) build) {
+    final d = size * map.side;
+    final c = map.toScreen(anchor.x, anchor.y);
+    return Positioned(
+        left: c.dx - d / 2, top: c.dy - d / 2, width: d, height: d, child: build(d));
+  }
+
+  /// The code-drawn mist; an optional picture lies over it (a placeholder at
+  /// the same spot and size when it cannot be loaded).
+  Widget _mist(String image, double d) {
+    return AnimatedBuilder(
+      animation: _mistIn,
+      builder: (_, __) => Stack(
+        alignment: Alignment.center,
+        children: [
+          GlowMist(progress: _swirl, diameter: d, opacity: _mistIn.value),
+          if (image.isNotEmpty)
+            Opacity(
+              opacity: _mistIn.value,
+              child: Image.asset(
+                image,
+                width: d,
+                height: d,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => PlaceholderWidget(
+                    label: image.split('/').last,
+                    color: const Color(0x887B6BFF),
+                    width: d,
+                    height: d),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
