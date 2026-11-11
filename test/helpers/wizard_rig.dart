@@ -1,0 +1,286 @@
+// Shared setup for the widget tests of the Wizard's road: the real config, a
+// recording voice backend, a fake sound player, a seeded Random and a few
+// helpers. Mirrors road_rig.dart.
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:hex_and_herb/data/dialogue_service.dart';
+import 'package:hex_and_herb/data/story_data.dart';
+import 'package:hex_and_herb/data/wizard_road_config.dart';
+import 'package:hex_and_herb/game/audio_state.dart';
+import 'package:hex_and_herb/game/journal_state.dart';
+import 'package:hex_and_herb/game/language_state.dart';
+import 'package:hex_and_herb/game/road_sfx.dart';
+import 'package:hex_and_herb/game/round_logic.dart';
+import 'package:hex_and_herb/game/voice_service.dart';
+import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
+import 'package:hex_and_herb/screens/wizard_road_screen.dart';
+import 'package:hex_and_herb/widgets/gate_stage.dart';
+import 'package:hex_and_herb/widgets/story_bubble.dart';
+
+import 'memory_ledger.dart';
+
+/// Route name of the laboratory (the same string as `Routes.wizardLab`).
+const String kLabRoute = '/wizard-lab';
+
+/// Records every voice clip instead of playing it.
+class RecordingVoice implements VoiceBackend {
+  /// Asset paths in the order they were started.
+  final List<String> plays = [];
+
+  @override
+  Future<void> play(String assetPath, double volume, AudioState audio) async {
+    plays.add(assetPath);
+  }
+
+  @override
+  Future<void> playThenLoop(String startPath, String loopPath,
+      double startVolume, double loopVolume, AudioState audio) async {
+    plays.add(startPath);
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
+/// Remembers the routes that were pushed or replaced.
+class RouteLog extends NavigatorObserver {
+  final List<String?> names = [];
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      names.add(route.settings.name);
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      names.add(newRoute?.settings.name);
+}
+
+/// One road screen under test.
+class WizardRig {
+  WizardRig(this.cfg, this.ledger, this.sounds, this.audio, this.voice,
+      this.routes);
+  final WizardRoadConfig cfg;
+  final MemoryLedger ledger;
+
+  /// Every sound path played by the screen, in order.
+  final List<String> sounds;
+  final AudioState audio;
+  final RecordingVoice voice;
+  final RouteLog routes;
+
+  int soundCount(String name) =>
+      sounds.where((p) => p == 'assets/audio/$name.mp3').length;
+}
+
+/// Loads the real config and the story data; call once per test.
+Future<WizardRoadConfig> prepareWizard(WidgetTester tester,
+    {RecordingVoice? voice}) async {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  SharedPreferences.setMockInitialValues({});
+  await tester.runAsync(() async {
+    await DialogueService.instance.load();
+    await StoryData.instance.load();
+    await VoiceService.instance.load();
+    await JournalState.instance.load();
+  });
+  await _adoptVoiceQueue(tester);
+  VoiceService.instance.backend = voice ?? RecordingVoice();
+  final result = await tester
+      .runAsync(() => WizardRoadConfig.load(reload: true, source: null));
+  return result!.config!;
+}
+
+/// Wraps [home] with the language and sound scopes. The laboratory route is
+/// built with the real screen and a seeded Random.
+Widget wizardApp(
+  Widget home,
+  WizardRig rig, {
+  int labSeed = 1,
+  GlobalKey<NavigatorState>? navKey,
+}) =>
+    LanguageScope(
+      notifier: LanguageState(),
+      child: AudioStateScope(
+        notifier: rig.audio,
+        child: MaterialApp(
+          navigatorKey: navKey,
+          navigatorObservers: [rig.routes],
+          home: home,
+          onGenerateRoute: (s) {
+            if (s.name == kLabRoute) {
+              return MaterialPageRoute<dynamic>(
+                settings: s,
+                builder: (_) => WizardLabScreen(
+                    config: rig.cfg, random: Random(labSeed)),
+              );
+            }
+            return MaterialPageRoute<dynamic>(
+                settings: s, builder: (_) => const Scaffold());
+          },
+        ),
+      ),
+    );
+
+/// Builds the rig (config, ledger, fake sounds) without pumping anything.
+Future<WizardRig> makeWizardRig(WidgetTester tester, Size size,
+    {int points = 10, bool soundOn = true}) async {
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final voice = RecordingVoice();
+  final cfg = await prepareWizard(tester, voice: voice);
+  final audio = AudioState();
+  if (!soundOn) await tester.runAsync(() => audio.toggle());
+  return WizardRig(
+      cfg, MemoryLedger(points), <String>[], audio, voice, RouteLog());
+}
+
+/// A sound player that only records what it was asked to play.
+RoadSfx wizardSfx(WizardRig rig) {
+  final sfx = RoadSfx(
+    audio: rig.audio,
+    seconds: rig.cfg.sounds,
+    play: (path, _) async => rig.sounds.add(path),
+    stop: () async {},
+    stopVoice: () {},
+  );
+  addTearDown(sfx.dispose);
+  return sfx;
+}
+
+/// The road screen, wired to the rig.
+Widget roadScreen(WizardRig rig,
+        {int seed = 3, bool startAtStarSpace = false}) =>
+    WizardRoadScreen(
+      args: WizardRoadArgs(startAtStarSpace: startAtStarSpace),
+      config: rig.cfg,
+      random: Random(seed),
+      sfx: wizardSfx(rig),
+      ledger: rig.ledger,
+    );
+
+/// Puts the road on screen at [size].
+Future<WizardRig> pumpWizard(
+  WidgetTester tester,
+  Size size, {
+  int seed = 3,
+  int points = 10,
+  bool startAtStarSpace = false,
+  bool soundOn = true,
+}) async {
+  final rig = await makeWizardRig(tester, size, points: points, soundOn: soundOn);
+  await tester.pumpWidget(
+      wizardApp(roadScreen(rig, seed: seed, startAtStarSpace: startAtStarSpace), rig));
+  return rig;
+}
+
+/// A seed for which the first Round of a star space started by the screen
+/// has [right] as the Right_Window and the wrong-gate coin gives [outcome].
+/// It repeats the draws `RoundLogic` makes: the gate, then the coin.
+int seedFor(Gate right, GateOutcome outcome) {
+  for (var s = 0; s < 5000; s++) {
+    final r = Random(s);
+    if (Gate.values[r.nextInt(Gate.values.length)] != right) continue;
+    final o = r.nextBool() ? GateOutcome.yaga : GateOutcome.crossroads;
+    if (o == outcome) return s;
+  }
+  throw StateError('no seed found');
+}
+
+Future<void> pumpFor(WidgetTester tester, int ms, {int step = 100}) async {
+  for (var t = 0; t < ms; t += step) {
+    await tester.pump(Duration(milliseconds: step));
+  }
+}
+
+Future<void> pumpUntil(WidgetTester tester, bool Function() done, int maxMs,
+    {int step = 100}) async {
+  for (var t = 0; t < maxMs && !done(); t += step) {
+    await tester.pump(Duration(milliseconds: step));
+  }
+}
+
+/// Every bubble rectangle on screen.
+final Finder bubbleRects = find.byWidgetPredicate((w) =>
+    w.key is ValueKey<String> &&
+    (w.key! as ValueKey<String>).value.startsWith('bubble_rect_'));
+
+/// The bubbles the screen currently asks for.
+List<BubbleEntry> bubbleEntries(WidgetTester tester) {
+  final f = find.byType(BubbleStage);
+  if (f.evaluate().isEmpty) return const [];
+  return tester.widget<BubbleStage>(f).entries;
+}
+
+/// All text on screen, one line per `RichText`.
+String allText(WidgetTester tester) => tester
+    .widgetList<RichText>(find.byType(RichText))
+    .map((w) => w.text.toPlainText())
+    .join('\n');
+
+/// Taps the first bubble (if any) and lets time pass, until [done] is true.
+Future<void> tapThroughUntil(WidgetTester tester, bool Function() done,
+    {int maxSteps = 200}) async {
+  for (var i = 0; i < maxSteps && !done(); i++) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (done()) return;
+    if (bubbleRects.evaluate().isNotEmpty) {
+      await tester.tap(bubbleRects.first, warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+  expect(done(), isTrue, reason: 'condition not reached in time');
+}
+
+/// The three gate windows.
+Finder gateWindows() =>
+    find.byWidgetPredicate((w) => w.key is Key && _isGateKey(w.key!));
+
+bool _isGateKey(Key k) {
+  for (var i = 0; i < 3; i++) {
+    if (k == GateStage.gateKey(i)) return true;
+  }
+  return false;
+}
+
+/// Ends the test cleanly: the screen leaves the tree and timers run out.
+Future<void> leaveWizard(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 10));
+  await _settleVoiceQueue(tester);
+}
+
+// `VoiceService.instance` chains every voice on one private future. A future
+// completed inside one test's fake clock would schedule the next test's voices
+// in a zone that never runs again (same fix as in the Wizard road tests of
+// the Yaga road): the chain is moved onto the real zone at the end of a test
+// and back into the fake one at the start of the next.
+Future<void> _settleVoiceQueue(WidgetTester tester) async {
+  final voices = VoiceService.instance;
+  final keep = voices.backend;
+  voices.backend = RecordingVoice();
+  await tester.runAsync(() async {
+    await voices
+        .speak('wizard', AudioState())
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+    voices.stop('wizard');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  });
+  voices.backend = keep;
+}
+
+Future<void> _adoptVoiceQueue(WidgetTester tester) async {
+  final voices = VoiceService.instance;
+  final keep = voices.backend;
+  voices.backend = RecordingVoice();
+  final done = voices.speak('wizard', AudioState());
+  await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)));
+  await tester.pump();
+  await done;
+  voices.stop('wizard');
+  await tester.pump();
+  voices.backend = keep;
+}
