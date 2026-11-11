@@ -10,6 +10,7 @@ import '../widgets/dialogue_label.dart';
 import '../widgets/globe_button.dart';
 import '../widgets/placeholder_asset.dart';
 import 'crossroads_screen.dart';
+import 'wizard_road_screen.dart' show WizardRoadArgs;
 import 'yaga_road_screen.dart' show YagaRoadArgs;
 
 /// The first screen the player sees.
@@ -69,6 +70,22 @@ class _TitleScreenState extends State<TitleScreen> {
       Routes.yaga,
       arguments: const YagaRoadArgs(startAtRopes: true),
     );
+  }
+
+  /// Debug builds only: jump straight to the Wizard's road at the star space.
+  void _debugJumpToWizardRoad() {
+    AudioService.instance.allowPlayback();
+    Navigator.pushNamed(
+      context,
+      Routes.wizard,
+      arguments: const WizardRoadArgs(startAtStarSpace: true),
+    );
+  }
+
+  /// Debug builds only: jump straight into the Wizard's laboratory.
+  void _debugJumpToWizardLab() {
+    AudioService.instance.allowPlayback();
+    Navigator.pushNamed(context, Routes.wizardLab);
   }
 
   @override
@@ -139,6 +156,20 @@ class _TitleScreenState extends State<TitleScreen> {
                     tooltip: 'Debug: jump to the Yaga road ropes',
                     icon: const Icon(Icons.forest, color: HexColors.silverDark),
                     onPressed: _debugJumpToYagaRoad,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_wizard_road'),
+                    tooltip: 'Debug: jump to the Wizard road gates',
+                    icon: const Icon(Icons.auto_awesome,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToWizardRoad,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_wizard_lab'),
+                    tooltip: 'Debug: jump to the Wizard laboratory',
+                    icon: const Icon(Icons.science,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToWizardLab,
                   ),
                 ],
               ),
