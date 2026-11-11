@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'data/dialogue_service.dart';
 import 'data/progress_reset.dart';
+import 'data/wizard_road_config.dart';
 import 'game/audio_state.dart';
 import 'game/journal_state.dart';
 import 'game/language_state.dart';
@@ -10,7 +11,8 @@ import 'screens/academy_screen.dart';
 import 'screens/crossroads_screen.dart';
 import 'screens/intro_screen.dart';
 import 'screens/title_screen.dart';
-import 'screens/wizard_placeholder_screen.dart';
+import 'screens/wizard_lab_screen.dart';
+import 'screens/wizard_road_screen.dart';
 import 'screens/yaga_hut_screen.dart';
 import 'screens/yaga_road_screen.dart';
 import 'theme.dart';
@@ -27,13 +29,17 @@ abstract class Routes {
   static const String wizardLab  = '/wizard-lab';
 }
 
-/// Fade-in page transition (500 ms) used by the Baba Yaga road and hut.
+/// Fade-in page transition (500 ms unless [duration] is given) used by the
+/// Baba Yaga road and hut and the Wizard's road and laboratory.
 class FadeRoute<T> extends PageRouteBuilder<T> {
-  FadeRoute({required WidgetBuilder builder, RouteSettings? settings})
-      : super(
+  FadeRoute({
+    required WidgetBuilder builder,
+    RouteSettings? settings,
+    Duration duration = const Duration(milliseconds: 500),
+  }) : super(
           settings: settings,
-          transitionDuration: const Duration(milliseconds: 500),
-          reverseTransitionDuration: const Duration(milliseconds: 500),
+          transitionDuration: duration,
+          reverseTransitionDuration: duration,
           pageBuilder: (context, _, __) => builder(context),
           transitionsBuilder: (_, animation, __, child) =>
               FadeTransition(opacity: animation, child: child),
@@ -76,7 +82,6 @@ class HexAndHerbApp extends StatelessWidget {
         Routes.academy:    (_) => const AcademyScreen(),
         Routes.intro:      (_) => const IntroScreen(),
         Routes.crossroads: (_) => const CrossroadsScreen(),
-        Routes.wizard:     (_) => const WizardPlaceholderScreen(),
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {
@@ -87,6 +92,23 @@ class HexAndHerbApp extends StatelessWidget {
               builder: (_) => YagaRoadScreen(
                 args: args is YagaRoadArgs ? args : const YagaRoadArgs(),
               ),
+            );
+          case Routes.wizard:
+            final wizardArgs = settings.arguments;
+            return FadeRoute<Object?>(
+              settings: settings,
+              builder: (_) => WizardRoadScreen(
+                args: wizardArgs is WizardRoadArgs ? wizardArgs : null,
+              ),
+            );
+          case Routes.wizardLab:
+            // The fade length is data (open.fadeMs); 800 ms until it is read.
+            final fadeMs =
+                WizardRoadConfig.lastGood?.open.fadeMs ?? 800;
+            return FadeRoute<void>(
+              settings: settings,
+              duration: Duration(milliseconds: fadeMs),
+              builder: (_) => const WizardLabScreen(),
             );
           case Routes.yagaHut:
             return FadeRoute<void>(

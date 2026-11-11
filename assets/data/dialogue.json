@@ -4,7 +4,6 @@
   "crossroads.wizard_sign": "To the Wizard",
   "crossroads.yaga_sign": "To Baba Yaga",
   "crossroads.locked_tooltip": "Opens later…",
-  "wizard.coming_soon": "The Wizard's Workshop — coming soon",
   "placeholder.back_button": "Back",
   "sound.on": "Sound on",
   "sound.off": "Sound off",
@@ -64,6 +63,8 @@
     "road_apprentice_dark": "apprentice_oh",
     "road_apprentice_hut": "apprentice_hm",
     "road_apprentice_inside": "apprentice_oh",
-    "road_apprentice_wizard": "apprentice_hm"
+    "road_apprentice_wizard": "apprentice_hm",
+    "wizard_road_vanished": "apprentice_oh",
+    "wizard_lab_apprentice": "apprentice_oh"
   }
 }

@@ -224,6 +224,8 @@ void main() {
       'road_apprentice_hut': 'apprentice_hm',
       'road_apprentice_inside': 'apprentice_oh',
       'road_apprentice_wizard': 'apprentice_hm',
+      'wizard_road_vanished': 'apprentice_oh',
+      'wizard_lab_apprentice': 'apprentice_oh',
     });
     // Every named file exists.
     final names = [
