@@ -19,6 +19,7 @@ class PathChoice {
   int _routesStarted = 0;
   bool _shortcutOpen = false;
   bool _yagaOnly = false;
+  String _shortcutTarget = yaga;
 
   PathPhase get phase => _phase;
 
@@ -41,20 +42,22 @@ class PathChoice {
     }
   }
 
-  /// The helpers are done: the Baba Yaga sign opens the shortcut.
-  /// With [yagaOnly] the Wizard sign and the centre pumpkin stay dead.
-  void openShortcut({bool yagaOnly = false}) {
+  /// The helpers are done: the sign named by [target] (Baba Yaga by default)
+  /// opens the shortcut. With [yagaOnly] every other sign and the centre
+  /// pumpkin stay dead.
+  void openShortcut({bool yagaOnly = false, String target = yaga}) {
     if (_phase != PathPhase.helping) return;
     _phase = PathPhase.waiting;
     _shortcutOpen = true;
     _yagaOnly = yagaOnly;
+    _shortcutTarget = target;
   }
 
   /// A tap on a sign or on the centre sign.
   PathTapResult tap(String id) {
     if (_phase != PathPhase.waiting) return PathTapResult.ignored;
     if (_shortcutOpen) {
-      if (id == yaga) {
+      if (id == _shortcutTarget) {
         _chosen = id;
         _phase = PathPhase.leaving;
         _routesStarted++;
