@@ -1,0 +1,513 @@
+// The greeting is a chain of awaits; every one is followed by a `_go` check
+// (mounted and not disposed) before `context` or `setState` is used again.
+// ignore_for_file: use_build_context_synchronously
+
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' hide Text;
+
+import '../data/scene_data.dart';
+import '../data/story_data.dart';
+import '../data/wizard_road_config.dart';
+import '../data/wizard_road_texts.dart';
+import '../game/frame_cache.dart';
+import '../game/lab_plans.dart';
+import '../game/voice_service.dart';
+import '../widgets/book_button.dart';
+import '../widgets/glow_mist.dart';
+import '../widgets/hut_inside_effects.dart' show coverPoint;
+import '../widgets/lab_life.dart';
+import '../widgets/placeholder_asset.dart';
+import '../widgets/story_bubble.dart';
+import '../widgets/top_bar.dart';
+import '../widgets/tr_text.dart';
+
+/// Text keys of the lines and the hint (the texts are in the config file).
+abstract class _Key {
+  static const String dragHint = 'drag_hint';
+  static const String wizardLine = 'lab_wizard';
+  static const String apprenticeLine = 'lab_apprentice';
+  // Dialogue ids: voice sound, rim colour and the apprentice's line sound.
+  static const String wizardSpeaker = 'wizard';
+  static const String playerSpeaker = 'player';
+  static const String apprenticeSound = 'wizard_lab_apprentice';
+}
+
+/// Rim colour of the Wizard's bubble (dialogue rules: the Wizard is blue).
+const Color _wizardBlue = Color(0xFF5B8CFF);
+
+/// Width / height of the stand-in box when the Wizard picture is missing.
+const double _placeholderAspect = 0.5;
+
+/// Where the Wizard's head is, as a fraction of his height from his feet.
+const double _headAt = 0.85;
+
+class _LabBubble {
+  _LabBubble(this.id, this.text, this.done,
+      {required this.speaker, this.lineKey, this.wizard = false});
+  final int id;
+  final String text;
+  final Completer<void> done;
+  final String speaker;
+  final String? lineKey;
+
+  /// The Wizard's bubble follows him as the picture is panned.
+  final bool wizard;
+}
+
+/// The inside of the Wizard's laboratory: a wide picture covering the screen
+/// that the player drags to look around, the Wizard stepping out of a glowing
+/// mist to greet the apprentice, and the decorative [LabLife]. Nothing here
+/// navigates by itself; the Top_Bar is the only control.
+///
+/// Mirrors the Yaga hut: `Alignment(2 * pos - 1, 0)` is the view, the pan is
+/// clamped to 0..1, and the hint fades by itself or at the first drag.
+class WizardLabScreen extends StatefulWidget {
+  const WizardLabScreen({
+    super.key,
+    @visibleForTesting this.config,
+    @visibleForTesting this.random,
+  });
+
+  /// Tests pass the config so nothing is read from the asset bundle.
+  final WizardRoadConfig? config;
+
+  /// Tests pass a seeded [math.Random] for the lab life.
+  final math.Random? random;
+
+  @override
+  State<WizardLabScreen> createState() => _WizardLabScreenState();
+}
+
+class _WizardLabScreenState extends State<WizardLabScreen>
+    with TickerProviderStateMixin {
+  static const Color _dark = Color(0xFF0B0907);
+
+  /// Below this many pixels of hidden picture there is nothing to look at.
+  static const double _minRange = 8;
+
+  /// The pan clock runs this long; one visit never gets near it.
+  static const int _panTotalMs = 3600 * 1000;
+
+  late final AnimationController _intro; // mist and Wizard, once
+  late final AnimationController _swirl; // mist swirl, looping
+  late final AnimationController _panClock; // automatic look-around
+
+  WizardRoadConfig? _cfg;
+  late final math.Random _random = widget.random ?? math.Random();
+  LabLifePlan? _plan;
+  LabIntroTimeline? _timeline;
+
+  /// Where the view is: 0 = left edge of the picture, 1 = right edge.
+  final ValueNotifier<double> _pos = ValueNotifier<double>(0.5);
+  Size _screen = const Size(1, 1);
+  bool _started = false;
+  bool _alive = true;
+  bool _dragged = false; // the player took over: no more automatic pan
+  bool _hintOn = false;
+  double _wizardAspect = _placeholderAspect;
+
+  // Panning on its own (portrait screens only).
+  double _glideFrom = 0;
+  int _glideMs = 0;
+  LabPan? _pan;
+
+  final List<_LabBubble> _bubbles = [];
+  int _bubbleId = 0;
+  final Set<Timer> _timers = {};
+
+  bool get _go => mounted && _alive;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+    _panClock = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: _panTotalMs))
+      ..addListener(_panTick);
+    _cfg = widget.config ?? WizardRoadConfig.lastGood;
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    try {
+      await StoryData.instance.load();
+      await VoiceService.instance.load();
+      final cfg = _cfg ?? (await WizardRoadConfig.load()).config;
+      if (!_go) return;
+      setState(() => _cfg = cfg);
+    } catch (_) {
+      // Without the config the screen stays a dark room with the top bar.
+    }
+  }
+
+  @override
+  void dispose() {
+    _alive = false;
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _timers.clear();
+    _intro.dispose();
+    _swirl.dispose();
+    _panClock.dispose();
+    _pos.dispose();
+    // The ghost frames are big; the next screen does not need them.
+    evictFrames(kGhostFrames);
+    super.dispose();
+  }
+
+  Future<void> _wait(int ms) {
+    final c = Completer<void>();
+    late final Timer t;
+    t = Timer(Duration(milliseconds: math.max(0, ms)), () {
+      _timers.remove(t);
+      c.complete();
+    });
+    _timers.add(t);
+    return c.future;
+  }
+
+  String _text(String key) => WizardRoadTexts.resolve(key, config: _cfg);
+
+  /// Width of the picture that does not fit the screen, in pixels.
+  double _rangeFor(Size size, WizardRoadConfig cfg) =>
+      math.max(0.0, size.height * cfg.lab.imageAspect - size.width);
+
+  // ── Start ─────────────────────────────────────────────────────────────────
+
+  void _begin(WizardRoadConfig cfg) {
+    if (_started || !_go) return;
+    _started = true;
+    final lab = cfg.lab;
+    _pos.value = lab.pan.startX;
+    _plan = LabLifePlan.make(_random, lab.life);
+    _timeline = LabIntroTimeline(
+      mistInMs: lab.intro.mistInMs,
+      wizardFadeMs: lab.intro.wizardFadeMs,
+      mistThinMs: lab.intro.mistThinMs,
+    );
+    _pan = LabPan(
+      a: lab.pan.windowX,
+      b: lab.pan.cauldronX,
+      speedPerSec: lab.pan.speedPerSec,
+      pauseMs: lab.pan.pauseMs,
+    );
+    _resolveWizardSize(lab.wizard.image);
+    final range = _rangeFor(_screen, cfg);
+    if (range > _minRange) {
+      setState(() => _hintOn = true);
+      unawaited(_wait(lab.hintMs).then((_) {
+        if (_go && _hintOn) setState(() => _hintOn = false);
+      }));
+    }
+    if (!lab.pan.startAfterGreeting) _startPan(cfg);
+    unawaited(_greet(cfg));
+  }
+
+  /// Learns the Wizard's width / height so his bubble can keep off him.
+  void _resolveWizardSize(String path) {
+    final stream = AssetImage(path).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener l;
+    l = ImageStreamListener((info, _) {
+      if (_go && info.image.height > 0) {
+        _wizardAspect = info.image.width / info.image.height;
+      }
+      stream.removeListener(l);
+    }, onError: (_, __) => stream.removeListener(l));
+    stream.addListener(l);
+  }
+
+  // ── The greeting ──────────────────────────────────────────────────────────
+
+  /// Mist, then the Wizard, then his line, then the apprentice's. Strictly one
+  /// after the other, so two voices never overlap. With the sound off the
+  /// same timings run.
+  Future<void> _greet(WizardRoadConfig cfg) async {
+    final tl = _timeline!;
+    _intro.duration = Duration(milliseconds: math.max(1, tl.endMs));
+    _intro.forward(from: 0);
+    _swirl.repeat();
+    await _wait(tl.bubbleStartMs);
+    if (!_go) return;
+    await _say(_Key.wizardLine, _Key.wizardSpeaker, wizard: true);
+    if (!_go) return;
+    await _say(_Key.apprenticeLine, _Key.playerSpeaker,
+        lineKey: _Key.apprenticeSound);
+    if (!_go) return;
+    // The mist is thinner than the bubbles are long, but make sure.
+    final left = tl.endMs - (_intro.value * tl.endMs).round();
+    if (left > 0) await _wait(left);
+    if (!_go) return;
+    if (cfg.lab.pan.startAfterGreeting) _startPan(cfg);
+  }
+
+  /// Shows one bubble and waits until it is done or skipped.
+  Future<void> _say(String textKey, String speaker,
+      {String? lineKey, bool wizard = false}) async {
+    if (!_go) return;
+    final done = Completer<void>();
+    final req = _LabBubble(++_bubbleId, _text(textKey), done,
+        speaker: speaker, lineKey: lineKey, wizard: wizard);
+    setState(() => _bubbles.add(req));
+    await done.future;
+    if (_go) await _wait(150);
+  }
+
+  void _bubbleClosed(_LabBubble req) {
+    if (!mounted || !_bubbles.any((b) => b.id == req.id)) return;
+    setState(() => _bubbles.removeWhere((b) => b.id == req.id));
+    if (!req.done.isCompleted) req.done.complete();
+  }
+
+  // ── Pan and drag ──────────────────────────────────────────────────────────
+
+  /// Starts the look-around between the window and the cauldron, on screens
+  /// narrower than they are tall, until the player drags.
+  void _startPan(WizardRoadConfig cfg) {
+    if (!_go || _dragged || _panClock.isAnimating) return;
+    if (_screen.width / _screen.height >= 1.0) return;
+    if (_rangeFor(_screen, cfg) <= _minRange) return;
+    final pan = cfg.lab.pan;
+    _glideFrom = _pos.value;
+    _glideMs = ((pan.windowX - _glideFrom).abs() / pan.speedPerSec * 1000).round();
+    _panClock.forward(from: 0);
+  }
+
+  void _panTick() {
+    final pan = _pan;
+    if (pan == null || _dragged) return;
+    final ms = (_panClock.value * _panTotalMs).round();
+    if (ms < _glideMs) {
+      // First go to the window at the pan speed, then back and forth.
+      _pos.value = _glideFrom + (pan.a - _glideFrom) * (ms / _glideMs);
+    } else {
+      _pos.value = pan.positionAt(ms - _glideMs);
+    }
+  }
+
+  void _dragStart(DragStartDetails _) {
+    // The player takes over: the pan stops for good and the hint goes.
+    _dragged = true;
+    _panClock.stop();
+    if (_hintOn) setState(() => _hintOn = false);
+  }
+
+  void _dragUpdate(DragUpdateDetails d, double range) {
+    if (range <= _minRange) return;
+    _pos.value = LabPan.dragged(_pos.value, d.delta.dx, range);
+  }
+
+  // ── Geometry ──────────────────────────────────────────────────────────────
+
+  Alignment _alignment(double pos, double range) =>
+      Alignment(range <= _minRange ? 0 : 2 * pos - 1, 0);
+
+  /// The Wizard's feet, his height and his box on screen for [pos].
+  ({Offset foot, double height, Rect rect}) _wizardBox(
+      Size size, WizardRoadConfig cfg, double pos) {
+    final lab = cfg.lab;
+    final a = _alignment(pos, _rangeFor(size, cfg));
+    final foot = coverPoint(size, lab.imageAspect, a, lab.wizard.anchor);
+    final pictureH = math.max(size.width, size.height * lab.imageAspect) /
+        lab.imageAspect;
+    final h = lab.wizard.heightFraction * pictureH;
+    final w = h * _wizardAspect;
+    return (
+      foot: foot,
+      height: h,
+      rect: Rect.fromLTWH(foot.dx - w / 2, foot.dy - h, w, h),
+    );
+  }
+
+  // ── Build ─────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = _cfg;
+    return Scaffold(
+      backgroundColor: _dark,
+      body: LayoutBuilder(builder: (context, box) {
+        final size = Size(box.maxWidth, box.maxHeight);
+        _screen = size;
+        if (cfg != null && !_started) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _begin(cfg));
+        }
+        final started = cfg != null && _started;
+        return Stack(fit: StackFit.expand, children: [
+          const ColoredBox(color: _dark),
+          if (cfg != null) _scene(cfg, size, started),
+          if (cfg != null) _hint(cfg),
+          if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
+          // Last, so nothing covers the controls.
+          const TopBar(bookButton: BookButton()),
+        ]);
+      }),
+    );
+  }
+
+  Widget _scene(WizardRoadConfig cfg, Size size, bool started) {
+    final range = _rangeFor(size, cfg);
+    final lab = cfg.lab;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: _dragStart,
+      onHorizontalDragUpdate: (d) => _dragUpdate(d, range),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _pos,
+        builder: (_, pos, __) {
+          final a = _alignment(pos, range);
+          return Stack(fit: StackFit.expand, children: [
+            Image.asset(
+              lab.backdrop,
+              key: const Key('lab_picture'),
+              fit: BoxFit.cover,
+              alignment: a,
+              width: double.infinity,
+              height: double.infinity,
+              errorBuilder: (_, __, ___) => PlaceholderWidget(
+                  key: const Key('lab_picture_placeholder'),
+                  label: lab.backdrop.split('/').last,
+                  color: const Color(0xFF1B2140)),
+            ),
+            if (started && _plan != null)
+              LabLife(
+                key: const Key('lab_life'),
+                config: lab,
+                plan: _plan!,
+                pos: _pos,
+              ),
+            if (started) _mist(cfg, size, a),
+            if (started) _wizard(cfg, size, pos),
+          ]);
+        },
+      ),
+    );
+  }
+
+  /// The glowing mist on the rug; it thins away once the Wizard has appeared.
+  Widget _mist(WizardRoadConfig cfg, Size size, Alignment a) {
+    final lab = cfg.lab;
+    final tl = _timeline!;
+    final pictureH = math.max(size.width, size.height * lab.imageAspect) /
+        lab.imageAspect;
+    final d = lab.mist.size * pictureH;
+    final c = coverPoint(size, lab.imageAspect, a, lab.mist.anchor);
+    return Positioned(
+      left: c.dx - d / 2,
+      top: c.dy - d / 2,
+      width: d,
+      height: d,
+      child: AnimatedBuilder(
+        animation: _intro,
+        builder: (_, __) {
+          final t = (_intro.value * tl.endMs).round();
+          return GlowMist(
+            key: const Key('lab_mist'),
+            progress: _swirl,
+            diameter: d,
+            opacity: tl.mistOpacity(t),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The Wizard, feet on the rug, fading in out of the mist.
+  Widget _wizard(WizardRoadConfig cfg, Size size, double pos) {
+    final tl = _timeline!;
+    final box = _wizardBox(size, cfg, pos);
+    final image = cfg.lab.wizard.image;
+    return Positioned(
+      left: box.foot.dx,
+      top: box.foot.dy,
+      child: FractionalTranslation(
+        translation: const Offset(-0.5, -1),
+        child: IgnorePointer(
+          child: AnimatedBuilder(
+            animation: _intro,
+            builder: (_, child) {
+              final t = (_intro.value * tl.endMs).round();
+              return Opacity(opacity: tl.wizardOpacity(t), child: child);
+            },
+            child: SizedBox(
+              height: box.height,
+              child: Image.asset(
+                image,
+                key: const Key('lab_wizard_sprite'),
+                fit: BoxFit.fitHeight,
+                errorBuilder: (_, __, ___) => PlaceholderWidget(
+                  key: const Key('lab_wizard_placeholder'),
+                  label: image.split('/').last,
+                  color: const Color(0xFF3B4FA0),
+                  width: box.height * _placeholderAspect,
+                  height: box.height,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _hint(WizardRoadConfig cfg) {
+    return IgnorePointer(
+      child: SafeArea(
+        child: Align(
+          alignment: const Alignment(0, -0.7),
+          child: AnimatedOpacity(
+            key: const Key('lab_drag_hint'),
+            opacity: _hintOn ? 1 : 0,
+            duration: const Duration(milliseconds: 500),
+            child: Text(
+              _text(_Key.dragHint),
+              textAlign: TextAlign.center,
+              style: bubbleTextStyle(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Bubbles follow the Wizard as the picture is panned and keep off him.
+  Widget _bubbleLayer(WizardRoadConfig cfg, Size size) {
+    final layout = sceneLayoutFor(size.width / size.height).name;
+    final side = cfg.lab.wizard.bubbleSideFor(layout);
+    return ValueListenableBuilder<double>(
+      valueListenable: _pos,
+      builder: (_, pos, __) {
+        final box = _wizardBox(size, cfg, pos);
+        final head = Offset(
+          (box.foot.dx / size.width).clamp(0.0, 1.0),
+          ((box.foot.dy - box.height * _headAt) / size.height).clamp(0.0, 1.0),
+        );
+        return BubbleStage(
+          entries: [
+            for (final b in _bubbles)
+              BubbleEntry(
+                id: b.id,
+                speaker: b.speaker,
+                lineKey: b.lineKey,
+                text: b.text,
+                anchor: b.wizard
+                    ? SpeakerAnchor(
+                        onImage: false,
+                        x: head.dx,
+                        y: head.dy,
+                        side: side,
+                        color: _wizardBlue,
+                      )
+                    : StoryData.instance.speaker(b.speaker),
+                onDone: () => _bubbleClosed(b),
+              ),
+          ],
+          avoid: (_) => [box.rect],
+        );
+      },
+    );
+  }
+}
