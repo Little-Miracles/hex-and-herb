@@ -1,9 +1,8 @@
-// Rules of the three gate windows without any UI: which gate is right, how a
-// hold fills up, what a wrong gate costs. The screen feeds it elapsed
-// milliseconds, so there is no timer in here.
+// Rules of the three gate windows without any UI: where each gate leads, how
+// a hold fills up, what a wrong gate costs. The screen feeds it elapsed
+// milliseconds, so there is no timer in here. Nothing is random: every gate
+// always leads to its own place (the table comes from the config).
 import 'dart:math';
-
-import 'package:flutter/foundation.dart';
 
 import 'rope_round.dart' show PointsLedger;
 import 'yaga_trip.dart';
@@ -16,34 +15,51 @@ enum HoldEvent { none, stepped, completedRight, completedWrong }
 
 enum GateOutcome { crossroads, yaga }
 
+/// Where a gate leads.
+enum GateDestination { yaga, crossroads, wizard }
+
+/// The mapping of the real game (also the one in `wizard_road.json`).
+const Map<Gate, GateDestination> kDefaultGateMap = {
+  Gate.moon: GateDestination.yaga,
+  Gate.comet: GateDestination.crossroads,
+  Gate.star: GateDestination.wizard,
+};
+
+/// True when [map] sends exactly one gate to each destination.
+bool isValidGateMap(Map<Gate, GateDestination> map) =>
+    map.length == Gate.values.length &&
+    map.values.toSet().length == GateDestination.values.length;
+
 class RoundLogic {
   RoundLogic({
     required this.ledger,
     required this.holdTimeMs,
     required this.percentStep,
-    Random? random,
-    @visibleForTesting GateOutcome? forcedOutcome,
+    Map<Gate, GateDestination> gateMap = kDefaultGateMap,
+    this.hintAfterMisses = 2,
     YagaTrip? trip,
-  })  : _trip = trip ?? YagaTrip(),
-        _random = random ?? Random(),
-        _forcedOutcome = forcedOutcome,
+  })  : assert(isValidGateMap(gateMap)),
+        gateMap = Map.unmodifiable(gateMap),
+        _trip = trip ?? YagaTrip(),
         stepMs = holdTimeMs * percentStep ~/ 100;
 
   final PointsLedger ledger;
   final int holdTimeMs;
   final int percentStep;
 
+  /// Where each gate leads.
+  final Map<Gate, GateDestination> gateMap;
+
+  /// After this many wrong holds on the trip the Star gate is marked.
+  final int hintAfterMisses;
+
   /// Milliseconds one percent step lasts.
   final int stepMs;
 
-  final Random _random;
-  final GateOutcome? _forcedOutcome;
-
-  /// Remembers whether Baba Yaga's hut was already seen on this trip.
+  /// Remembers the hut visit and the misses of this trip.
   final YagaTrip _trip;
 
   GatePhase _phase = GatePhase.idle;
-  Gate? _right;
   Gate? _held;
   int _holdMs = 0;
   int _percent = 0;
@@ -53,24 +69,35 @@ class RoundLogic {
   int roundsCompleted = 0;
   int timeouts = 0;
   int wrongHolds = 0;
-  int outcomeDraws = 0;
   int lastDeducted = 0;
 
   GatePhase get phase => _phase;
 
-  /// The gate that opens the lab; non-null while [phase] is running.
-  Gate? get rightGate => _phase == GatePhase.running ? _right : null;
+  /// The gate that leads to the Wizard; non-null while [phase] is running.
+  Gate? get rightGate => _phase == GatePhase.running ? starGate : null;
+
+  /// The gate that leads to the Wizard (always the same one).
+  Gate get starGate =>
+      gateMap.entries.firstWhere((e) => e.value == GateDestination.wizard).key;
 
   Gate? get held => _held;
 
   /// 0..100, always a multiple of [percentStep].
   int get percent => _percent;
 
-  /// Starts a Round with a freshly drawn right gate (1/3 each, independent of
-  /// earlier Rounds). Does nothing once a Round has finished.
+  /// Wrong holds so far on this trip (kept across visits to the star space).
+  int get tripMisses => _trip.misses;
+
+  /// True when the Star gate should be marked for the player.
+  bool get starHintOn => tripMisses >= hintAfterMisses;
+
+  /// What a wrong hold led to; null before one finished.
+  GateOutcome? get outcome => _outcome;
+
+  /// Starts a Round. Nothing is drawn: the gates are always the same. Does
+  /// nothing once a Round has finished.
   void startRound() {
     if (_phase == GatePhase.opened || _phase == GatePhase.wrongOutcome) return;
-    _right = Gate.values[_random.nextInt(Gate.values.length)];
     _clearHold();
     _phase = GatePhase.running;
     roundsStarted++;
@@ -92,14 +119,22 @@ class RoundLogic {
     final before = _percent;
     if (_holdMs >= holdTimeMs) {
       _percent = 100;
-      final wasRight = _held == _right;
+      final dest = gateMap[_held]!;
       roundsCompleted++;
-      if (wasRight) {
+      if (dest == GateDestination.wizard) {
         _phase = GatePhase.opened;
         return HoldEvent.completedRight;
       }
       _phase = GatePhase.wrongOutcome;
       wrongHolds++;
+      _trip.addMiss();
+      // Baba Yaga's hut happens at most once per trip.
+      if (dest == GateDestination.yaga && !_trip.yagaVisited) {
+        _outcome = GateOutcome.yaga;
+        _trip.markYagaVisited();
+      } else {
+        _outcome = GateOutcome.crossroads;
+      }
       lastDeducted = ledger.deduct(1);
       return HoldEvent.completedWrong;
     }
@@ -119,29 +154,11 @@ class RoundLogic {
     return true;
   }
 
-  /// The candle ran out: no points lost, a new Round starts.
+  /// The candle ran out: no points lost, the Round starts again.
   void timeout() {
     if (_phase != GatePhase.running) return;
     timeouts++;
     startRound();
-  }
-
-  /// Drawn once per wrong hold; later calls return the same answer. Fifty
-  /// fifty until the trip has been at Baba Yaga's; after that always the
-  /// crossroads, so the hut happens at most once per trip.
-  GateOutcome chooseOutcome() {
-    if (_phase != GatePhase.wrongOutcome) return GateOutcome.crossroads;
-    if (_outcome == null) {
-      if (_trip.yagaVisited) {
-        _outcome = GateOutcome.crossroads;
-      } else {
-        _outcome = _forcedOutcome ??
-            (_random.nextBool() ? GateOutcome.yaga : GateOutcome.crossroads);
-      }
-      if (_outcome == GateOutcome.yaga) _trip.markYagaVisited();
-      outcomeDraws = 1;
-    }
-    return _outcome!;
   }
 
   void _clearHold() {

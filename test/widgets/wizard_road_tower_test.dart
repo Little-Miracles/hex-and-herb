@@ -1,28 +1,35 @@
-// Task 7.1 (R15.1): the Wizard's tower. Fade-in, the Wizard's bubble, the four
-// spell cards, the wobble of a wrong card, and the way from the right card
-// through flash, mist, footprints and camera slide to the three gates.
+// The Wizard's road, new order: veil -> footprints -> star space -> castle and
+// spell cards -> blinking door -> lab. The castle is hidden under the veil
+// until the right gate; the door is tappable only after the right words.
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hex_and_herb/data/wizard_road_config.dart';
+import 'package:hex_and_herb/game/round_logic.dart';
 import 'package:hex_and_herb/game/tower_spell_choice.dart';
+import 'package:hex_and_herb/game/wizard_road_order.dart';
+import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/balcony_bats.dart';
+import 'package:hex_and_herb/widgets/castle_veil.dart';
+import 'package:hex_and_herb/widgets/cover_frames.dart';
+import 'package:hex_and_herb/widgets/gate_stage.dart';
 import 'package:hex_and_herb/widgets/glow_mist.dart';
 import 'package:hex_and_herb/widgets/tower_cards.dart';
 
+import '../helpers/paint_probe.dart';
 import '../helpers/wizard_rig.dart';
 
 const String _greeting =
-    "Who's there at my door? Say the magic words, and I'll know if you're a friend!";
+    "Who's there at my door? Read the spell, and I'll know if you're a friend!";
 const Map<TowerCard, String> _cardTexts = {
   TowerCard.right: 'Moon and stars, light the way — a friend has come to stay!',
   TowerCard.wrongHide: 'Moon and stars, hide the way — a stranger came to play!',
   TowerCard.wrongRain: 'Sun and clouds, rain all day — a friend has gone away!',
   TowerCard.wrongClay: 'Moon and stars, fall and sway — turn the tower into clay!',
 };
-const String _vanished = 'He vanished! And the path… turns left!';
 const String _voiceWizard = 'assets/audio/voice_wizard.mp3';
 
 const Size _laptop = Size(1280, 800);
@@ -42,38 +49,238 @@ Future<void> _toCards(WidgetTester tester) async {
       tester, () => _card(TowerCard.right).evaluate().isNotEmpty);
 }
 
+/// The real config, read without touching the voice queue.
+Future<WizardRoadConfig> _loadConfig(WidgetTester tester) async {
+  final result = await tester
+      .runAsync(() => WizardRoadConfig.load(reload: true, source: null));
+  return result!.config!;
+}
+
+Finder get _veil => find.byKey(const Key('wizard_veil'));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('fade-in shows only the picture, then the Wizard speaks',
+  test('the order of the stages is pinned', () {
+    expect(kWizardStageOrder, [
+      WizardStage.veil,
+      WizardStage.footprints,
+      WizardStage.starSpace,
+      WizardStage.castle,
+      WizardStage.door,
+      WizardStage.lab,
+    ]);
+    expect(nextWizardStage(WizardStage.veil), WizardStage.footprints);
+    expect(nextWizardStage(WizardStage.starSpace), WizardStage.castle);
+    expect(nextWizardStage(WizardStage.door), WizardStage.lab);
+    expect(nextWizardStage(WizardStage.lab), isNull);
+    // The side branches are not part of the normal visit.
+    expect(kWizardStageOrder, isNot(contains(WizardStage.wrongRun)));
+    expect(kWizardStageOrder, isNot(contains(WizardStage.yagaOutcome)));
+  });
+
+  test('the castle is visible only from the castle stage on', () {
+    for (final st in [
+      WizardStage.veil,
+      WizardStage.footprints,
+      WizardStage.starSpace,
+    ]) {
+      expect(castleVisibleIn(st), isFalse, reason: st.name);
+    }
+    for (final st in [WizardStage.castle, WizardStage.door, WizardStage.lab]) {
+      expect(castleVisibleIn(st), isTrue, reason: st.name);
+    }
+  });
+
+  test('the door is tappable only in the door stage after the right words', () {
+    for (final st in WizardStage.values) {
+      expect(doorTappable(st, wordsRight: false), isFalse, reason: st.name);
+      expect(doorTappable(st, wordsRight: true), st == WizardStage.door,
+          reason: st.name);
+    }
+  });
+
+  testWidgets('the veil covers the whole castle on every screen shape',
+      (tester) async {
+    final veil = (await _loadConfig(tester)).tower.veil;
+    // Points of the castle in the picture: spires, balcony, wings, door.
+    const castle = [
+      Offset(0.65, 0.04), Offset(0.62, 0.27), Offset(0.60, 0.47),
+      Offset(0.41, 0.55), Offset(0.88, 0.50), Offset(0.50, 0.20),
+      Offset(0.80, 0.15), Offset(0.45, 0.40), Offset(0.86, 0.40),
+    ];
+    for (final size in const [Size(1280, 800), Size(390, 844), Size(844, 390)]) {
+      final map = CoverMapper(size);
+      final c = map.toScreen(veil.anchor.x, veil.anchor.y);
+      final box = Size(veil.width * map.side, veil.height * map.side);
+      final topLeft = c - Offset(box.width / 2, box.height / 2);
+      for (final phase in [0.0, 0.3, 0.6, 0.9]) {
+        final px = await paintToPixels(
+            tester,
+            CastleVeilPainter(
+              spin: AlwaysStoppedAnimation<double>(phase),
+              pull: kAlwaysDismissedAnimation,
+              blow: kAlwaysDismissedAnimation,
+              sparkles: veil.sparkles,
+            ),
+            box);
+        for (final p in castle) {
+          final at = map.toScreen(p.dx, p.dy) - topLeft;
+          final x = at.dx.round().clamp(0, px.width - 1);
+          final y = at.dy.round().clamp(0, px.height - 1);
+          expect(at.dx >= 0 && at.dy >= 0 && at.dx < box.width && at.dy < box.height,
+              isTrue,
+              reason: '$p outside the veil at $size');
+          expect(px.rgba[(y * px.width + x) * 4 + 3], 255,
+              reason: '$p shows through at $size, phase $phase');
+        }
+      }
+    }
+  });
+
+  testWidgets('the veil blows away: it gets thinner as blow grows',
+      (tester) async {
+    final veil = (await _loadConfig(tester)).tower.veil;
+    const box = Size(400, 300);
+    var last = 256;
+    for (final blow in [0.0, 0.3, 0.6, 0.9]) {
+      final px = await paintToPixels(
+          tester,
+          CastleVeilPainter(
+            spin: const AlwaysStoppedAnimation<double>(0.2),
+            pull: kAlwaysDismissedAnimation,
+            blow: AlwaysStoppedAnimation<double>(blow),
+            sparkles: veil.sparkles,
+          ),
+          box);
+      final a = px.rgba[(150 * px.width + 200) * 4 + 3];
+      expect(a, lessThanOrEqualTo(last));
+      last = a;
+    }
+    expect(last, lessThan(60));
+  });
+
+  testWidgets('road start: veil, no castle life, no bubble, footprints follow',
       (tester) async {
     final rig = await pumpWizard(tester, _laptop);
-    await tester.pump(const Duration(milliseconds: 16)); // the fade starts
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 500));
-    final fade = tester.widget<FadeTransition>(
-        find.descendant(
-            of: find.byKey(const Key('wizard_tower')),
-            matching: find.byType(FadeTransition)).first);
-    expect(fade.opacity.value, inExclusiveRange(0.0, 1.0));
+    expect(_veil, findsOneWidget);
+    expect(find.byType(BalconyBats), findsNothing);
     expect(bubbleEntries(tester), isEmpty);
     expect(_card(TowerCard.right), findsNothing);
-    expect(find.byType(BalconyBats), findsNothing,
-        reason: 'nothing but the picture until the fade has ended');
+    expect(castleDoor(), findsNothing);
 
-    await pumpFor(tester, rig.cfg.tower.fadeInMs, step: 50);
-    await tester.pump(const Duration(milliseconds: 200));
+    // Footprints come one by one; taps change nothing.
+    await pumpUntil(
+        tester,
+        () => find.byKey(const Key('wizard_footprints')).evaluate().isNotEmpty,
+        4000,
+        step: 50);
+    expect(rig.soundCount('footsteps'), 1);
+    await tester.tapAt(const Offset(640, 300));
+    await pumpFor(tester, rig.cfg.tower.footprints.intervalMs * 2);
+    expect(rig.soundCount('footsteps'), 1);
+    expect(_veil, findsOneWidget);
+    expect(bubbleEntries(tester), isEmpty, reason: 'nobody speaks on the road');
+    expect(find.byType(BalconyBats), findsNothing);
+    await leaveWizard(tester);
+  });
+
+  testWidgets('the veil pulls the player into the star space with three gates',
+      (tester) async {
+    final rig = await pumpWizard(tester, _laptop, points: 4);
+    await pumpUntil(tester, () => gateWindows().evaluate().isNotEmpty, 12000,
+        step: 50);
+    await pumpFor(tester, 1500);
+    expect(gateWindows(), findsNWidgets(3));
+    expect(rig.soundCount('academy_chimes'), 1);
+    expect(rig.ledger.score, 4);
+    expect(_card(TowerCard.right), findsNothing, reason: 'cards wait for the gate');
+    expect(bubbleEntries(tester), isEmpty);
+    await leaveWizard(tester);
+  });
+
+  testWidgets(
+      'right gate: castle opens, Wizard asks, cards, right words, door, lab',
+      (tester) async {
+    final rig = await pumpWizard(tester, _laptop);
+    await pumpUntil(tester, () => gateWindows().evaluate().isNotEmpty, 12000,
+        step: 50);
+    await pumpFor(tester, 1500);
+    expect(_veil, findsNothing, reason: 'the castle is hidden: the star space');
+
+    final g = await tester.startGesture(
+        tester.getCenter(find.byKey(GateStage.hitKey(Gate.star.index))));
+    await pumpFor(tester, 2400, step: 50);
+    await g.up();
+
+    // The coloured light fades, the castle appears, the veil blows away.
+    await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 8000,
+        step: 50);
+    expect(_veil, findsNothing);
+    expect(find.byType(BalconyBats), findsOneWidget);
     final entries = bubbleEntries(tester);
-    expect(entries, hasLength(1));
     expect(entries.single.speaker, 'wizard');
     expect(entries.single.text, _greeting);
+    expect(entries.single.anchor.faceW, greaterThan(0));
+    expect(entries.single.anchor.faceH, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(rig.voice.plays.where((p) => p == _voiceWizard), hasLength(1));
-    expect(_card(TowerCard.right), findsNothing, reason: 'cards wait for the bubble');
+    expect(castleDoor(), findsNothing, reason: 'no door before the words');
+
+    await _toCards(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    // A wrong card does not open the door.
+    await tester.tap(_card(TowerCard.wrongHide));
+    await pumpFor(tester, 800, step: 50);
+    expect(castleDoor(), findsNothing);
+    expect(rig.ledger.score, 10);
+
+    // The right words: pop, the Wizard hides, the door blinks.
+    await tester.tap(_card(TowerCard.right), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(WindowFlash), findsOneWidget);
+    expect(castleDoor(), findsNothing, reason: 'not yet: the pop goes first');
+    await pumpUntil(tester, () => castleDoor().evaluate().isNotEmpty, 3000,
+        step: 50);
+    expect(castleDoor(), findsOneWidget);
+    expect(find.byKey(const Key('wizard_puff')), findsOneWidget);
+    // Under the puff the tower with an empty balcony fades in: the Wizard
+    // is really gone, not just covered.
+    expect(find.byKey(const Key('wizard_tower_background_empty')),
+        findsOneWidget);
+    expect(_card(TowerCard.right), findsNothing);
+    final size = tester.getSize(castleDoor());
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(44));
+
+    // Tap the door: the lab.
+    await tester.tap(castleDoor());
+    await pumpUntil(
+        tester, () => find.byType(WizardLabScreen).evaluate().isNotEmpty, 8000,
+        step: 100);
+    expect(rig.routes.names, contains(kLabRoute));
+    expect(find.byType(WizardLabScreen), findsOneWidget);
+    await leaveWizard(tester);
+  });
+
+  testWidgets('debug jump: castle opened, the Wizard asks, spell cards',
+      (tester) async {
+    await pumpWizard(tester, _laptop, startAtCastle: true);
+    await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 3000,
+        step: 50);
+    expect(_veil, findsNothing);
+    expect(gateWindows(), findsNothing);
+    expect(bubbleEntries(tester).single.text, _greeting);
+    await _toCards(tester);
+    expect(_card(TowerCard.right), findsOneWidget);
     await leaveWizard(tester);
   });
 
   testWidgets('four cards in a shuffled order with the four exact texts',
       (tester) async {
-    await pumpWizard(tester, _laptop);
+    await pumpWizard(tester, _laptop, startAtCastle: true);
     await _toCards(tester);
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -103,7 +310,7 @@ void main() {
 
   testWidgets('a wrong card wobbles 600 ms; the score and the cards stay',
       (tester) async {
-    final rig = await pumpWizard(tester, _laptop, points: 7);
+    final rig = await pumpWizard(tester, _laptop, points: 7, startAtCastle: true);
     await _toCards(tester);
     await tester.pump(const Duration(milliseconds: 100));
     final before = {
@@ -157,53 +364,10 @@ void main() {
     expect(int.parse(m.group(1)!), 600);
   });
 
-  testWidgets(
-      'the right card: flash, mist, apprentice, footprints, slide, three gates',
-      (tester) async {
-    final rig = await pumpWizard(tester, _laptop, points: 4);
-    await _toCards(tester);
-    await tester.pump(const Duration(milliseconds: 100));
-
-    await tester.tap(_card(TowerCard.right), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(rig.soundCount('veil_shimmer'), 1);
-    expect(find.byType(WindowFlash), findsOneWidget);
-
-    // Other cards take no more taps.
-    await tester.tap(_card(TowerCard.wrongHide), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(rig.soundCount('spell_wrong'), 0);
-
-    // The flash ends; the mist comes and stays; the cards are gone.
-    await tester.pump(Duration(milliseconds: rig.cfg.tower.window.flashMs + 100));
-    expect(find.byType(WindowFlash), findsNothing);
-    expect(find.byType(GlowMist), findsOneWidget);
-    expect(_card(TowerCard.right), findsNothing);
-
-    // The apprentice says his line (voice `apprentice_oh` is a line sound).
-    await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 3000);
-    final line = bubbleEntries(tester).single;
-    expect(line.speaker, 'player');
-    expect(line.lineKey, 'wizard_road_vanished');
-    expect(line.text, _vanished);
-    await tester.pump(const Duration(milliseconds: 100)); // voice starts after the frame
-    expect(rig.voice.plays, contains('assets/audio/apprentice_oh.mp3'));
-
-    // Footprints appear one by one; taps do not skip them.
-    await tapThroughUntil(
-        tester, () => find.byKey(const Key('wizard_footprints')).evaluate().isNotEmpty);
-    expect(rig.soundCount('footsteps'), 1);
-    await tester.tapAt(const Offset(600, 400));
-    await pumpFor(tester, rig.cfg.tower.footprints.intervalMs * 2);
-    expect(rig.soundCount('footsteps'), 1);
-    expect(find.byType(GlowMist), findsOneWidget);
-
-    // The camera slides and the star space opens with exactly three gates.
-    await pumpUntil(tester, () => gateWindows().evaluate().isNotEmpty, 8000);
-    await pumpFor(tester, 1500);
-    expect(gateWindows(), findsNWidgets(3));
-    expect(rig.soundCount('academy_chimes'), 1);
-    expect(rig.ledger.score, 4);
-    await leaveWizard(tester);
+  test('the road config pins the veil, the door and the face', () {
+    final text =
+        File('assets/data/scenes/wizard_road.json').readAsStringSync();
+    expect(text, contains('"veil"'));
+    expect(text, isNot(contains('"mist": { "anchor": [0.62')));
   });
 }

@@ -9,6 +9,7 @@
     "keeper":        { "space": "image",  "x": 0.72, "y": 0.32, "side": "right",  "color": "0xFF7DBE5A", "face": [0.16, 0.20] },
     "dragon_road":   { "space": "image",  "x": 0.41, "y": 0.43, "side": "left",   "color": "0xFFA97BEA", "face": [0.16, 0.20] },
     "keeper_road":   { "space": "image",  "x": 0.68, "y": 0.42, "side": "right",  "color": "0xFF7DBE5A", "face": [0.16, 0.20] },
+    "yaga_hut":      { "space": "screen", "x": 0.04, "y": 0.50, "side": "right",  "color": "0xFFE5534B" },
     "keeper_close":  { "space": "screen", "x": 1.00, "y": 0.30, "side": "left",   "color": "0xFF7DBE5A", "face": [0.10, 0.20] }
   }
 }

@@ -21,24 +21,36 @@ abstract class PointsLedger {
   int deduct(int amount);
 }
 
+/// Where each creature leads. No roulette: the same creature always leads to
+/// the same place, in every round and every game (the author's rule). The
+/// spider knows Baba Yaga's hut (a web hangs in her corner), the bat knows the
+/// Wizard's road (bats live in his lab), the ghost leads back to the
+/// crossroads (where the ghosts gather).
+const Creature kHutCreature = Creature.spider;
+const Map<Creature, WrongOutcome> kWrongRoutes = {
+  Creature.bat: WrongOutcome.wizardRoad,
+  Creature.ghost: WrongOutcome.crossroads,
+};
+
 /// Rules of the rope game without any UI: which creature is right, what a
 /// pull does, and what a wrong pull or the Wizard costs.
 class RopeRound {
   RopeRound({
     required this.ledger,
     required this.pullDistance,
+    // Kept so callers need not change; the routes are fixed now.
     Random? random,
-  }) : _random = random ?? Random();
+  });
 
   final PointsLedger ledger;
 
   /// Same unit as the drag passed to [drag].
   final double pullDistance;
-  final Random _random;
 
   RoundPhase _phase = RoundPhase.idle;
   Creature? _right;
   Creature? _held;
+  Creature? _lastWrong;
   int _round = 0;
   int _gladeSignals = 0;
   int _wrongPulls = 0;
@@ -56,10 +68,10 @@ class RopeRound {
   int get wrongPulls => _wrongPulls;
   int get timeouts => _timeouts;
 
-  /// Begins a round with a uniformly random right creature.
+  /// Begins a round. The right creature is always [kHutCreature].
   void startRound() {
     if (_gladeSignals > 0) return;
-    _right = Creature.values[_random.nextInt(Creature.values.length)];
+    _right = kHutCreature;
     _held = null;
     _phase = RoundPhase.running;
     _round++;
@@ -84,6 +96,7 @@ class RopeRound {
       return PullResult.right;
     }
     _phase = RoundPhase.wrongPending;
+    _lastWrong = c;
     _wrongPulls++;
     ledger.deduct(1);
     return PullResult.wrong;
@@ -104,17 +117,17 @@ class RopeRound {
     startRound();
   }
 
-  /// Back to the crossroads or onto the Wizard's road, 50/50.
+  /// Where the wrong creature just pulled leads: always the same place for
+  /// the same creature ([kWrongRoutes]).
   WrongOutcome chooseWrongOutcome() {
     if (_phase != RoundPhase.wrongPending) {
       return WrongOutcome.crossroads;
     }
-    if (_random.nextBool()) {
-      _phase = RoundPhase.idle;
-      return WrongOutcome.crossroads;
-    }
-    _phase = RoundPhase.wizardMenu;
-    return WrongOutcome.wizardRoad;
+    final route = kWrongRoutes[_lastWrong] ?? WrongOutcome.crossroads;
+    _phase = route == WrongOutcome.crossroads
+        ? RoundPhase.idle
+        : RoundPhase.wizardMenu;
+    return route;
   }
 
   /// One of the three buttons on the Wizard's road. No points change here.

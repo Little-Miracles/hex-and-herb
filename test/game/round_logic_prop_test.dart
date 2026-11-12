@@ -2,16 +2,18 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hex_and_herb/game/round_logic.dart';
+import 'package:hex_and_herb/game/yaga_trip.dart';
 
 import '../helpers/memory_ledger.dart';
 import '../helpers/prop_test.dart';
 
-RoundLogic _logic(Random r, {int score = 0, int holdMs = 2000, int step = 10}) {
+RoundLogic _logic(Random r,
+    {int score = 0, int holdMs = 2000, int step = 10, YagaTrip? trip}) {
   return RoundLogic(
     ledger: MemoryLedger(score),
     holdTimeMs: holdMs,
     percentStep: step,
-    random: Random(r.nextInt(1 << 30)),
+    trip: trip,
   );
 }
 
@@ -49,62 +51,104 @@ void _randomEvent(RoundLogic l, Gen g) {
 }
 
 void main() {
-  // Feature: wizard-road, Property 1: The Right_Window is uniform over Rounds
-  propTest('P1 right window is uniform over rounds', (r) {
-    final l = _logic(r);
-    const rounds = 3000;
-    final wins = List<int>.filled(3, 0);
-    final seq = <int>[];
-    for (var i = 0; i < rounds; i++) {
+  // Fixed gates, Property 1: each gate always leads to its own place, for any
+  // order of holds on one trip.
+  propTest('P1 fixed gates: star opens, moon hut once, comet crossroads', (r) {
+    final g = Gen(r);
+    final trip = YagaTrip();
+    final ledger = MemoryLedger(100);
+    var yagaSeen = 0;
+    var wrong = 0;
+    final n = g.intInRange(1, 40);
+    for (var i = 0; i < n; i++) {
+      final l = RoundLogic(
+          ledger: ledger, holdTimeMs: 2000, percentStep: 10, trip: trip);
       l.startRound();
-      final w = l.rightGate!.index;
-      wins[w]++;
-      seq.add(w);
-    }
-    for (final c in wins) {
-      expect(c / rounds, inInclusiveRange(0.28, 0.39));
-    }
-    // Every gate wins in every window of 100 consecutive Rounds.
-    final inWindow = List<int>.filled(3, 0);
-    for (var i = 0; i < rounds; i++) {
-      inWindow[seq[i]]++;
-      if (i >= 100) inWindow[seq[i - 100]]--;
-      if (i >= 99) {
-        expect(inWindow.every((c) => c > 0), isTrue, reason: 'window ending $i');
+      // Candle timeouts and early releases change nothing.
+      for (var k = g.intInRange(0, 3); k > 0; k--) {
+        if (g.boolean()) {
+          l.timeout();
+        } else {
+          l.press(g.pick(Gate.values));
+          l.tick(g.intInRange(0, 1900));
+          l.release();
+        }
       }
+      expect(l.rightGate, Gate.star);
+      final gate = g.pick(Gate.values);
+      final before = ledger.score;
+      l.press(gate);
+      final ev = l.tick(2000);
+      switch (gate) {
+        case Gate.star:
+          expect(ev, HoldEvent.completedRight);
+          expect(l.phase, GatePhase.opened);
+          expect(ledger.score, before);
+        case Gate.comet:
+          expect(ev, HoldEvent.completedWrong);
+          expect(l.outcome, GateOutcome.crossroads);
+          expect(ledger.score, before - 1);
+          wrong++;
+        case Gate.moon:
+          expect(ev, HoldEvent.completedWrong);
+          final first = yagaSeen == 0;
+          expect(l.outcome, first ? GateOutcome.yaga : GateOutcome.crossroads);
+          if (first) yagaSeen++;
+          expect(ledger.score, before - 1);
+          wrong++;
+      }
+      expect(trip.misses, wrong);
+      expect(trip.yagaVisited, yagaSeen == 1);
     }
-  }, iterations: 20);
+  });
 
-  // Feature: wizard-road, Property 2: Each Round has exactly one Right_Window, chosen independently
-  propTest('P2 one right window per round, independent of the last', (r) {
+  // Fixed gates, Property 2: the Star gate is the same in every Round.
+  propTest('P2 the star gate is the same in every round', (r) {
     final g = Gen(r);
     final l = _logic(r);
     l.startRound();
     for (var i = 0; i < 200; i++) {
       _randomEvent(l, g);
       if (l.phase == GatePhase.running) {
-        expect(l.rightGate, isNotNull);
+        expect(l.rightGate, Gate.star);
       } else {
         expect(l.rightGate, isNull);
       }
-      if (l.phase != GatePhase.running) l.startRound(); // no-op when closed
       if (l.phase != GatePhase.running) break;
     }
-    final l2 = _logic(r);
-    l2.startRound();
-    var repeats = 0;
-    const rounds = 3000;
-    for (var i = 0; i < rounds; i++) {
-      final prev = l2.rightGate;
-      if (i.isEven) {
-        l2.timeout();
-      } else {
-        l2.startRound();
-      }
-      if (l2.rightGate == prev) repeats++;
+  });
+
+  test('the mapping must send one gate to each place', () {
+    expect(isValidGateMap(kDefaultGateMap), isTrue);
+    expect(
+        isValidGateMap({
+          Gate.moon: GateDestination.yaga,
+          Gate.comet: GateDestination.yaga,
+          Gate.star: GateDestination.wizard,
+        }),
+        isFalse);
+  });
+
+  test('the star hint comes after the misses of the whole trip', () {
+    final trip = YagaTrip();
+    for (var i = 0; i < 3; i++) {
+      // A new RoundLogic each visit: the misses are kept by the trip.
+      final l = RoundLogic(
+          ledger: MemoryLedger(9),
+          holdTimeMs: 2000,
+          percentStep: 10,
+          hintAfterMisses: 2,
+          trip: trip);
+      l.startRound();
+      expect(l.starHintOn, i >= 2);
+      l.press(Gate.comet);
+      l.tick(2000);
     }
-    expect(repeats / rounds, inInclusiveRange(0.28, 0.39));
-  }, iterations: 20);
+    trip.reset();
+    final fresh = RoundLogic(
+        ledger: MemoryLedger(9), holdTimeMs: 2000, percentStep: 10, trip: trip);
+    expect(fresh.starHintOn, isFalse);
+  });
 
   // Feature: wizard-road, Property 3: Hold progress follows time in steps
   propTest('P3 hold progress follows time in steps', (r) {
@@ -145,17 +189,10 @@ void main() {
   // Feature: wizard-road, Property 4: Release and cancel reset the hold and nothing else
   propTest('P4 release and cancel reset the hold only', (r) {
     final g = Gen(r);
-    final seed = r.nextInt(1 << 30);
-    final a = RoundLogic(
-        ledger: MemoryLedger(3),
-        holdTimeMs: 2000,
-        percentStep: 10,
-        random: Random(seed));
-    final b = RoundLogic(
-        ledger: MemoryLedger(3),
-        holdTimeMs: 2000,
-        percentStep: 10,
-        random: Random(seed));
+    final a =
+        RoundLogic(ledger: MemoryLedger(3), holdTimeMs: 2000, percentStep: 10);
+    final b =
+        RoundLogic(ledger: MemoryLedger(3), holdTimeMs: 2000, percentStep: 10);
     a.startRound();
     b.startRound();
     final gate = g.pick(Gate.values);
@@ -247,7 +284,6 @@ void main() {
         ledger: ledger,
         holdTimeMs: 2000,
         percentStep: 10,
-        random: Random(r.nextInt(1 << 30)),
       );
       l.startRound();
       l.press(_wrongGate(l));
@@ -258,25 +294,6 @@ void main() {
     }
     expect(ledger.score, max(0, start - n));
   });
-
-  // Feature: wizard-road, Property 8: The wrong outcome is drawn once and is fair
-  propTest('P8 wrong outcome is drawn once and is fair', (r) {
-    var yaga = 0;
-    const draws = 400;
-    for (var i = 0; i < draws; i++) {
-      final l = _logic(r);
-      l.startRound();
-      l.press(_wrongGate(l));
-      l.tick(2000);
-      final first = l.chooseOutcome();
-      for (var k = 0; k < 3; k++) {
-        expect(l.chooseOutcome(), first);
-      }
-      expect(l.outcomeDraws, 1);
-      if (first == GateOutcome.yaga) yaga++;
-    }
-    expect(yaga / draws, inInclusiveRange(0.4, 0.6));
-  }, iterations: 5);
 
   // Feature: wizard-road, Property 9: Light and glow only grow with the percent
   propTest('P9 light and glow only grow with the percent', (r) {

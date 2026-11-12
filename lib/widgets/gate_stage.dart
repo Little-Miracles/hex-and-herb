@@ -14,6 +14,7 @@ import '../services/translation_service.dart';
 import 'gate_window.dart';
 import 'hint_and_candle.dart';
 import 'top_bar.dart';
+import 'tr_text.dart';
 
 /// Lets the screen read where things are and run the two outcome animations.
 class GateStageController {
@@ -90,6 +91,9 @@ class GateStage extends StatefulWidget {
 
   static Key gateKey(int i) => Key('gate_window_$i');
   static Key hitKey(int i) => Key('gate_hit_$i');
+
+  /// The one line of text above the gates.
+  static const Key clueKey = Key('gates_clue');
 
   @override
   State<GateStage> createState() => _GateStageState();
@@ -246,7 +250,7 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
   void _onCandleDone() {
     if (_step != _Step.playing || _busy) return;
     _busy = true;
-    // Cancels any hold and draws the next Right_Window.
+    // Cancels any hold; the same gates come back, nothing is drawn.
     widget.round.timeout();
     if (_pointer != null) _endHold(done: false);
     _step = _Step.flickering;
@@ -356,6 +360,15 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
           textDirection: TextDirection.ltr,
           textScaleFactor: MediaQuery.textScaleFactorOf(context),
         )..layout(maxWidth: size.width * 0.8);
+        final clueEn = WizardRoadTexts.resolve('gates_clue', config: _cfg);
+        final clueShown =
+            lang == 'en' ? clueEn : TranslationService.instance.t(clueEn, lang);
+        final cluePainter = TextPainter(
+          text: TextSpan(
+              text: clueShown, style: HintAndCandle.hintStyle(size.width)),
+          textDirection: TextDirection.ltr,
+          textScaleFactor: MediaQuery.textScaleFactorOf(context),
+        )..layout(maxWidth: size.width * 0.8);
         final candleW = HintAndCandle.candleWidth(star.candleHeightPx);
         final layout = StarLayout.compute(
           screen: size,
@@ -367,6 +380,7 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
           candleWidth: candleW,
           candleHeight: star.candleHeightPx.toDouble(),
           candleGap: star.candleGapPx.toDouble(),
+          clueHeight: cluePainter.height,
         );
         _layout = layout;
         final gates = star.gates;
@@ -374,6 +388,20 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
         return Stack(
           clipBehavior: Clip.none,
           children: [
+            Positioned.fromRect(
+              rect: layout.clue,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Text(
+                    clueEn,
+                    key: GateStage.clueKey,
+                    textAlign: TextAlign.center,
+                    style: HintAndCandle.hintStyle(size.width),
+                  ),
+                ),
+              ),
+            ),
             // Gates, words and the glow redraw every frame.
             Positioned.fill(
               child: AnimatedBuilder(
@@ -482,6 +510,7 @@ class _GateStageState extends State<GateStage> with TickerProviderStateMixin {
           opacity: _opacity[i],
           look: look,
           crack: crack,
+          hinted: round.starHintOn && round.gateMap[Gate.values[i]] == GateDestination.wizard,
         ),
       ),
     );

@@ -76,33 +76,16 @@ void main() {
       }
     });
 
-    // Feature: yaga-road, Property 2: Every creature gets chosen
-    test('Property 2: every creature gets chosen (300 rounds, fixed seed)', () {
-      final seen = <Creature>{};
-      final random = Random(7);
-      for (var i = 0; i < 300; i++) {
-        final r = _make(MemoryLedger(), random);
+    // Feature: yaga-road, Property 2: No roulette - the spider always knows
+    // the hut, in every round and every game.
+    propTest('Property 2: the right creature is always the spider', (random) {
+      final r = _make(MemoryLedger(), random);
+      final rounds = Gen(random).intInRange(1, 30);
+      for (var i = 0; i < rounds; i++) {
         r.startRound();
-        seen.add(r.rightCreature!);
-      }
-      expect(seen, Set<Creature>.from(Creature.values), reason: 'seed 7');
-    });
-
-    // Feature: yaga-road, Property 2: Every creature gets chosen
-    test('Property 2: each creature is right in 28% to 39% of 3,000 rounds',
-        () {
-      const seed = 2024;
-      final random = Random(seed);
-      final counts = <Creature, int>{for (final c in Creature.values) c: 0};
-      for (var i = 0; i < 3000; i++) {
-        final r = _make(MemoryLedger(), random);
-        r.startRound();
-        counts[r.rightCreature!] = counts[r.rightCreature!]! + 1;
-      }
-      for (final c in Creature.values) {
-        final share = counts[c]! / 3000;
-        expect(share, inInclusiveRange(0.28, 0.39),
-            reason: '$c share $share, seed $seed');
+        expect(r.rightCreature, kHutCreature);
+        expect(r.rightCreature, Creature.spider);
+        r.timeout();
       }
     });
 
@@ -199,20 +182,16 @@ void main() {
       expect(ledger.score, start - 1);
     }, iterations: 100);
 
-    // Feature: yaga-road, Property 6: One wrong pull causes one deduction and one outcome
-    test('Property 6: both outcomes appear 40% to 60% in 400 seeded draws', () {
-      const seed = 99;
-      final random = Random(seed);
-      var crossroads = 0;
-      for (var i = 0; i < 400; i++) {
-        final r = _make(MemoryLedger(1), random)..startRound();
-        final wrong = Creature.values.firstWhere((c) => c != r.rightCreature);
-        _pullFully(r, wrong);
-        if (r.chooseWrongOutcome() == WrongOutcome.crossroads) crossroads++;
-      }
-      final share = crossroads / 400;
-      expect(share, inInclusiveRange(0.4, 0.6),
-          reason: 'share $share, seed $seed');
+    // Feature: yaga-road, Property 6: each wrong creature always leads to
+    // its own place: the bat to the Wizard's road, the ghost to the crossroads.
+    propTest('Property 6: the bat always leads to the Wizard, the ghost back',
+        (random) {
+      final g = Gen(random);
+      final wrong = g.pick([Creature.bat, Creature.ghost]);
+      final r = _make(MemoryLedger(g.intInRange(1, 5)), random)..startRound();
+      _pullFully(r, wrong);
+      expect(r.chooseWrongOutcome(),
+          wrong == Creature.bat ? WrongOutcome.wizardRoad : WrongOutcome.crossroads);
     });
 
     // Feature: yaga-road, Property 7: Timeout restarts the round and never costs points

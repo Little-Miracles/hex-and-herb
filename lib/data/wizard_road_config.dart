@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../game/round_logic.dart' show Gate, GateDestination, isValidGateMap;
 import 'balcony_bats_cfg.dart';
 import 'yaga_road_config.dart' show Pt, kRoadLayouts;
 
@@ -19,13 +20,16 @@ const List<String> kWizardTextKeys = [
   'spell_wrong_1',
   'spell_wrong_2',
   'spell_wrong_3',
-  'apprentice_vanished',
   'gate_moon',
   'gate_star',
   'gate_comet',
   'star_hint',
+  'gates_clue',
   'hold_hint',
   'drag_hint',
+  'exit_question',
+  'exit_yes',
+  'exit_stay',
   'lab_wizard',
   'lab_apprentice',
   'kick_baba',
@@ -217,6 +221,9 @@ class IntPairRule extends WizardRule {
 
 const List<String> kBubbleSides = ['left', 'right', 'above'];
 
+/// Names of the places a gate may lead to (`GateDestination.name`).
+const List<String> kGateDestinations = ['yaga', 'crossroads', 'wizard'];
+
 /// Field path -> rule. `[]` after a name means "every item of this list".
 final Map<String, WizardRule> kWizardRules = _buildRules();
 
@@ -231,6 +238,7 @@ Map<String, WizardRule> _buildRules() {
 
   // tower
   r['tower.backdrop'] = const StrRule();
+  r['tower.backdropEmpty'] = const StrRule(optional: true);
   r['tower.fadeInMs'] = const IntRule(100, 5000);
   r['tower.balcony'] = const PtRule();
   r['tower.bubbleSide'] = side;
@@ -240,17 +248,28 @@ Map<String, WizardRule> _buildRules() {
   r['tower.window.anchor'] = const PtRule();
   r['tower.window.size'] = size;
   r['tower.window.flashMs'] = const IntRule(400, 700);
-  r['tower.mist.anchor'] = const PtRule();
-  r['tower.mist.size'] = size;
-  r['tower.mist.fadeInMs'] = const IntRule(0, 3000);
-  r['tower.mist.swirlSec'] = const NumRule(1, 60);
-  r['tower.mist.image'] = const StrRule(allowEmpty: true);
+  // The veil that hides the castle until the right gate (an ellipse).
+  r['tower.veil.anchor'] = const PtRule();
+  r['tower.veil.width'] = size;
+  r['tower.veil.height'] = size;
+  r['tower.veil.swirlSec'] = const NumRule(1, 60);
+  r['tower.veil.sparkles'] = const IntRule(0, 80);
+  // The Wizard's face on the balcony, fractions of the picture side. The
+  // bubble tail stops at its edge.
+  r['tower.face'] = const PtRule();
+  // The castle door that blinks after the right words.
+  r['tower.door.x'] = frac;
+  r['tower.door.y'] = frac;
+  r['tower.door.size'] = size;
+  r['tower.door.pulseSec'] = const NumRule(0.4, 10);
   r['tower.footprints.intervalMs'] = const IntRule(50, 2000);
   r['tower.footprints.heightFraction'] = size;
   for (final l in kRoadLayouts) {
     r['tower.footprints.points.$l'] = const PtListRule(2);
   }
-  r['tower.cameraSlideMs'] = const IntRule(100, 3000);
+  // The veil pulls the player into the star space; the veil blows away.
+  r['tower.pullMs'] = const IntRule(100, 3000);
+  r['tower.revealMs'] = const IntRule(100, 3000);
   // Bats circling near the top of the tower.
   r['tower.bats.image'] = const StrRule();
   r['tower.bats.count'] = const IntRule(1, 4);
@@ -278,6 +297,8 @@ Map<String, WizardRule> _buildRules() {
   r['starSpace.flickerOutMs'] = const IntRule(100, 3000);
   r['starSpace.reshuffleGapMs'] = const IntRule(0, 2000);
   r['starSpace.hintTop'] = const NumRule(0.5, 0.95);
+  // After this many wrong gates on the trip the Star gate is marked.
+  r['starSpace.hintAfterMisses'] = const IntRule(1, 10);
   r['starSpace.candleSeconds'] = const IntRule(1, 60);
   r['starSpace.candle.heightPx'] = const IntRule(20, 120);
   r['starSpace.candle.gapPx'] = const IntRule(0, 40);
@@ -290,6 +311,12 @@ Map<String, WizardRule> _buildRules() {
     r['starSpace.layouts.$l.aspect'] = const NumRule(0.3, 1.5);
     r['starSpace.layouts.$l.margin'] = const NumRule(0, 0.2);
   }
+
+  // Where each gate leads (a permutation of the three places).
+  const dest = EnumRule(kGateDestinations);
+  r['gates.moon'] = dest;
+  r['gates.comet'] = dest;
+  r['gates.star'] = dest;
 
   // hold, open, wrong
   r['hold.holdTimeSec'] = const NumRule(0.5, 5);
@@ -546,15 +573,23 @@ class WindowCfg extends _V {
   int get flashMs => _i('flashMs');
 }
 
-class MistCfg extends _V {
-  const MistCfg(super.m);
+class VeilCfg extends _V {
+  const VeilCfg(super.m);
   Pt get anchor => _p('anchor');
-  double get size => _d('size');
-  int get fadeInMs => _i('fadeInMs');
-  double get swirlSec => _d('swirlSec');
 
-  /// Optional picture drawn over the code mist; empty = code mist only.
-  String get image => _s('image');
+  /// Width and height of the ellipse, fractions of the picture side.
+  double get width => _d('width');
+  double get height => _d('height');
+  double get swirlSec => _d('swirlSec');
+  int get sparkles => _i('sparkles');
+}
+
+class CastleDoorCfg extends _V {
+  const CastleDoorCfg(super.m);
+  double get x => _d('x');
+  double get y => _d('y');
+  double get size => _d('size');
+  double get pulseSec => _d('pulseSec');
 }
 
 class FootprintsCfg extends _V {
@@ -569,6 +604,10 @@ class FootprintsCfg extends _V {
 class TowerCfg extends _V {
   const TowerCfg(super.m);
   String get backdrop => _s('backdrop');
+
+  /// The same tower with the balcony empty: shown under the puff when the
+  /// Wizard hides. Empty string = no such picture, the puff alone hides him.
+  String get backdropEmpty => (m['backdropEmpty'] as String?) ?? '';
   int get fadeInMs => _i('fadeInMs');
   Pt get balcony => _p('balcony');
   String get bubbleSide => _s('bubbleSide');
@@ -576,9 +615,14 @@ class TowerCfg extends _V {
   int get wobbleMs => _i('wobbleMs');
   double get wobblePx => _d('wobblePx');
   WindowCfg get window => WindowCfg(_m('window'));
-  MistCfg get mist => MistCfg(_m('mist'));
+  VeilCfg get veil => VeilCfg(_m('veil'));
+  CastleDoorCfg get door => CastleDoorCfg(_m('door'));
+
+  /// The Wizard's face (width, height) as fractions of the picture side.
+  Pt get face => _p('face');
   FootprintsCfg get footprints => FootprintsCfg(_m('footprints'));
-  int get cameraSlideMs => _i('cameraSlideMs');
+  int get pullMs => _i('pullMs');
+  int get revealMs => _i('revealMs');
   BalconyBatsCfg get bats => BalconyBatsCfg.fromMap(_m('bats'));
 }
 
@@ -622,6 +666,7 @@ class StarSpaceCfg extends _V {
   int get flickerOutMs => _i('flickerOutMs');
   int get reshuffleGapMs => _i('reshuffleGapMs');
   double get hintTop => _d('hintTop');
+  int get hintAfterMisses => _i('hintAfterMisses');
   int get candleSeconds => _i('candleSeconds');
   int get candleHeightPx => (_m('candle')['heightPx'] as num).toInt();
   int get candleGapPx => (_m('candle')['gapPx'] as num).toInt();
@@ -921,6 +966,15 @@ class WizardRoadConfig {
   TowerCfg get tower => TowerCfg(_sub('tower'));
   StarSpaceCfg get starSpace => StarSpaceCfg(_sub('starSpace'));
   HoldCfg get hold => HoldCfg(_sub('hold'));
+
+  /// Where each gate always leads.
+  Map<Gate, GateDestination> get gateMap {
+    final g = _sub('gates');
+    return {
+      for (final gate in Gate.values)
+        gate: GateDestination.values.byName(g[gate.name] as String),
+    };
+  }
   OpenCfg get open => OpenCfg(_sub('open'));
   WrongCfg get wrong => WrongCfg(_sub('wrong'));
   LabCfg get lab => LabCfg(_sub('lab'));
@@ -1043,6 +1097,11 @@ class WizardRoadConfig {
     if ((_at(d, 'starSpace.gates') as List).length != 3) {
       bad('starSpace.gates');
     }
+    final map = {
+      for (final g in Gate.values)
+        g: GateDestination.values.byName(_at(d, 'gates.${g.name}') as String),
+    };
+    if (!isValidGateMap(map)) bad('gates');
     if (_num(d, 'yagaKick.popMs') > _num(d, 'yagaKick.bamMs')) {
       bad('yagaKick.popMs');
     }

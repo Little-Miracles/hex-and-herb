@@ -12,24 +12,13 @@
     },
     "fog": {
       "coverTop": 0.8,
-      "startOpacity": 0.9,
-      "reducePerStep": 0.07,
+      "startOpacity": 1.0,
+      "reducePerStep": 0.2,
       "layers": [
-        {
-          "speed": 0.02,
-          "sway": 0.03,
-          "opacity": 1.0
-        },
-        {
-          "speed": 0.035,
-          "sway": 0.05,
-          "opacity": 0.8
-        },
-        {
-          "speed": 0.05,
-          "sway": 0.02,
-          "opacity": 0.6
-        }
+        { "speed": 0.02, "sway": 0.03, "opacity": 1.0, "billows": 7, "size": 0.26 },
+        { "speed": 0.035, "sway": 0.05, "opacity": 0.9, "billows": 8, "size": 0.23 },
+        { "speed": 0.05, "sway": 0.03, "opacity": 0.8, "billows": 8, "size": 0.20 },
+        { "speed": 0.07, "sway": 0.02, "opacity": 0.7, "billows": 7, "size": 0.17 }
       ]
     },
     "steps": {

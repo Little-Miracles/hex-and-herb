@@ -24,8 +24,6 @@ void main() {
     expect(c.texts['spell_right'],
         'Moon and stars, light the way \u2014 a friend has come to stay!');
     expect(c.texts['drag_hint'], '\u2039 drag to look around \u203A');
-    expect(c.texts['apprentice_vanished'],
-        'He vanished! And the path\u2026 turns left!');
     expect(c.texts.values, isNot(contains(kWizardTextMissing)));
     expect(c.wrongGateLines, hasLength(3));
     expect(c.yagaKickLines, hasLength(2));

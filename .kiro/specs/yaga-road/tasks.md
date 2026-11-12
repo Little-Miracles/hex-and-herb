@@ -1,5 +1,13 @@
 # Implementation Plan: yaga-road
 
+## Change of 12 November: real fog, and steam over the cauldron
+
+- [x] F.1 Config: remove `kMaxFogOpacity`; new ranges; `billows` and `size` per layer; four layers in `yaga_road.json`; `foggedOpacity` clamps
+- [x] F.2 `FogPainter`: body, billows, parting, clearing, soft lower edge (checked by rendering the fog over the real picture at every step)
+- [x] F.3 `paintCauldronSteam` for the hut cauldron
+- [x] F.4 Tests: config ranges, fully covered at the start, thinner with every step (property), steam
+
+
 ## Overview
 
 Build the road to Baba Yaga in small steps: data file and config parser first, then the UI-free game logic (each with its property test next to it), then the widgets, then the two screens and the wiring into the router and the crossroads, then the widget tests, the build-log entry and the final analyze/test run.

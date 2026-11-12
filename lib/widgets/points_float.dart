@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../game/journal_state.dart';
 import '../theme.dart';
+import 'score_counter.dart';
 import 'top_bar.dart';
 
 /// Shows a big golden "+10" (etc.) whenever the journal awards points. It
-/// floats up from the centre-top of the screen and fades. It lives in the root
-/// overlay, so it sits above the scene and the book, and never takes taps.
+/// floats up from the centre-top of the screen, then flies to the score
+/// counter in the top bar. It lives in the root overlay, so it sits above the
+/// scene and the book, and never takes taps.
 /// Kept inside the book button only as the listener (one per screen).
 class PointsFloat extends StatefulWidget {
   const PointsFloat({super.key});
@@ -22,12 +24,14 @@ class _PointsFloatState extends State<PointsFloat> {
   @override
   void initState() {
     super.initState();
+    ScoreCounter.flightsAvailable(true);
     JournalState.instance.lastAward.addListener(_onAward);
   }
 
   @override
   void dispose() {
     JournalState.instance.lastAward.removeListener(_onAward);
+    ScoreCounter.flightsAvailable(false);
     super.dispose();
   }
 
@@ -53,12 +57,18 @@ class _PointsFloatState extends State<PointsFloat> {
 }
 
 /// The floating number itself: starts centre-top just below the top bar, rises
-/// and fades.
+/// and pops, then flies to the score counter and shrinks into it.
 class PointsRise extends StatefulWidget {
   const PointsRise({super.key, required this.points, required this.onDone});
 
   final int points;
   final VoidCallback onDone;
+
+  /// Share of the time the number rises before it starts to fly.
+  static const double riseEnd = 0.5;
+
+  /// Share of the time at which the number lands in the counter.
+  static const double landAt = 0.85;
 
   @override
   State<PointsRise> createState() => _PointsRiseState();
@@ -68,8 +78,27 @@ class _PointsRiseState extends State<PointsRise>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2200),
-  )..forward().whenComplete(widget.onDone);
+    duration: const Duration(milliseconds: 1800),
+  )
+    ..addListener(_watch)
+    ..forward().whenComplete(_finish);
+  bool _landed = false;
+  bool _finished = false;
+  Offset? _goal;
+
+  void _watch() {
+    if (!_landed && _c.value >= PointsRise.landAt) {
+      _landed = true;
+      ScoreCounter.arrived();
+    }
+  }
+
+  void _finish() {
+    if (_finished) return;
+    _finished = true;
+    if (!_landed) ScoreCounter.arrived();
+    widget.onDone();
+  }
 
   @override
   void dispose() {
@@ -79,50 +108,71 @@ class _PointsRiseState extends State<PointsRise>
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top + TopBar.barHeight + 12;
+    final mq = MediaQuery.of(context);
+    final top = mq.padding.top + TopBar.barHeight + 12;
+    final start = Offset(mq.size.width / 2, top + 35);
+    // Aim at the counter once the flight begins (the bar does not move).
+    _goal = ScoreCounter.target() ?? _goal;
+    final goal = _goal ?? Offset(mq.size.width - 70, mq.padding.top + 27);
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
         builder: (_, __) {
           final t = _c.value;
-          final opacity =
-              t < 0.6 ? 1.0 : (1 - (t - 0.6) / 0.4).clamp(0.0, 1.0);
+          final rise = (t / PointsRise.riseEnd).clamp(0.0, 1.0);
+          final fly = ((t - PointsRise.riseEnd) /
+                  (PointsRise.landAt - PointsRise.riseEnd))
+              .clamp(0.0, 1.0);
+          final flyE = Curves.easeInCubic.transform(fly);
           // Pops in slightly, then rises about 80 px.
-          final pop = t < 0.12 ? 0.6 + 0.4 * (t / 0.12) : 1.0;
-          return Align(
-            alignment: Alignment.topCenter,
-            child: Transform.translate(
-              offset: Offset(0, top + 90 * (1 - Curves.easeOut.transform(t))),
-              child: Opacity(
-                opacity: opacity,
-                child: Transform.scale(
-                  scale: pop,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Text(
-                      widget.points > 0
-                          ? '+${widget.points}'
-                          : widget.points < 0
-                              ? '-${-widget.points}'
-                              : '+',
-                      style: HexColors.inkText(
-                        fontSize: 56,
-                        fontWeight: FontWeight.w900,
-                        color: HexColors.goldenGlow,
-                      ).copyWith(
-                        decoration: TextDecoration.none,
-                        shadows: const [
-                          Shadow(color: Colors.black, blurRadius: 10),
-                          Shadow(color: Colors.black, blurRadius: 3),
-                          Shadow(color: Colors.black, offset: Offset(2, 2)),
-                        ],
+          final pop = rise < 0.24 ? 0.6 + 0.4 * (rise / 0.24) : 1.0;
+          final riseOffset = 90 * (1 - Curves.easeOut.transform(rise));
+          final at = Offset.lerp(
+              start + Offset(0, riseOffset), goal, flyE)!;
+          final scale = pop * (1 - 0.65 * flyE);
+          final opacity = t >= PointsRise.landAt
+              ? (1 - (t - PointsRise.landAt) / (1 - PointsRise.landAt))
+                  .clamp(0.0, 1.0)
+              : 1.0;
+          return Stack(children: [
+            Positioned(
+              left: at.dx,
+              top: at.dy,
+              child: FractionalTranslation(
+                translation: const Offset(-0.5, -0.5),
+                child: Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: scale,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Text(
+                        widget.points > 0
+                            ? '+${widget.points}'
+                            : widget.points < 0
+                                ? '-${-widget.points}'
+                                : '+',
+                        style: HexColors.inkText(
+                          fontSize: 56,
+                          fontWeight: FontWeight.w900,
+                          color: widget.points < 0
+                              ? const Color(0xFFFF6B6B)
+                              : HexColors.goldenGlow,
+                        ).copyWith(
+                          decoration: TextDecoration.none,
+                          shadows: const [
+                            Shadow(color: Colors.black, blurRadius: 10),
+                            Shadow(color: Colors.black, blurRadius: 3),
+                            Shadow(color: Colors.black, offset: Offset(2, 2)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          );
+          ]);
         },
       ),
     );

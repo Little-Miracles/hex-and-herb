@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'globe_button.dart';
+import 'score_counter.dart';
 
 /// The single thin control bar shown across the top of every screen.
 ///
@@ -12,12 +13,15 @@ import 'globe_button.dart';
 /// - **Left:** the shared [CornerControls] (globe + sound toggle).
 /// - **Centre:** an optional [continueSlot] (used only on the Academy screen),
 ///   centred on the screen — above the middle of the scroll / the book.
-/// - **Right:** the [bookButton], sized to fit the bar height.
+/// - **Right:** the [bookButton], sized to fit the bar height, and just left
+///   of it the [ScoreCounter] (the total from `JournalState`, always visible
+///   on every screen that has the book).
 ///
 /// No game UI sits at the bottom of the screen any more — the scroll and the
 /// open book are never covered by buttons.
 class TopBar extends StatelessWidget {
-  const TopBar({super.key, this.continueSlot, this.bookButton});
+  const TopBar(
+      {super.key, this.continueSlot, this.bookButton, this.exitButton});
 
   /// The height of the bar body (excluding the top safe-area inset).
   static const double barHeight = 54.0;
@@ -27,6 +31,10 @@ class TopBar extends StatelessWidget {
 
   /// The persistent book button, placed at the right end of the bar.
   final Widget? bookButton;
+
+  /// A small exit button for a screen without a door in its picture; sits
+  /// just left of the score counter.
+  final Widget? exitButton;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +55,12 @@ class TopBar extends StatelessWidget {
                       children: [
                         const CornerControls(iconColor: HexColors.silver),
                         const Spacer(),
-                        if (bookButton != null) bookButton!,
+                        if (bookButton != null) ...[
+                          if (exitButton != null) exitButton!,
+                          const ScoreCounter(),
+                          const SizedBox(width: 6),
+                          bookButton!,
+                        ],
                       ],
                     ),
                     if (continueSlot != null) continueSlot!,

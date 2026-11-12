@@ -1,4 +1,28 @@
 # Design Document: wizard-road
+## Change of 12 November (evening): fixed gates
+- `RoundLogic` has no `Random` and no `forcedOutcome`. It takes `gateMap` (`Map<Gate, GateDestination>`, default `kDefaultGateMap`), `hintAfterMisses` and the `YagaTrip`. `rightGate` is the gate mapped to `wizard`; a hold on another gate sets `outcome` (`GateOutcome.yaga` the first time the Moon Gate is held on the trip, else `crossroads`), takes 1 point and adds a miss to the trip. `chooseOutcome` and `outcomeDraws` are gone.
+- `YagaTrip` also counts `misses`; `reset()` clears the hut flag and the misses.
+- `wizard_road.json`: `gates` (three `EnumRule`s plus a cross check with `isValidGateMap`), `starSpace.hintAfterMisses`, texts `gates_clue`, `exit_question`, `exit_yes`, `exit_stay`. `WizardRoadConfig.gateMap` reads it.
+- `StarLayout.compute` takes `clueHeight` and returns `clue`; the gates move down a little to make room. `GateStage` draws the clue (`GateStage.clueKey`) and passes `hinted` to the Star `GateWindow`, which paints the breathing rim.
+- `ExitQuestion` and `ExitDoorButton` (`lib/widgets/exit_question.dart`) are shared with the hut. `TopBar` has an optional `exitButton` left of the score counter.
+- Tests: `round_logic_prop_test.dart` (P1 the fixed mapping for any order of holds, P2 the Star gate is the same in every Round), `yaga_trip_prop_test.dart`, `wizard_road_gates_test.dart` (clue, mapping, hint and kept misses), `wizard_road_outcomes_test.dart` (Moon to the hut, Comet to the crossroads), `hut_exit_flow_test.dart` (laboratory door).
+
+## Change of 12 November: the new order of the road
+
+Supersedes the stage machine, the tower stage, the footprints and camera slide and the right gate wherever they differ.
+
+**Stages** (`WizardStage` in `lib/game/wizard_road_order.dart`, re-exported by the screen): `veil, footprints, starSpace, castle, door, lab` for the normal visit; `wrongRun, yagaOutcome, leaving` are side branches. `kWizardStageOrder` lists the normal visit; `nextWizardStage`, `castleVisibleIn` and `doorTappable(stage, wordsRight)` are pure.
+
+**Veil.** `CastleVeil` / `CastleVeilPainter` (`lib/widgets/castle_veil.dart`): an ellipse (`tower.veil`: anchor, width, height as fractions of the picture side, `swirlSec`, `sparkles`). An opaque body up to 86% of the radius, eight orbiting cloud blobs and spiral arms of twinkling stars; no blur. `pull` (0..1) swells it up to 5 times, `blow` (0..1) spreads it out and fades it. A test paints it and checks that every point of the castle has alpha 255 on a laptop and on both phone shapes.
+
+**Flow in `WizardRoadScreen`.** `_runVeil` (picture and veil fade in) → `_runFootprints` (points are picture fractions mapped with `CoverMapper`) → `_pullIntoStarSpace` (`tower.pullMs`; the road fades out under the swelling veil, the star space fades in) → gates → `_onRightGate` (existing glow; then `tower.revealMs`: road and veil come in under the light, the light fades by `_reveal`, the veil blows away, the star space goes) → `_runCastle` (Wizard's bubble with `faceW` / `faceH` from `tower.face`, then `TowerSpellChoice` cards) → `_runRightWords` (`WindowFlash`, puff of `GlowMist`, stage `door`) → `BlinkingDoor` (`tower.door`: x, y, size, pulseSec) → `_onDoorTap` (the gate colour swells again, lab preload, `pushReplacementNamed`).
+
+**Shared door code.** `DoorGlow` and `BlinkingDoor` live in `lib/widgets/blinking_door.dart`; `HutGlade` uses `DoorGlow` so the two doors cannot drift apart.
+
+**Config.** `tower.mist` is replaced by `tower.veil`; new: `tower.face`, `tower.door`, `tower.pullMs`, `tower.revealMs` (replaces `cameraSlideMs`). Footprint points are now picture fractions along the road. The greeting text reads "Read the spell".
+
+**Open point.** The Wizard is part of the backdrop picture, so "he hides" is a puff of mist over the balcony. A second backdrop without him would be cleaner.
+
 
 ## Overview
 

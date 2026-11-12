@@ -15,6 +15,7 @@ import 'package:hex_and_herb/widgets/road_fog.dart';
 import 'package:hex_and_herb/widgets/rope_stage.dart';
 
 import '../helpers/paint_probe.dart';
+import '../helpers/prop_test.dart';
 import '../helpers/road_rig.dart';
 
 YagaRoadConfig _realConfig() => YagaRoadConfig.fromJson(
@@ -43,11 +44,11 @@ void main() {
 
     test('mist, candle, bubbles, flashes and texts follow the author', () {
       final cfg = _realConfig();
-      expect(cfg.road.fog.startOpacity, lessThanOrEqualTo(0.9));
-      expect(kMaxFogOpacity, 0.9);
-      expect(cfg.road.fog.startOpacity, 0.9);
+      // Real thick fog: full strength at the start, 3 to 4 layers.
+      expect(cfg.road.fog.startOpacity, 1.0);
       expect(cfg.road.fog.coverTop, 0.8);
-      expect(cfg.road.fog.reducePerStep, 0.07);
+      expect(cfg.road.fog.reducePerStep, 0.2);
+      expect(cfg.road.fog.layers.length, inInclusiveRange(3, 4));
       expect(cfg.ropes.candle.heightPx, 40);
       expect(cfg.ropes.pullBubbleMs, 1500);
       expect(cfg.ropes.timerSeconds, 10);
@@ -79,9 +80,31 @@ void main() {
           throwsA(isA<YagaRoadConfigError>()));
       final json2 = Map<String, dynamic>.from(jsonDecode(
           File('assets/data/scenes/yaga_road.json').readAsStringSync()) as Map);
-      (((json2['road'] as Map)['fog']) as Map)['startOpacity'] = 0.91;
+      final fog = ((json2['road'] as Map)['fog']) as Map;
+      // New ranges: start 0.8 .. 1.0, reduce 0.1 .. 0.3, 3 to 4 layers.
+      void bad(String key, Object v) {
+        final old = fog[key];
+        fog[key] = v;
+        expect(() => YagaRoadConfig.fromJson(json2),
+            throwsA(isA<YagaRoadConfigError>()),
+            reason: '$key = $v');
+        fog[key] = old;
+      }
+
+      bad('startOpacity', 1.01);
+      bad('startOpacity', 0.79);
+      bad('reducePerStep', 0.09);
+      bad('reducePerStep', 0.31);
+      final layers = fog['layers'] as List;
+      final keep = List<dynamic>.of(layers);
+      fog['layers'] = keep.sublist(0, 2);
       expect(() => YagaRoadConfig.fromJson(json2),
           throwsA(isA<YagaRoadConfigError>()));
+      fog['layers'] = [...keep, keep.first];
+      expect(() => YagaRoadConfig.fromJson(json2),
+          throwsA(isA<YagaRoadConfigError>()));
+      fog['layers'] = keep;
+      expect(YagaRoadConfig.fromJson(json2), isNotNull);
     });
   });
 
@@ -111,14 +134,14 @@ void main() {
     expect(at.first, greaterThanOrEqualTo(firstStep - 40));
     expect(at[1] - at[0], closeTo(1000, 60));
     expect(at[2] - at[1], closeTo(1000, 60));
-    expect(maxFog, lessThanOrEqualTo(0.9));
+    expect(maxFog, lessThanOrEqualTo(1.0));
     expect(maxFog, greaterThan(0.6));
     // One footsteps sound per step, each a little before the step.
     expect(rig.sounds.where((p) => p.endsWith('footsteps.mp3')), hasLength(3));
     await leaveRoad(tester);
   });
 
-  testWidgets('the mist is dark, thick (max 0.9) and sways',
+  testWidgets('the fog is dark, opaque at the start, and the billows move',
       (tester) async {
     final cfg = _realConfig();
     const size = Size(300, 300);
@@ -137,8 +160,9 @@ void main() {
       for (var i = 0; i < px.rgba.length; i += 4) {
         final a = px.rgba[i + 3];
         if (a > maxAlpha) maxAlpha = a;
-        if (a > 0) {
-          covered++;
+        if (a > 0) covered++;
+        // Nearly transparent pixels have rounding noise in their colour.
+        if (a >= 200) {
           final lum = (px.rgba[i] * 0.3 + px.rgba[i + 1] * 0.59 + px.rgba[i + 2] * 0.11) / 255;
           if (lum > maxLum) maxLum = lum;
         }
@@ -149,9 +173,7 @@ void main() {
     final a = await look(0.1);
     final b = await look(0.35);
     for (final r in [a, b]) {
-      expect(r.maxAlpha, lessThanOrEqualTo((0.9 * 255).ceil() + 1),
-          reason: 'never denser than 0.9');
-      expect(r.maxAlpha, greaterThan(150), reason: 'thick fog');
+      expect(r.maxAlpha, 255, reason: 'really hides what is behind it');
       expect(r.maxLum, lessThan(0.75), reason: 'blue-grey night, not white');
       // Lighter than the night picture under it (about 0.2), or it is lost.
       expect(r.maxLum, greaterThan(0.3), reason: 'visible on the picture');
@@ -159,7 +181,7 @@ void main() {
     // Only the upper coverTop part is covered; the lower part stays clear.
     expect(a.covered,
         lessThanOrEqualTo(size.width * size.height * cfg.road.fog.coverTop));
-    // The drifting patches move: two moments do not look the same.
+    // The billows roll: two moments do not look the same.
     final pa = await paintToPixels(
         tester,
         FogPainter(
@@ -177,6 +199,107 @@ void main() {
     expect(pa.rgba, isNot(equals(pb.rgba)));
   });
 
+  testWidgets('billows have shape: the fog is not one flat colour',
+      (tester) async {
+    final cfg = _realConfig();
+    final px = await paintToPixels(
+        tester,
+        FogPainter(
+            config: cfg.road.fog,
+            opacity: cfg.road.fog.startOpacity,
+            loop: const AlwaysStoppedAnimation<double>(0.1)),
+        const Size(400, 400));
+    // Brightness of the opaque pixels in the upper half.
+    final lums = <double>[];
+    for (var y = 0; y < 200; y += 4) {
+      for (var x = 0; x < 400; x += 4) {
+        final i = (y * 400 + x) * 4;
+        lums.add((px.rgba[i] * 0.3 + px.rgba[i + 1] * 0.59 + px.rgba[i + 2] * 0.11) / 255);
+      }
+    }
+    final lo = lums.reduce(min);
+    final hi = lums.reduce(max);
+    expect(hi - lo, greaterThan(0.12), reason: 'lighter rims, darker hollows');
+  });
+
+  group('the fog opens with every step', () {
+    /// Alpha of a grid of pixels in [rows] (fractions of the height).
+    Future<List<int>> alphas(WidgetTester tester, FogCfg fog, double strength,
+        double t, Size size, double from, double to) async {
+      final px = await paintToPixels(
+          tester,
+          FogPainter(
+              config: fog,
+              opacity: strength,
+              loop: AlwaysStoppedAnimation<double>(t)),
+          size);
+      final out = <int>[];
+      for (var y = (size.height * from).round();
+          y < (size.height * to).round();
+          y += 5) {
+        for (var x = 0; x < size.width.round(); x += 5) {
+          out.add(px.rgba[(y * px.width + x) * 4 + 3]);
+        }
+      }
+      return out;
+    }
+
+    testWidgets('at the start the far part of the road is fully covered',
+        (tester) async {
+      final fog = _realConfig().road.fog;
+      for (final size in const [Size(1280, 800), Size(390, 844)]) {
+        for (final t in [0.0, 0.25, 0.5, 0.75]) {
+          // The upper half of the screen is the far part of the picture.
+          final a = await alphas(
+              tester, fog, foggedOpacity(fog.startOpacity, fog.reducePerStep, 0),
+              t, size, 0.0, 0.5);
+          expect(a.reduce(min), greaterThanOrEqualTo(250),
+              reason: 'a hole at t=$t, $size');
+          // The road just in front of the player is clear.
+          final near = await alphas(
+              tester, fog, fog.startOpacity, t, size, 0.93, 0.99);
+          expect(near.reduce(max), lessThan(40), reason: 'near road at $size');
+        }
+      }
+    });
+
+    testWidgets('every step makes the fog thinner (painted)', (tester) async {
+      final fog = _realConfig().road.fog;
+      const size = Size(640, 400);
+      double meanAlpha(List<int> a) => a.reduce((x, y) => x + y) / a.length;
+      var last = double.infinity;
+      var lastCentre = double.infinity;
+      for (var step = 0; step <= 3; step++) {
+        final s = foggedOpacity(fog.startOpacity, fog.reducePerStep, step);
+        final whole = meanAlpha(await alphas(tester, fog, s, 0.3, size, 0.0, 0.8));
+        // The clearing opens in the middle of the picture.
+        final centre = meanAlpha(await alphas(tester, fog, s, 0.3, size, 0.4, 0.6));
+        expect(whole, lessThan(last), reason: 'step $step');
+        expect(centre, lessThan(lastCentre), reason: 'step $step centre');
+        last = whole;
+        lastCentre = centre;
+      }
+      // After the three steps the fog is thinner but still there: the hut is
+      // seen fully only after the trial.
+      expect(last, greaterThan(20));
+    });
+
+    propTest('for any number of steps the strength never goes up',
+        (random) {
+      final g = Gen(random);
+      final start = g.doubleInRange(0.8, 1.0);
+      final reduce = g.doubleInRange(0.1, 0.3);
+      var previous = double.infinity;
+      for (var steps = 0; steps <= g.intInRange(3, 30); steps++) {
+        final s = foggedOpacity(start, reduce, steps);
+        expect(s, lessThanOrEqualTo(previous));
+        expect(s, inInclusiveRange(0.0, start));
+        previous = s;
+      }
+      expect(foggedOpacity(start, reduce, 0), start);
+    });
+  });
+
   testWidgets('the fog layer is in the tree during the walk and is painted',
       (tester) async {
     await pumpRoad(tester, const Size(1280, 800), startAtRopes: false);
@@ -187,7 +310,7 @@ void main() {
         find.descendant(of: fog, matching: find.byType(CustomPaint)).first);
     final painter = paint.painter! as FogPainter;
     expect(painter.paintedOpacity, greaterThan(0));
-    expect(painter.paintedOpacity, lessThanOrEqualTo(0.9));
+    expect(painter.paintedOpacity, lessThanOrEqualTo(1.0));
     await leaveRoad(tester);
   });
 

@@ -48,7 +48,11 @@ class GateWindow extends StatelessWidget {
     this.opacity = 1,
     this.look = GateLook.normal,
     this.crack = 0,
+    this.hinted = false,
   });
+
+  /// The Star gate after a few misses: a slow, soft outline marks it.
+  final bool hinted;
 
   final Color color;
   final Animation<double> clock;
@@ -88,6 +92,7 @@ class GateWindow extends StatelessWidget {
                     brightness: brightness,
                     look: look,
                     crack: crack,
+                    hinted: hinted,
                   ),
                 ),
                 if (percent != null && look != GateLook.dark)
@@ -154,7 +159,10 @@ class _GatePainter extends CustomPainter {
     required this.brightness,
     required this.look,
     required this.crack,
+    this.hinted = false,
   }) : super(repaint: clock);
+
+  final bool hinted;
 
   final Color color;
   final Animation<double> clock;
@@ -173,6 +181,19 @@ class _GatePainter extends CustomPainter {
     // The light wavers a little and a soft highlight slides up and down.
     final waver = 0.88 + 0.12 * math.sin(t * 3);
     final slide = 0.5 + 0.5 * math.sin(t);
+
+    if (hinted && look == GateLook.normal) {
+      // Slow breathing rim, three breaths per loop of the shared clock.
+      final breath = 0.5 + 0.5 * math.sin(clock.value * 2 * math.pi * 3);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = size.width * (0.05 + 0.03 * breath)
+          ..color = Colors.white.withOpacity(0.35 + 0.4 * breath)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.05),
+      );
+    }
 
     // Outer glow.
     canvas.drawPath(
@@ -277,5 +298,6 @@ class _GatePainter extends CustomPainter {
       oldDelegate.phase != phase ||
       oldDelegate.brightness != brightness ||
       oldDelegate.look != look ||
-      oldDelegate.crack != crack;
+      oldDelegate.crack != crack ||
+      oldDelegate.hinted != hinted;
 }

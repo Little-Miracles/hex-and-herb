@@ -20,9 +20,12 @@ import '../game/wizard_return_plan.dart' show WizardExit;
 import '../game/rope_round.dart' show PointsLedger;
 import '../game/tower_spell_choice.dart';
 import '../game/voice_service.dart';
+import '../game/wizard_road_order.dart';
 import '../game/yaga_trip.dart';
 import '../widgets/balcony_bats.dart';
+import '../widgets/blinking_door.dart';
 import '../widgets/book_button.dart';
+import '../widgets/castle_veil.dart';
 import '../widgets/cover_frames.dart';
 import '../widgets/gate_light_swell.dart';
 import '../widgets/gate_stage.dart';
@@ -37,34 +40,28 @@ import '../widgets/tower_cards.dart';
 import '../widgets/yaga_kick_view.dart';
 
 export '../game/wizard_return_plan.dart' show WizardExit;
+export '../game/wizard_road_order.dart' show WizardStage;
 
 /// Route of the laboratory (the same string as `Routes.wizardLab`; the screen
 /// does not import main.dart).
 const String _wizardLabRoute = '/wizard-lab';
-
-/// Stages of the Wizard's road, in the order a normal visit goes through them.
-enum WizardStage {
-  tower,
-  footprints,
-  starSpace,
-  opening,
-  wrongRun,
-  yagaOutcome,
-  leaving,
-}
 
 /// Passed in `RouteSettings.arguments`. Default: start at the tower.
 class WizardRoadArgs {
   const WizardRoadArgs({
     this.startAtStarSpace = false,
     this.startAtYaga = false,
+    this.startAtCastle = false,
   });
 
-  /// Skip the tower and the footprints and start in the star space.
+  /// Skip the veil and the footprints and start in the star space.
   final bool startAtStarSpace;
 
   /// Debug jump: go straight to Baba Yaga's hut outcome, no gate needed.
   final bool startAtYaga;
+
+  /// Debug jump: the castle is already open, the Wizard asks, spell cards.
+  final bool startAtCastle;
 }
 
 /// The Wizard's road: a small stage machine (see the design document).
@@ -138,10 +135,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   late final AnimationController _fadeIn;
   late final AnimationController _life; // balcony lantern and bats
   late final AnimationController _flash; // window flash, once
-  late final AnimationController _mistIn; // mist fades in, once
-  late final AnimationController _swirl; // mist swirl, looping
-  late final AnimationController _slide; // camera slide, 0 tower .. 1 sky
-  late final AnimationController _glow; // right gate: its light swells
+  late final AnimationController _mistIn; // puff on the balcony fades in
+  late final AnimationController _swirl; // veil and puff swirl, looping
+  late final AnimationController _pull; // veil pulls the player in, 0 .. 1
+  late final AnimationController _glow; // a gate or the door: light swells
+  late final AnimationController _reveal; // castle appears, veil blows away
 
   WizardRoadConfig? _cfg;
   late final math.Random _random = widget.random ?? math.Random();
@@ -150,7 +148,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   AudioState? _audio;
   AudioState? _fallbackAudio;
 
-  WizardStage _stage = WizardStage.tower;
+  WizardStage _stage = WizardStage.veil;
   bool _loadFailed = false;
   bool _alive = true;
   Size _screenSize = const Size(1, 1);
@@ -160,9 +158,14 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   TowerSpellChoice? _choice; // the four cards; null until they are shown
   TowerCard? _chosen; // the right card once tapped
   bool _flashOn = false;
-  bool _mistOn = false;
+  bool _puffOn = false; // the Wizard hides in a puff of mist on the balcony
+  bool _wordsRight = false; // the right card was chosen
   int _printCount = 0; // footprints shown so far
-  bool _towerOn = true; // the tower group is still on screen
+  bool _towerOn = true; // the tower group is on screen
+  bool _veilOn = true; // the veil hides the castle
+  bool _revealing = false; // the castle shows, the veil blows away
+  bool _starSpaceOn = false; // the star space and the gates are on screen
+  bool _doorLit = false; // the door was tapped: its light swells
   bool _starSpaceEntered = false;
 
   // Star space.
@@ -196,8 +199,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   /// The star space and the gates stay up while the right gate's light
   /// swells, so the screen never goes black.
-  bool get _starSpaceShown =>
-      _stage == WizardStage.starSpace || _stage == WizardStage.opening;
+  bool get _starSpaceShown => _starSpaceOn;
 
   @override
   void initState() {
@@ -206,10 +208,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         vsync: this, duration: const Duration(milliseconds: 1000));
     _life = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _flash = AnimationController(vsync: this, duration: const Duration(seconds: 1));
-    _mistIn = AnimationController(vsync: this, duration: const Duration(seconds: 1));
-    _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
-    _slide = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    _mistIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 14));
+    _pull = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _reveal = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
   }
 
@@ -236,8 +239,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _flash.dispose();
     _mistIn.dispose();
     _swirl.dispose();
-    _slide.dispose();
+    _pull.dispose();
     _glow.dispose();
+    _reveal.dispose();
     super.dispose();
   }
 
@@ -300,47 +304,111 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _ownSfx = given == null;
     _fadeIn.duration = Duration(milliseconds: cfg.tower.fadeInMs);
     _flash.duration = Duration(milliseconds: cfg.tower.window.flashMs);
-    _mistIn.duration = Duration(milliseconds: cfg.tower.mist.fadeInMs);
     _swirl.duration =
-        Duration(milliseconds: (cfg.tower.mist.swirlSec * 1000).round());
-    _slide.duration = Duration(milliseconds: cfg.tower.cameraSlideMs);
+        Duration(milliseconds: (cfg.tower.veil.swirlSec * 1000).round());
+    _pull.duration = Duration(milliseconds: cfg.tower.pullMs);
+    _reveal.duration = Duration(milliseconds: cfg.tower.revealMs);
     _glow.duration = Duration(milliseconds: cfg.open.glowMs);
     setState(() => _cfg = cfg);
 
     final fromRoute = ModalRoute.of(context)?.settings.arguments;
     final args = widget.args ??
         (fromRoute is WizardRoadArgs ? fromRoute : const WizardRoadArgs());
+    _swirl.repeat();
     if (args.startAtYaga) {
       // Debug jump: the hut outcome without losing a gate.
       _starSpaceEntered = true;
-      _slide.value = 1;
-      setState(() => _towerOn = false);
-      await _runYagaOutcome(cfg);
-    } else if (args.startAtStarSpace) {
-      // Skips the tower and the footprints (debug jump, glowing sign).
-      _starSpaceEntered = true;
-      _slide.value = 1;
       setState(() {
         _towerOn = false;
+        _veilOn = false;
+      });
+      await _runYagaOutcome(cfg);
+    } else if (args.startAtCastle) {
+      // Debug jump: the castle is open, the Wizard asks, spell cards.
+      _starSpaceEntered = true;
+      _fadeIn.value = 1;
+      setState(() {
+        _veilOn = false;
+        _stage = WizardStage.castle;
+      });
+      await _runCastle(cfg);
+    } else if (args.startAtStarSpace) {
+      // Skips the veil and the footprints (debug jump, glowing sign).
+      _starSpaceEntered = true;
+      _pull.value = 1;
+      setState(() {
+        _towerOn = false;
+        _starSpaceOn = true;
         _stage = WizardStage.starSpace;
       });
       _startStarSpace(cfg);
     } else {
-      await _runTower(cfg);
+      await _runVeil(cfg);
     }
   }
 
-  // ── Tower ─────────────────────────────────────────────────────────────────
+  // ── Veil and footprints ───────────────────────────────────────────────────
 
-  Future<void> _runTower(WizardRoadConfig cfg) async {
-    // Only the picture fades in; nothing else is shown until it is done.
+  /// The road fades in with the veil over the castle; the footprints follow.
+  Future<void> _runVeil(WizardRoadConfig cfg) async {
+    // Only the picture and the veil fade in; nothing else is shown.
     _fadeIn.forward(from: 0);
     await _wait(cfg.tower.fadeInMs);
+    if (!_go) return;
+    await _runFootprints(cfg);
+  }
+
+  /// The balcony as a fraction of the screen (same cover transform as the
+  /// picture, so it stays on the same spot of the picture).
+  Offset _balconyOnScreen(WizardRoadConfig cfg) {
+    final size = _screenSize;
+    final b = cfg.tower.balcony;
+    final p = CoverMapper(size).toScreen(b.x, b.y);
+    return Offset(p.dx / size.width, p.dy / size.height);
+  }
+
+  /// Glowing prints one by one toward the hidden castle; taps do nothing.
+  Future<void> _runFootprints(WizardRoadConfig cfg) async {
+    final fp = cfg.tower.footprints;
+    final layout = sceneLayoutFor(_screenSize.width / _screenSize.height).name;
+    final count = fp.pointsFor(layout).length;
+    setState(() => _stage = WizardStage.footprints);
+    _play(_Snd.footsteps);
+    for (var k = 0; k < count; k++) {
+      setState(() => _printCount = k + 1);
+      if (k < count - 1) await _wait(fp.intervalMs);
+      if (!_go) return;
+    }
+    unawaited(_sfx?.stopAll());
+    await _pullIntoStarSpace(cfg);
+  }
+
+  /// After the last step the veil swirls and pulls the player into the star
+  /// space. Runs once.
+  Future<void> _pullIntoStarSpace(WizardRoadConfig cfg) async {
+    if (_starSpaceEntered) return;
+    _starSpaceEntered = true;
+    _play(_Snd.veilShimmer);
+    setState(() {
+      _stage = WizardStage.starSpace;
+      _starSpaceOn = true;
+    });
+    _pull.forward(from: 0);
+    await _wait(cfg.tower.pullMs);
+    if (!_go) return;
+    setState(() => _towerOn = false);
+    _startStarSpace(cfg);
+  }
+
+  // ── Castle: the Wizard asks, the four spell cards ─────────────────────────
+
+  Future<void> _runCastle(WizardRoadConfig cfg) async {
     if (!_go) return;
     setState(() => _towerReady = true);
     _life.repeat();
 
     final p = _balconyOnScreen(cfg);
+    final map = CoverMapper(_screenSize);
     await _say(
       'wizard_greeting',
       null,
@@ -349,6 +417,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         onImage: false,
         x: p.dx,
         y: p.dy,
+        // The tail stops at the edge of his face instead of crossing it.
+        faceW: cfg.tower.face.x * map.side / _screenSize.height,
+        faceH: cfg.tower.face.y * map.side / _screenSize.height,
         side: cfg.tower.bubbleSide,
         color: _wizardBlue,
       ),
@@ -363,15 +434,6 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     });
   }
 
-  /// The balcony as a fraction of the screen (same cover transform as the
-  /// picture, so it stays on the same spot of the picture).
-  Offset _balconyOnScreen(WizardRoadConfig cfg) {
-    final size = _screenSize;
-    final b = cfg.tower.balcony;
-    final p = CoverMapper(size).toScreen(b.x, b.y);
-    return Offset(p.dx / size.width, p.dy / size.height);
-  }
-
   static const Map<TowerCard, String> _cardKeys = {
     TowerCard.right: 'spell_right',
     TowerCard.wrongHide: 'spell_wrong_1',
@@ -381,7 +443,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   void _onCard(TowerCard card) {
     final choice = _choice;
-    if (!_go || choice == null || _stage != WizardStage.tower) return;
+    if (!_go || choice == null || _stage != WizardStage.castle) return;
     switch (choice.tap(card)) {
       case TowerTap.ignored:
         return;
@@ -392,58 +454,63 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
       case TowerTap.right:
         setState(() => _chosen = card);
         final cfg = _cfg;
-        if (cfg != null) unawaited(_runRightCard(cfg));
+        if (cfg != null) unawaited(_runRightWords(cfg));
     }
   }
 
-  // ── Right card: flash, mist, footprints, camera slide ─────────────────────
+  // ── Right words: pop, the Wizard hides, the door blinks ───────────────────
 
-  Future<void> _runRightCard(WizardRoadConfig cfg) async {
+  Future<void> _runRightWords(WizardRoadConfig cfg) async {
     _play(_Snd.veilShimmer);
-    setState(() => _flashOn = true);
+    setState(() {
+      _flashOn = true;
+      _wordsRight = true;
+    });
     _flash.forward(from: 0);
     await _wait(cfg.tower.window.flashMs);
     if (!_go) return;
-    // The mist stays for the rest of the tower stage; the cards go.
+    // The Wizard is part of the picture, so he hides in a puff of mist on
+    // the balcony. The cards go and the door starts to blink.
     setState(() {
       _flashOn = false;
       _choice = null;
-      _mistOn = true;
+      _puffOn = true;
+      _stage = WizardStage.door;
     });
     _mistIn.forward(from: 0);
-    _swirl.repeat();
-    // The apprentice's line stays at least 5 s unless tapped (BubbleStage).
-    await _say('apprentice_vanished', 'wizard_road_vanished');
-    if (!_go) return;
-    await _runFootprints(cfg);
   }
 
-  /// Glowing prints one by one toward the left edge; taps do nothing here.
-  Future<void> _runFootprints(WizardRoadConfig cfg) async {
-    final fp = cfg.tower.footprints;
-    final layout = sceneLayoutFor(_screenSize.width / _screenSize.height).name;
-    final count = fp.pointsFor(layout).length;
-    setState(() => _stage = WizardStage.footprints);
-    _play(_Snd.footsteps);
-    for (var k = 0; k < count; k++) {
-      setState(() => _printCount = k + 1);
-      if (k < count - 1) await _wait(fp.intervalMs);
+  /// The door was tapped: the gate's colour swells once more, then the lab.
+  Future<void> _onDoorTap() async {
+    final cfg = _cfg;
+    if (!_go ||
+        cfg == null ||
+        !doorTappable(_stage, wordsRight: _wordsRight)) {
+      return;
+    }
+    final door = cfg.tower.door;
+    final at = CoverMapper(_screenSize).toScreen(door.x, door.y);
+    setState(() {
+      _stage = WizardStage.lab;
+      _doorLit = true;
+      _gateLit = true;
+      _glowOrigin = at;
+    });
+    _play(_Snd.veilShimmer);
+    _glow.forward(from: 0);
+    _preloadLab();
+    await _wait(cfg.open.glowMs);
+    if (!_go) return;
+    if (!_labReady) {
+      // At most preloadMaxMs; then the lab opens with its own placeholders.
+      setState(() => _waitingLab = true);
+      await Future.any<void>(
+          [_labLoad ?? Future<void>.value(), _wait(cfg.open.preloadMaxMs)]);
       if (!_go) return;
+      setState(() => _waitingLab = false);
     }
     unawaited(_sfx?.stopAll());
-    await _slideToStarSpace(cfg);
-  }
-
-  /// The camera slides left onto the star space. Runs once.
-  Future<void> _slideToStarSpace(WizardRoadConfig cfg) async {
-    if (_starSpaceEntered) return;
-    _starSpaceEntered = true;
-    setState(() => _stage = WizardStage.starSpace);
-    _slide.forward(from: 0);
-    await _wait(cfg.tower.cameraSlideMs);
-    if (!_go) return;
-    setState(() => _towerOn = false);
-    _startStarSpace(cfg);
+    Navigator.of(context).pushReplacementNamed(_wizardLabRoute);
   }
 
   // ── Star space ────────────────────────────────────────────────────────────
@@ -458,7 +525,8 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         ledger: widget.ledger ?? JournalState.instance,
         holdTimeMs: cfg.hold.holdTimeMs,
         percentStep: cfg.hold.percentStep,
-        random: _random,
+        gateMap: cfg.gateMap,
+        hintAfterMisses: cfg.starSpace.hintAfterMisses,
         trip: widget.trip ?? YagaTrip.instance,
       );
     });
@@ -477,13 +545,18 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _preloadLab();
   }
 
-  /// Decodes the lab picture and the Wizard while the player holds gates.
+  /// Decodes the lab picture, the Wizard and the empty-balcony tower while
+  /// the player holds gates.
   void _preloadLab() {
     final cfg = _cfg;
     if (_labPreloaded || cfg == null) return;
     _labPreloaded = true;
     _labLoad = Future.wait([
-      for (final path in [cfg.lab.backdrop, cfg.lab.wizard.image])
+      for (final path in [
+        cfg.lab.backdrop,
+        cfg.lab.wizard.image,
+        if (cfg.tower.backdropEmpty.isNotEmpty) cfg.tower.backdropEmpty,
+      ])
         // A picture that fails to decode must not block the lab; the lab
         // shows its own placeholder for it.
         precacheImage(AssetImage(path), context).catchError((_) {}),
@@ -532,17 +605,18 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   // ── Gate outcomes ─────────────────────────────────────────────────────────
 
-  /// Right gate at 100%: the window opens wide and its light swells in the
-  /// gate's own colour until it fills the screen; the laboratory then fades in
-  /// through that light. The star space and the gates stay on screen the whole
-  /// time, so no black or grey frame shows. The candle has stopped and input
-  /// is closed (GateStage does both).
+  /// Right gate at 100%: the gate opens wide and its light swells in the
+  /// gate's own colour until it fills the screen (never white). Then the light
+  /// fades, the full picture of the castle appears and the veil blows away.
+  /// The star space and the gates stay up until the light covers them, so the
+  /// screen never goes black. The candle has stopped and input is closed
+  /// (GateStage does both).
   Future<void> _onRightGate(Gate gate) async {
     final cfg = _cfg;
     if (!_go || cfg == null || _stage != WizardStage.starSpace) return;
     final rect = _gates.gateRect(gate.index);
     setState(() {
-      _stage = WizardStage.opening;
+      _stage = WizardStage.castle;
       _gateLit = true;
       _glowOrigin = rect?.center ?? Offset(_screenSize.width / 2, _screenSize.height / 2);
       _glowColor = Color(cfg.starSpace.gates[gate.index].color);
@@ -556,17 +630,25 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _preloadLab();
     await _wait(open.glowMs);
     if (!_go) return;
-    if (!_labReady) {
-      // At most preloadMaxMs; then the lab opens with its own placeholders.
-      setState(() => _waitingLab = true);
-      await Future.any<void>(
-          [_labLoad ?? Future<void>.value(), _wait(open.preloadMaxMs)]);
-      if (!_go) return;
-      setState(() => _waitingLab = false);
-    }
-    unawaited(_sfx?.stopAll());
-    setState(() => _stage = WizardStage.leaving);
-    Navigator.of(context).pushReplacementNamed(_wizardLabRoute);
+    // The castle opens: picture and veil come in under the light.
+    _pull.value = 0;
+    setState(() {
+      _towerOn = true;
+      _veilOn = true;
+      _revealing = true;
+    });
+    _fadeIn.value = 1;
+    _reveal.forward(from: 0);
+    _life.repeat();
+    await _wait(cfg.tower.revealMs);
+    if (!_go) return;
+    setState(() {
+      _veilOn = false;
+      _revealing = false;
+      _starSpaceOn = false;
+      _gateLit = false;
+    });
+    await _runCastle(cfg);
   }
 
   /// Wrong gate at 100%: the point is already taken (RoundLogic). Crack, dark,
@@ -588,8 +670,8 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     setState(() => _blackFlash = true);
     await _wait(wrong.blackFlashMs);
     if (!_go) return;
-    // Drawn once per wrong gate.
-    switch (round.chooseOutcome()) {
+    // Fixed by the gate that was held (and the once-per-trip hut rule).
+    switch (round.outcome ?? GateOutcome.crossroads) {
       case GateOutcome.crossroads:
         setState(() => _stage = WizardStage.leaving);
         Navigator.of(context).pop(WizardExit.wrongGate);
@@ -685,23 +767,29 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         _screenSize = size;
         return Stack(fit: StackFit.expand, children: [
           const ColoredBox(color: _black),
-          if (cfg != null && _towerOn)
-            AnimatedBuilder(
-              animation: _slide,
-              builder: (_, child) => Transform.translate(
-                  offset: Offset(size.width * _slide.value, 0), child: child),
-              child: _towerLayer(cfg, size),
-            ),
+          // The star space lies under the road: the veil pulls the player in
+          // (road fades out) and the castle opens (road fades in).
           if (cfg != null && _starSpaceShown)
             AnimatedBuilder(
-              animation: _slide,
-              builder: (_, child) => Transform.translate(
-                offset: Offset(-size.width * (1 - _slide.value), 0),
-                child: Opacity(opacity: _slide.value, child: child),
-              ),
+              animation: Listenable.merge([_pull, _reveal]),
+              builder: (_, child) => Opacity(
+                  opacity: _revealing
+                      ? 1 - _reveal.value
+                      : _pull.value.clamp(0.0, 1.0),
+                  child: child),
               child: StarSpace(sky: cfg.starSpace.sky),
             ),
-          if (cfg != null && _choice != null && _stage == WizardStage.tower)
+          if (cfg != null && _towerOn)
+            AnimatedBuilder(
+              animation: Listenable.merge([_pull, _reveal]),
+              builder: (_, child) => Opacity(
+                  opacity: _revealing
+                      ? math.min(1.0, _reveal.value * 4)
+                      : 1 - _pull.value,
+                  child: child),
+              child: _towerLayer(cfg, size),
+            ),
+          if (cfg != null && _choice != null && _stage == WizardStage.castle)
             _cardsLayer(cfg),
           if (cfg != null && _round != null && _starSpaceShown)
             GateStage(
@@ -747,14 +835,19 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
           // Right gate: its own coloured light fills the screen (never white).
           // Wrong gate: a black flash.
           if (cfg != null && _gateLit)
-            GateLightSwell(
-              key: const Key('wizard_gate_light'),
-              progress: _glow,
-              origin: _glowOrigin,
-              color: _glowColor,
-              peak: cfg.open.glowPeak,
-              softEdge: cfg.open.glowSoftEdge,
-              sparkles: cfg.open.glowSparkles,
+            AnimatedBuilder(
+              animation: _reveal,
+              builder: (_, child) => Opacity(
+                  opacity: _doorLit ? 1.0 : 1 - _reveal.value, child: child),
+              child: GateLightSwell(
+                key: const Key('wizard_gate_light'),
+                progress: _glow,
+                origin: _glowOrigin,
+                color: _glowColor,
+                peak: cfg.open.glowPeak,
+                softEdge: cfg.open.glowSoftEdge,
+                sparkles: cfg.open.glowSparkles,
+              ),
             ),
           RoadFlash(
             key: const Key('wizard_black_flash'),
@@ -782,13 +875,18 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     );
   }
 
-  /// The tower picture with the balcony life (no lightning, no anger).
+  /// The road to the castle. The veil hides the castle until the right gate;
+  /// the balcony life and the door come with the open castle.
   Widget _towerLayer(WizardRoadConfig cfg, Size size) {
     final map = CoverMapper(size);
     final balcony = map.toScreen(cfg.tower.balcony.x, cfg.tower.balcony.y);
     final layout = sceneLayoutFor(size.width / size.height).name;
     final points = cfg.tower.footprints.pointsFor(layout);
     final shown = math.min(_printCount, points.length);
+    final veil = cfg.tower.veil;
+    final vc = map.toScreen(veil.anchor.x, veil.anchor.y);
+    final vw = veil.width * map.side;
+    final vh = veil.height * map.side;
     return Stack(
       key: const Key('wizard_tower'),
       fit: StackFit.expand,
@@ -806,6 +904,41 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
                 color: const Color(0xFF1B2140)),
           ),
         ),
+        // The Wizard hides: under the puff the same tower with an empty
+        // balcony fades in, so when the mist thins he is really gone.
+        if (_puffOn && cfg.tower.backdropEmpty.isNotEmpty)
+          FadeTransition(
+            opacity: _mistIn,
+            child: Image.asset(
+              cfg.tower.backdropEmpty,
+              key: const Key('wizard_tower_background_empty'),
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        // The veil is drawn right over the picture, before everything else,
+        // so nothing of the tower shows through.
+        if (_veilOn)
+          FadeTransition(
+            opacity: _fadeIn,
+            child: Stack(children: [
+              Positioned(
+                left: vc.dx - vw / 2,
+                top: vc.dy - vh / 2,
+                width: vw,
+                height: vh,
+                child: CastleVeil(
+                  key: const Key('wizard_veil'),
+                  spin: _swirl,
+                  pull: _pull,
+                  blow: _revealing ? _reveal : kAlwaysDismissedAnimation,
+                  sparkles: veil.sparkles,
+                ),
+              ),
+            ]),
+          ),
         if (_towerReady)
           IgnorePointer(
             child: RepaintBoundary(
@@ -822,8 +955,8 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
           ),
         if (_flashOn) _centred(map, cfg.tower.window.anchor, cfg.tower.window.size,
             (d) => WindowFlash(progress: _flash, diameter: d)),
-        if (_mistOn) _centred(map, cfg.tower.mist.anchor, cfg.tower.mist.size,
-            (d) => _mist(cfg.tower.mist.image, d)),
+        if (_puffOn) _centred(map, cfg.tower.window.anchor, cfg.tower.window.size,
+            (d) => _puff(d)),
         if (shown > 0)
           IgnorePointer(
             child: RepaintBoundary(
@@ -833,13 +966,25 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
                 painter: GlowPrintsPainter(prints: [
                   for (var i = 0; i < shown; i++)
                     GlowPrint(
-                      at: Offset(points[i].x, points[i].y),
+                      // Picture fractions -> screen fractions.
+                      at: Offset(
+                          map.toScreen(points[i].x, points[i].y).dx / size.width,
+                          map.toScreen(points[i].x, points[i].y).dy / size.height),
                       heightFraction: cfg.tower.footprints.heightFraction,
                       rotation: i.isEven ? -0.12 : 0.12,
                     ),
                 ]),
               ),
             ),
+          ),
+        // Tappable only after the right words (the stage says so).
+        if (doorTappable(_stage, wordsRight: _wordsRight))
+          BlinkingDoor(
+            x: cfg.tower.door.x,
+            y: cfg.tower.door.y,
+            size: cfg.tower.door.size,
+            pulseSec: cfg.tower.door.pulseSec,
+            onTap: _onDoorTap,
           ),
       ],
     );
@@ -854,32 +999,13 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         left: c.dx - d / 2, top: c.dy - d / 2, width: d, height: d, child: build(d));
   }
 
-  /// The code-drawn mist; an optional picture lies over it (a placeholder at
-  /// the same spot and size when it cannot be loaded).
-  Widget _mist(String image, double d) {
+  /// The puff of mist the Wizard hides in.
+  Widget _puff(double d) {
     return AnimatedBuilder(
+      key: const Key('wizard_puff'),
       animation: _mistIn,
-      builder: (_, __) => Stack(
-        alignment: Alignment.center,
-        children: [
+      builder: (_, __) =>
           GlowMist(progress: _swirl, diameter: d, opacity: _mistIn.value),
-          if (image.isNotEmpty)
-            Opacity(
-              opacity: _mistIn.value,
-              child: Image.asset(
-                image,
-                width: d,
-                height: d,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => PlaceholderWidget(
-                    label: image.split('/').last,
-                    color: const Color(0x887B6BFF),
-                    width: d,
-                    height: d),
-              ),
-            ),
-        ],
-      ),
     );
   }
 

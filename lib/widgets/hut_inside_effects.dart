@@ -15,6 +15,67 @@ Offset coverPoint(Size screen, double imageAspect, Alignment alignment, Pt p) {
   return Offset(dx + p.x * w, dy + p.y * h);
 }
 
+/// [n] slow puffs of steam rising from [base]; [t] is the loop position 0..1.
+/// Used by the cauldron and by the kitchen (a wrong vessel steams too).
+/// [strength] scales how visible the puffs are.
+void paintSteamPuffs(Canvas canvas, Offset base, double unit, double t, int n,
+    {double strength = 1.0}) {
+  final paint = Paint();
+  for (var i = 0; i < n; i++) {
+    final p = (t + i / n) % 1.0;
+    final sway = math.sin((p * 2 + i * 0.7) * math.pi) * unit * 0.25;
+    final pos = base + Offset(sway + (i % 3 - 1) * unit * 0.12, -p * unit * 1.8);
+    final r = unit * (0.2 + 0.35 * p);
+    paint.color = const Color(0xFFDCE4EA)
+        .withOpacity((0.22 * strength * math.sin(p * math.pi)).clamp(0.0, 1.0));
+    canvas.drawCircle(pos, r, paint);
+  }
+}
+
+/// Soft curling steam over the cauldron: [n] semi-transparent wisps that
+/// rise, sway, widen and fade, tinted green by the brew near the pot. [t] is
+/// the loop position 0..1; every wisp makes a whole number of rises per loop.
+/// One soft radial gradient per wisp, no blur. Returns how many wisps were
+/// drawn (always [n], so a test can compare it with the config).
+int paintCauldronSteam(Canvas canvas, Offset base, double unit, double t, int n) {
+  final paint = Paint();
+  for (var i = 0; i < n; i++) {
+    final cycles = 1 + (i % 2);
+    final p = (t * cycles + i / n) % 1.0;
+    // 0..1, different for every wisp: size, phase and strength.
+    final seed = ((i * 37) % 11) / 11.0;
+    final phase = (p * 1.6 + seed * 2 + i * 0.7) * math.pi;
+    final sway = math.sin(phase) * unit * (0.2 + 0.16 * p);
+    final pos = base +
+        Offset((i % 5 - 2) * unit * 0.09 + sway, -p * unit * 2.0);
+    final w = unit * (0.16 + 0.5 * p) * (0.8 + 0.5 * seed);
+    final squash = 1.5 + 0.7 * (1 - p);
+    // The wisp leans the way it is swaying.
+    final lean = math.cos(phase) * 0.45;
+    final strength = (0.27 * math.pow(math.sin(p * math.pi), 1.3) *
+            (0.7 + 0.3 * seed))
+        .toDouble();
+    final tint = Color.lerp(
+        const Color(0xFF8FDB9E), const Color(0xFFDDEEE6), p.clamp(0.0, 1.0))!;
+    canvas.save();
+    canvas.translate(pos.dx, pos.dy);
+    canvas.rotate(lean);
+    canvas.scale(1, squash);
+    paint.shader = RadialGradient(
+      colors: [
+        tint.withOpacity(strength),
+        tint.withOpacity(strength * 0.55),
+        tint.withOpacity(strength * 0.15),
+        tint.withOpacity(0),
+      ],
+      stops: const [0, 0.4, 0.75, 1],
+    ).createShader(Rect.fromCircle(center: Offset.zero, radius: w));
+    canvas.drawCircle(Offset.zero, w, paint);
+    canvas.restore();
+  }
+  return n;
+}
+
 /// Fire, steam and lantern glow inside the hut. Code-drawn, one
 /// AnimationController, at most 30 particles in total (the config parser
 /// keeps fire + steam + 1 lantern glow within that).
@@ -130,17 +191,7 @@ class _HutEffectsPainter extends CustomPainter {
 
   void _steam(Canvas canvas, Size size, double t, double unit) {
     final base = coverPoint(size, aspect, alignment, cfg.cauldron);
-    final n = cfg.steamParticles;
-    final paint = Paint();
-    for (var i = 0; i < n; i++) {
-      // Slow puffs: 1 cycle per loop.
-      final p = (t + i / n) % 1.0;
-      final sway = math.sin((p * 2 + i * 0.7) * math.pi) * unit * 0.25;
-      final pos = base + Offset(sway + (i % 3 - 1) * unit * 0.12, -p * unit * 1.8);
-      final r = unit * (0.2 + 0.35 * p);
-      paint.color = const Color(0xFFDCE4EA).withOpacity(0.22 * math.sin(p * math.pi));
-      canvas.drawCircle(pos, r, paint);
-    }
+    paintCauldronSteam(canvas, base, unit, t, cfg.steamParticles);
   }
 
   @override

@@ -107,14 +107,16 @@ class _EntryRow extends StatelessWidget {
               ),
             ),
           ),
-          if (entry.done && entry.points > 0) ...[
+          if (entry.done && entry.points != 0) ...[
             const SizedBox(width: 8),
             w.Text(
-              '+${entry.points}',
+              entry.points > 0 ? '+${entry.points}' : '\u2212${-entry.points}',
               style: HexColors.inkText(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF2E7D32),
+                color: entry.points > 0
+                    ? const Color(0xFF2E7D32)
+                    : const Color(0xFFB3261E),
               ),
             ),
           ],

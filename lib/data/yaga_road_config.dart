@@ -206,19 +206,37 @@ abstract class _Node {
 // road
 // ---------------------------------------------------------------------------
 
-/// The night mist never gets denser than this (the author's limit).
-const double kMaxFogOpacity = 0.9;
-
 class FogLayerCfg extends _Node {
-  const FogLayerCfg(this.speed, this.sway, this.opacity);
+  const FogLayerCfg(
+      this.speed, this.sway, this.opacity, this.billows, this.size);
   final double speed;
   final double sway;
   final double opacity;
 
+  /// How many billows this layer draws (a fixed number, so it stays light).
+  final int billows;
+
+  /// Radius of one billow as a fraction of the screen width.
+  final double size;
+
   @override
-  Map<String, dynamic> toJson() =>
-      {'speed': speed, 'sway': sway, 'opacity': opacity};
+  Map<String, dynamic> toJson() => {
+        'speed': speed,
+        'sway': sway,
+        'opacity': opacity,
+        'billows': billows,
+        'size': size,
+      };
 }
+
+/// Thick night fog: the start strength can be full (1.0), and the fog is
+/// 3 to 4 layers of billows.
+const double kFogStartMin = 0.8;
+const double kFogStartMax = 1.0;
+const double kFogReduceMin = 0.1;
+const double kFogReduceMax = 0.3;
+const int kFogLayersMin = 3;
+const int kFogLayersMax = 4;
 
 class FogCfg extends _Node {
   const FogCfg(
@@ -228,15 +246,25 @@ class FogCfg extends _Node {
   final double reducePerStep;
   final List<FogLayerCfg> layers;
 
-  factory FogCfg._from(_R r) => FogCfg(
-        r.frac('coverTop'),
-        r.between('startOpacity', 0, kMaxFogOpacity),
-        r.between('reducePerStep', 0.05, 0.12),
-        [
-          for (final l in r.objs('layers'))
-            FogLayerCfg(l.pos('speed'), l.frac('sway'), l.frac('opacity')),
-        ],
-      );
+  factory FogCfg._from(_R r) {
+    final layers = [
+      for (final l in r.objs('layers', min: kFogLayersMin))
+        FogLayerCfg(
+          l.pos('speed'),
+          l.frac('sway'),
+          l.frac('opacity'),
+          l.whole('billows', lo: 3, hi: 10),
+          l.between('size', 0.1, 0.5),
+        ),
+    ];
+    if (layers.length > kFogLayersMax) r.invalid('layers');
+    return FogCfg(
+      r.frac('coverTop'),
+      r.between('startOpacity', kFogStartMin, kFogStartMax),
+      r.between('reducePerStep', kFogReduceMin, kFogReduceMax),
+      layers,
+    );
+  }
 
   @override
   Map<String, dynamic> toJson() => {

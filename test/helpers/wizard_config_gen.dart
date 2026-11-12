@@ -186,6 +186,9 @@ Map<String, dynamic> genValidConfigJson(Random random) {
       setAt(m, pair[1].split('.'), a);
     }
   }
+  // The gates lead to three different places, in any order.
+  final places = ['yaga', 'crossroads', 'wizard']..shuffle(g.random);
+  m['gates'] = <String, dynamic>{'moon': places[0], 'comet': places[1], 'star': places[2]};
   final hold = m['hold'] as Map<String, dynamic>;
   var peak = (hold['brightnessPeak'] as num).toDouble();
   if (peak < 0.2) peak = 0.2;

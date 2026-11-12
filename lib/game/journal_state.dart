@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'rope_round.dart';
+import 'yaga_kitchen.dart';
 
 /// One possible journal entry (from `assets/data/journal.json`).
 class JournalEntryDef {
@@ -59,7 +60,8 @@ class PointsAward {
 
 /// The journal on the Tonight page: entries appear as the player progresses,
 /// each at most once, and the score only ever goes up. Saved locally.
-class JournalState extends ChangeNotifier implements PointsLedger {
+class JournalState extends ChangeNotifier
+    implements PointsLedger, KitchenLedger {
   JournalState();
 
   /// For tests and tools.
@@ -131,6 +133,28 @@ class JournalState extends ChangeNotifier implements PointsLedger {
     return true;
   }
 
+  /// Writes one game event as a done entry (the one place for events that
+  /// have no entry in journal.json). [points] > 0 earns, < 0 takes away; the
+  /// score never goes below 0, so the entry keeps what was really taken.
+  /// An id that is in journal.json completes that entry with its own points.
+  /// False if the id is already done.
+  @override
+  bool record(String id, {required String text, required int points}) {
+    if (_defs.containsKey(id)) return complete(id);
+    if (has(id)) return false;
+    final earned = points >= 0
+        ? points
+        : -(-points < _score ? -points : _score);
+    final def = JournalEntryDef(
+        id: id, text: text, points: [points < 0 ? 0 : points]);
+    _defs[id] = def;
+    _entries.add(JournalEntry(def, done: true, points: earned));
+    _score += earned;
+    _changed();
+    if (earned != 0) lastAward.value = PointsAward(++_serial, earned);
+    return true;
+  }
+
   /// Takes up to [amount] points away; the score never goes below 0. Returns
   /// the points really taken. Shows a floating "-N" only when something was
   /// taken.
@@ -181,7 +205,13 @@ class JournalState extends ChangeNotifier implements PointsLedger {
       if (raw == null) return;
       final saved = jsonDecode(raw) as Map<String, dynamic>;
       for (final e in (saved['entries'] as List).cast<Map<String, dynamic>>()) {
-        final def = _defs[e['id'].toString()];
+        final id = e['id'].toString();
+        // A game event (see [record]) is saved with its own text.
+        if (_defs[id] == null && e['text'] != null) {
+          _defs[id] = JournalEntryDef(
+              id: id, text: e['text'].toString(), points: const [0]);
+        }
+        final def = _defs[id];
         if (def == null || has(def.id)) continue;
         _entries.add(JournalEntry(def,
             done: e['done'] == true, points: (e['points'] as num).toInt()));
@@ -200,7 +230,12 @@ class JournalState extends ChangeNotifier implements PointsLedger {
           'score': _score,
           'entries': [
             for (final e in _entries)
-              {'id': e.def.id, 'done': e.done, 'points': e.points},
+              {
+                'id': e.def.id,
+                'done': e.done,
+                'points': e.points,
+                'text': e.def.text,
+              },
           ],
         }),
       );

@@ -1,5 +1,5 @@
 // Task 7.2: the Wizard's road. The real crossroads opens the real road screen
-// (seeded so the wrong pull ends on the Wizard's road); the three buttons,
+// (the bat's rope: the bat always leads onto the Wizard's road); the three buttons,
 // their sizes, the Wizard's voice and the thunder are checked from there.
 import 'dart:convert';
 import 'dart:io';
@@ -82,19 +82,13 @@ class _Rig {
   final List<String> sfxPlays;
 }
 
-/// A seed for which the first round's wrong pull ends on the Wizard's road,
-/// and the rope that carries a wrong creature. It repeats the draws that the
-/// screen makes: the right creature, the rope shuffle, then the 50/50 coin.
+/// A seed and the rope that carries the bat: the bat always leads onto the
+/// Wizard's road (no roulette). It repeats the screen's only draw, the rope
+/// shuffle.
 ({int seed, int rope}) _wizardSeed() {
-  for (var s = 0; s < 1000; s++) {
-    final r = Random(s);
-    final right = Creature.values[r.nextInt(Creature.values.length)];
-    final assign = shuffleCreaturesOnRopes(r);
-    if (!r.nextBool()) {
-      return (seed: s, rope: assign.indexWhere((c) => c != right));
-    }
-  }
-  throw StateError('no seed found');
+  const s = 0;
+  final assign = shuffleCreaturesOnRopes(Random(s));
+  return (seed: s, rope: assign.indexOf(Creature.bat));
 }
 
 Future<_Rig> _rig(WidgetTester tester,

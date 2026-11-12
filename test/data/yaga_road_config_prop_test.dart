@@ -40,14 +40,16 @@ Map<String, dynamic> _randomJson(Gen g) {
   road['focus'] = {for (final l in layouts) l: _pt(g)};
   road['fog'] = {
     'coverTop': frac(),
-    'startOpacity': g.doubleInRange(0.01, 0.9),
-    'reducePerStep': g.doubleInRange(0.05, 0.10),
+    'startOpacity': g.doubleInRange(0.8, 1.0),
+    'reducePerStep': g.doubleInRange(0.1, 0.3),
     'layers': List.generate(
-      g.intInRange(1, 4),
+      g.intInRange(3, 4),
       (_) => {
         'speed': g.doubleInRange(0.01, 0.2),
         'sway': frac(),
         'opacity': frac(),
+        'billows': g.intInRange(3, 10),
+        'size': g.doubleInRange(0.1, 0.5),
       },
     ),
   };
@@ -261,6 +263,8 @@ const List<_Case> _cases = [
   _Case(['road', 'fog', 'startOpacity']),
   _Case(['road', 'fog', 'reducePerStep']),
   _Case(['road', 'fog', 'layers']),
+  _Case(['road', 'fog', 'layers', 0, 'billows']),
+  _Case(['road', 'fog', 'layers', 2, 'size']),
   _Case(['road', 'steps', 'timesMs']),
   _Case(['road', 'footprints']),
   _Case(['dark', 'candleOutSec']),

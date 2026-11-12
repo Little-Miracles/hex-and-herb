@@ -24,9 +24,9 @@ class WalkPlan {
 }
 
 /// Fog opacity after [steps] steps: each step takes [reducePerStep] of the
-/// start value away.
+/// start value away. Never below 0 and never going up with more steps.
 double foggedOpacity(double start, double reducePerStep, int steps) =>
-    start * (1 - reducePerStep * steps);
+    start * (1 - reducePerStep * steps).clamp(0.0, 1.0);
 
 /// One glowing hand print: when it appears, on which side, which point.
 class HandPrintEvent {

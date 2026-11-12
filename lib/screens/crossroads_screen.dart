@@ -13,11 +13,13 @@ import '../data/recipe_data.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
+import '../data/yaga_kitchen_config.dart';
 import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/ambient_rules.dart';
 import '../game/audio_state.dart';
 import '../game/frame_cache.dart';
+import '../game/hut_exit.dart';
 import '../game/journal_state.dart';
 import '../game/path_choice.dart';
 import '../game/road_plans.dart';
@@ -280,6 +282,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final result = await back;
     final exit = result is RoadExit ? result : null;
     final wizardExit = result is WizardExit ? result : null;
+    final hutExit = result is HutExit ? result : null;
     if (!_go) return;
     // The player came back: the choice opens again.
     setState(() {
@@ -296,6 +299,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       await _runReturn(exit);
     } else if (wizardExit != null) {
       await _runWizardReturn(wizardExit);
+    } else if (hutExit == HutExit.leftWithBase) {
+      await _runHutReturn();
     } else {
       _unlock();
     }
@@ -326,6 +331,30 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     // The glow is not reversed: it stays until the tap or leaving.
     setState(() => _glowId = 'glow_yaga');
     _glow.forward(from: 0);
+  }
+
+  /// The player left Baba Yaga's hut with the herbal base made: the Dragon or
+  /// the Leshy says one line, then the signs work as usual.
+  Future<void> _runHutReturn() async {
+    _paths.unlock();
+    _paths.holdForHelpers();
+    if (mounted) setState(() {});
+    _preloadClips();
+    await StoryData.instance.load();
+    await VoiceService.instance.load();
+    YagaKitchenConfig? kitchen = YagaKitchenConfig.lastGood;
+    try {
+      kitchen ??= await YagaKitchenConfig.load();
+    } catch (_) {
+      kitchen = null; // no line without the data
+    }
+    if (kitchen != null) {
+      final helper = pickOne(_random, const ['dragon_road', 'keeper_road']);
+      await _sayText(helper, kitchen.text('back_from_yaga_base'));
+    }
+    if (!_go) return;
+    _paths.releaseHelpers();
+    if (mounted) setState(() {});
   }
 
   /// The Wizard's road sent the player back (a wrong gate, or Baba Yaga's

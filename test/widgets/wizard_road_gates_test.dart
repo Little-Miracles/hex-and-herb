@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hex_and_herb/game/round_logic.dart';
+import 'package:hex_and_herb/game/yaga_trip.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/candle_timer.dart';
 import 'package:hex_and_herb/widgets/gate_stage.dart';
@@ -62,11 +63,9 @@ Future<TestGesture> _press(WidgetTester tester, int i) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('holding the Right_Window for 2.0 s opens the laboratory',
+  testWidgets('holding the Right_Window for 2.0 s opens the castle, and the door leads to the laboratory',
       (tester) async {
-    final seed = seedFor(Gate.star, GateOutcome.crossroads);
-    final rig = await pumpWizard(tester, _laptop,
-        seed: seed, startAtStarSpace: true);
+    final rig = await pumpWizard(tester, _laptop, startAtStarSpace: true);
     final round = await _toGates(tester);
     expect(round.rightGate, Gate.star);
 
@@ -79,10 +78,9 @@ void main() {
     expect(rig.ledger.taken, isEmpty);
     await g.up();
 
-    // White flash, fade, then the laboratory (it may wait for its picture).
-    await pumpUntil(
-        tester, () => find.byType(WizardLabScreen).evaluate().isNotEmpty, 8000,
-        step: 100);
+    // The castle opens, the Wizard asks, the right words, the door, then
+    // the laboratory (it may wait for its picture).
+    await castleToLab(tester);
     await pumpFor(tester, 1200);
     expect(rig.routes.names, contains(kLabRoute));
     expect(find.byType(WizardLabScreen), findsOneWidget);
@@ -95,11 +93,61 @@ void main() {
     await leaveWizard(tester);
   });
 
+  testWidgets('one line above the gates helps a thinking player', (tester) async {
+    await pumpWizard(tester, _laptop, startAtStarSpace: true);
+    await _toGates(tester);
+    final clue = find.byKey(GateStage.clueKey);
+    expect(clue, findsOneWidget);
+    expect(find.text('The Wizard reads the stars…'), findsOneWidget);
+    final clueRect = tester.getRect(clue);
+    for (var i = 0; i < 3; i++) {
+      expect(clueRect.bottom,
+          lessThanOrEqualTo(tester.getRect(find.byKey(GateStage.gateKey(i))).top));
+    }
+    await leaveWizard(tester);
+  });
+
+  testWidgets('the gates always lead to their own place and the config says so',
+      (tester) async {
+    final rig = await pumpWizard(tester, _laptop, startAtStarSpace: true);
+    final round = await _toGates(tester);
+    expect(rig.cfg.gateMap, kDefaultGateMap);
+    expect(round.gateMap, kDefaultGateMap);
+    expect(round.rightGate, Gate.star);
+    await leaveWizard(tester);
+  });
+
+  testWidgets('after two misses the Star gate is marked, and the count is kept '
+      'for the whole trip', (tester) async {
+    await pumpWizard(tester, _laptop, startAtStarSpace: true);
+    final round = await _toGates(tester);
+    expect(round.starHintOn, isFalse);
+    expect(_window(tester, Gate.star.index).hinted, isFalse);
+    await leaveWizard(tester);
+
+    // Two misses happened on this trip, then the player came back.
+    YagaTrip.instance
+      ..addMiss()
+      ..addMiss();
+    final rig2 = await makeWizardRig(tester, _laptop);
+    YagaTrip.instance
+      ..addMiss()
+      ..addMiss();
+    await tester.pumpWidget(wizardApp(
+        roadScreen(rig2, startAtStarSpace: true), rig2));
+    final again = await _toGates(tester);
+    expect(again.tripMisses, 2);
+    expect(again.starHintOn, isTrue);
+    for (final g in Gate.values) {
+      expect(_window(tester, g.index).hinted, g == Gate.star);
+    }
+    await leaveWizard(tester);
+  });
+
   testWidgets('letting go at 50% resets the hold, shows the hint, the Round goes on',
       (tester) async {
-    final seed = seedFor(Gate.moon, GateOutcome.crossroads);
-    final rig = await pumpWizard(tester, _laptop,
-        seed: seed, startAtStarSpace: true, points: 6);
+    final rig =
+        await pumpWizard(tester, _laptop, startAtStarSpace: true, points: 6);
     final round = await _toGates(tester);
     final wrong = Gate.comet.index;
 
@@ -212,7 +260,7 @@ void main() {
     expect(rig.soundCount('wind_howl'), 1);
     expect(rig.ledger.score, 5);
     expect(round.roundsCompleted, 0);
-    expect(round.roundsStarted, 2, reason: 'a new Round with a new Right_Window');
+    expect(round.roundsStarted, 2, reason: 'a new Round, the same gates');
     await g.up();
 
     // The gates flicker out and three new ones come back; the candle is full.

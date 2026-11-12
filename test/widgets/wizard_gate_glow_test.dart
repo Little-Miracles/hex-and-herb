@@ -85,12 +85,10 @@ Future<void> _ignoringFontLoads(Future<void> Function() body) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  for (final gate in Gate.values) {
+  for (final gate in const [Gate.star]) {
     testWidgets('the ${gate.name} gate: coloured light, no flat sheet',
         (tester) => _ignoringFontLoads(() async {
-      final seed = seedFor(gate, GateOutcome.crossroads);
-      final rig = await pumpWizard(tester, _laptop,
-          seed: seed, startAtStarSpace: true);
+      final rig = await pumpWizard(tester, _laptop, startAtStarSpace: true);
       final stage = find.byType(GateStage);
       await pumpUntil(
           tester,
@@ -114,7 +112,7 @@ void main() {
       expect(open.glowPeak, lessThanOrEqualTo(0.7));
       var sawLight = false;
       var labSeen = false;
-      final total = open.glowMs + open.fadeMs + 600;
+      final total = open.glowMs + rig.cfg.tower.revealMs + 600;
       for (var t = 0; t < total; t += 50) {
         await tester.pump(const Duration(milliseconds: 50));
         final f = await _look(tester);
@@ -137,9 +135,10 @@ void main() {
               GateLightPainter.strengthAt(painter.progress.value, painter.peak),
               lessThanOrEqualTo(0.7 + 1e-9));
         }
-        if (find.byType(WizardLabScreen).evaluate().isNotEmpty) labSeen = true;
       }
       expect(sawLight, isTrue);
+      await castleToLab(tester);
+      labSeen = find.byType(WizardLabScreen).evaluate().isNotEmpty;
       expect(labSeen, isTrue);
       expect(rig.routes.names, contains(kLabRoute));
       await leaveWizard(tester);

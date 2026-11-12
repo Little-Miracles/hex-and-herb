@@ -1,5 +1,12 @@
 # Design Document: yaga-road
 
+## Change of 12 November: real fog, and steam over the cauldron
+
+`FogPainter` (`lib/widgets/road_fog.dart`) draws one layer: a dark gradient body, then for every fog layer `billows` squashed circles with long soft radial gradients (even ones light, odd ones shaded), positions on a tile of 1.8 screen widths that wraps outside the screen, drift by whole cycles per 60 s loop in alternating directions. `openness = 1 - strength / startOpacity` stretches the billows away from the middle (front layers more) and carves a clearing (`dstOut`) near the road; the layer is composited with `1 - 0.3 * openness`, so the fog keeps most of its strength and the hut stays hidden until the trial. A final `dstIn` gradient clears the lower part. `foggedOpacity` never goes below 0 and never up with more steps. Config: see requirement R-F4; `FogLayerCfg` has `billows` and `size`. Tests: pixels at the start, mean alpha and clearing for steps 0 to 3, the property for any number of steps, the config ranges.
+
+`paintCauldronSteam` (`lib/widgets/hut_inside_effects.dart`) draws `steamParticles` wisps: each a squashed, leaning radial gradient on a swaying path, widening as it rises, tinted from green to pale. `paintSteamPuffs` stays for the kitchen. Tests: wisp count, softness, tint, a real `HutInsideEffects` pump.
+
+
 ## Overview
 
 After the player taps "To Baba Yaga" and the `path_yaga` clip ends, `Routes.yaga` opens a new `YagaRoadScreen` (replacing `YagaPlaceholderScreen`). One screen runs a small stage machine:

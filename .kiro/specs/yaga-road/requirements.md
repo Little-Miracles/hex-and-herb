@@ -1,5 +1,16 @@
 # Requirements Document
 
+## Change of 12 November: real fog, and steam over the cauldron
+
+The fog looked like "lost focus" even at its maximum numbers: one flat haze, and fading it as a whole showed the hut after the first step.
+
+- **R-F1.** THE road fog SHALL be 3 to 4 layers of big soft overlapping billows (light ones with moonlit rims, shaded ones for depth) rolling and drifting at different speeds over a dark blue-grey body, denser in the middle and the lower part, with the road just in front of the player clear.
+- **R-F2.** AT the start THE far part of the road (the upper half of the screen, hut included) SHALL be fully covered (alpha 255).
+- **R-F3.** WITH every step THE fog SHALL open: the strength never goes up, the billows part to the sides and a clearing opens near the road. After the three steps the hut is still only a ghost behind the fog; it is seen fully only after the trial.
+- **R-F4.** THE cap `kMaxFogOpacity` (0.9) is removed. Config ranges: `startOpacity` 0.8 to 1.0, `reducePerStep` 0.1 to 0.3, 3 to 4 layers, per layer `billows` 3 to 10 and `size` 0.1 to 0.5 (fraction of the screen width). The fog stays code-drawn, with a fixed number of gradients and no blur.
+- **R-S1.** THE steam over Baba Yaga's cauldron SHALL be soft, thin, curling wisps that rise, sway, widen and fade, with a slight green tint from the brew, never with hard edges, with at most `hut.steamParticles` wisps. The kitchen's steam is not changed.
+
+
 ## Introduction
 
 This feature continues the game right after the player taps "To Baba Yaga" at the crossroads and the path_yaga clip ends. `Routes.yaga` opens a new `YagaRoadScreen`. The player walks the forest road in fog, the light dies, three creatures hang on ropes in the dark, and the player pulls the right one to open the glade with the hut on chicken legs. The player speaks the spell, the hut turns its door to the player, and the door opens onto the new `YagaHutScreen` (which replaces `YagaPlaceholderScreen`). A wrong creature costs one point and sends the player back to the crossroads or onto the Wizard's road.

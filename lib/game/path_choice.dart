@@ -42,6 +42,11 @@ class PathChoice {
     }
   }
 
+  /// The helpers are done and there is no shortcut: the signs work as usual.
+  void releaseHelpers() {
+    if (_phase == PathPhase.helping) _phase = PathPhase.waiting;
+  }
+
   /// The helpers are done: the sign named by [target] (Baba Yaga by default)
   /// opens the shortcut. With [yagaOnly] every other sign and the centre
   /// pumpkin stay dead.

@@ -15,14 +15,15 @@ import 'package:hex_and_herb/game/audio_state.dart';
 import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/road_sfx.dart';
-import 'package:hex_and_herb/game/round_logic.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
 import 'package:hex_and_herb/game/yaga_trip.dart';
 import 'package:hex_and_herb/main.dart' show FadeRoute;
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/screens/wizard_road_screen.dart';
 import 'package:hex_and_herb/widgets/gate_stage.dart';
+import 'package:hex_and_herb/game/tower_spell_choice.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
+import 'package:hex_and_herb/widgets/tower_cards.dart';
 
 import 'memory_ledger.dart';
 
@@ -175,9 +176,12 @@ RoadSfx wizardSfx(WizardRig rig) {
 
 /// The road screen, wired to the rig.
 Widget roadScreen(WizardRig rig,
-        {int seed = 3, bool startAtStarSpace = false}) =>
+        {int seed = 3,
+        bool startAtStarSpace = false,
+        bool startAtCastle = false}) =>
     WizardRoadScreen(
-      args: WizardRoadArgs(startAtStarSpace: startAtStarSpace),
+      args: WizardRoadArgs(
+          startAtStarSpace: startAtStarSpace, startAtCastle: startAtCastle),
       config: rig.cfg,
       random: Random(seed),
       sfx: wizardSfx(rig),
@@ -191,25 +195,17 @@ Future<WizardRig> pumpWizard(
   int seed = 3,
   int points = 10,
   bool startAtStarSpace = false,
+  bool startAtCastle = false,
   bool soundOn = true,
 }) async {
   final rig = await makeWizardRig(tester, size, points: points, soundOn: soundOn);
-  await tester.pumpWidget(
-      wizardApp(roadScreen(rig, seed: seed, startAtStarSpace: startAtStarSpace), rig));
+  await tester.pumpWidget(wizardApp(
+      roadScreen(rig,
+          seed: seed,
+          startAtStarSpace: startAtStarSpace,
+          startAtCastle: startAtCastle),
+      rig));
   return rig;
-}
-
-/// A seed for which the first Round of a star space started by the screen
-/// has [right] as the Right_Window and the wrong-gate coin gives [outcome].
-/// It repeats the draws `RoundLogic` makes: the gate, then the coin.
-int seedFor(Gate right, GateOutcome outcome) {
-  for (var s = 0; s < 5000; s++) {
-    final r = Random(s);
-    if (Gate.values[r.nextInt(Gate.values.length)] != right) continue;
-    final o = r.nextBool() ? GateOutcome.yaga : GateOutcome.crossroads;
-    if (o == outcome) return s;
-  }
-  throw StateError('no seed found');
 }
 
 Future<void> pumpFor(WidgetTester tester, int ms, {int step = 100}) async {
@@ -266,6 +262,24 @@ bool _isGateKey(Key k) {
     if (k == GateStage.gateKey(i)) return true;
   }
   return false;
+}
+
+/// The blinking castle door (only there after the right words).
+Finder castleDoor() => find.byKey(const ValueKey('castle_door'));
+
+/// From the opened castle to the laboratory: the Wizard asks, the player
+/// picks the right card, taps the blinking door.
+Future<void> castleToLab(WidgetTester tester) async {
+  final right = find.byKey(TowerCards.keyOf(TowerCard.right));
+  await tapThroughUntil(tester, () => right.evaluate().isNotEmpty);
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.tap(right, warnIfMissed: false);
+  await pumpUntil(tester, () => castleDoor().evaluate().isNotEmpty, 4000,
+      step: 50);
+  await tester.tap(castleDoor());
+  await pumpUntil(
+      tester, () => find.byType(WizardLabScreen).evaluate().isNotEmpty, 8000,
+      step: 100);
 }
 
 /// Ends the test cleanly: the screen leaves the tree and timers run out.

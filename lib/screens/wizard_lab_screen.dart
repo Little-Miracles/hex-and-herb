@@ -21,6 +21,7 @@ import '../widgets/hut_inside_effects.dart' show coverPoint;
 import '../widgets/lab_life.dart';
 import '../widgets/placeholder_asset.dart';
 import '../widgets/story_bubble.dart';
+import '../widgets/exit_question.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
 
@@ -42,7 +43,14 @@ const Color _wizardBlue = Color(0xFF5B8CFF);
 const double _placeholderAspect = 0.5;
 
 /// Where the Wizard's head is, as a fraction of his height from his feet.
-const double _headAt = 0.85;
+const double _headAt = 0.89;
+
+/// The Wizard's face inside his picture (wizard_greet.webp): a little right
+/// of the middle, about a tenth of his height wide. The bubble tail stops at
+/// its edge instead of running across it.
+const double _faceShiftX = 0.06;
+const double _faceW = 0.10;
+const double _faceH = 0.13;
 
 class _LabBubble {
   _LabBubble(this.id, this.text, this.done,
@@ -113,6 +121,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   double _glideFrom = 0;
   int _glideMs = 0;
   LabPan? _pan;
+
+  bool _askExit = false; // "Back to the crossroads?" is open
 
   final List<_LabBubble> _bubbles = [];
   int _bubbleId = 0;
@@ -269,6 +279,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     if (!req.done.isCompleted) req.done.complete();
   }
 
+  /// Yes: back to the crossroads. Nothing is lost (points and the journal live
+  /// elsewhere).
+  void _leave() {
+    if (!_go) return;
+    _alive = false;
+    Navigator.of(context).pop();
+  }
+
   // ── Pan and drag ──────────────────────────────────────────────────────────
 
   /// Starts the look-around between the window and the cauldron, on screens
@@ -348,8 +366,20 @@ class _WizardLabScreenState extends State<WizardLabScreen>
           if (cfg != null) _scene(cfg, size, started),
           if (cfg != null) _hint(cfg),
           if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
+          if (_askExit)
+            ExitQuestion(
+              question: _text('exit_question'),
+              confirm: _text('exit_yes'),
+              cancel: _text('exit_stay'),
+              onConfirm: _leave,
+              onCancel: () => setState(() => _askExit = false),
+            ),
           // Last, so nothing covers the controls.
-          const TopBar(bookButton: BookButton()),
+          TopBar(
+            bookButton: const BookButton(),
+            exitButton:
+                ExitDoorButton(onTap: () => setState(() => _askExit = true)),
+          ),
         ]);
       }),
     );
@@ -490,7 +520,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       builder: (_, pos, __) {
         final box = _wizardBox(size, cfg, pos);
         final head = Offset(
-          (box.foot.dx / size.width).clamp(0.0, 1.0),
+          ((box.foot.dx + box.height * cfg.lab.wizard.aspect * _faceShiftX) /
+                  size.width)
+              .clamp(0.0, 1.0),
           ((box.foot.dy - box.height * _headAt) / size.height).clamp(0.0, 1.0),
         );
         return BubbleStage(
@@ -506,6 +538,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                         onImage: false,
                         x: head.dx,
                         y: head.dy,
+                        faceW: box.height * _faceW / size.height,
+                        faceH: box.height * _faceH / size.height,
                         side: side,
                         color: _wizardBlue,
                       )

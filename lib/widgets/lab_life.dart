@@ -471,23 +471,8 @@ class _LabLifePainter extends CustomPainter {
     final w = unit * 0.05;
     final len = unit * 0.5;
     final dx = unit * 0.18;
-    final shimmer = 0.8 + 0.2 * math.sin(ms / 700);
-    final path = Path()
-      ..moveTo(top.dx - w, top.dy)
-      ..lineTo(top.dx + w, top.dy)
-      ..lineTo(top.dx + w + dx, top.dy + len)
-      ..lineTo(top.dx - w + dx, top.dy + len);
-    final rect = Rect.fromLTWH(top.dx - w, top.dy, 2 * w + dx, len);
-    _p.shader = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        const Color(0xFFCFE0FF).withOpacity(0.26 * shimmer),
-        const Color(0xFFCFE0FF).withOpacity(0),
-      ],
-    ).createShader(rect);
-    canvas.drawPath(path, _p);
-    _p.shader = null;
+    // The moonbeam itself is painted in the picture; only the sparkles
+    // drifting in it are drawn here.
     for (var k = 0; k < beamSpots.length; k++) {
       final s = beamSpots[k];
       final twinkle = 0.5 + 0.5 * math.sin(ms / 400 + k * 1.9);

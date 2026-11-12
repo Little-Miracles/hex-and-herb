@@ -2,7 +2,6 @@
 // road screen (seeded so that the coin gives the outcome the test wants); the
 // way back, the helper line, the glowing Wizard sign and the shortcut to the
 // star space are checked from there.
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,12 +124,10 @@ Future<void> _toStarSpace(WidgetTester tester) async {
 RoundLogic _round(WidgetTester tester) =>
     tester.widget<GateStage>(find.byType(GateStage)).round;
 
-/// Holds a wrong gate for the whole hold time.
-Future<void> _holdWrongGate(WidgetTester tester) async {
-  final round = _round(tester);
-  final wrong = Gate.values.firstWhere((g) => g != round.rightGate);
+/// Holds [gate] for the whole hold time.
+Future<void> _holdGate(WidgetTester tester, Gate gate) async {
   final g = await tester.startGesture(
-      tester.getCenter(find.byKey(GateStage.hitKey(wrong.index))));
+      tester.getCenter(find.byKey(GateStage.hitKey(gate.index))));
   await pumpFor(tester, 2300, step: 50);
   await g.up();
   await tester.pump();
@@ -187,17 +184,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-      'a wrong gate with the Yaga outcome: hut, Baba Yaga, kick, crossroads, '
+      'the Moon gate always leads to Baba Yaga: hut, Baba Yaga, kick, crossroads, '
       'helper line, glowing Wizard sign, shortcut to the star space',
       (tester) async {
     final rig = await makeWizardRig(tester, _laptop, points: 5);
     final scene = await _scene(tester);
-    final seed = seedFor(Gate.moon, GateOutcome.yaga);
+    const seed = 3;
     await tester.pumpWidget(_crossroadsApp(rig, scene, seed));
     await _toStarSpace(tester);
-    expect(_round(tester).rightGate, Gate.moon);
+    expect(_round(tester).rightGate, Gate.star);
 
-    await _holdWrongGate(tester);
+    await _holdGate(tester, Gate.moon);
     expect(rig.ledger.score, 4);
     expect(rig.ledger.taken, [1]);
     expect(rig.soundCount('spell_wrong'), 1);
@@ -248,17 +245,17 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets(
-      'a wrong gate with the crossroads outcome: one helper bubble with one of '
+      'the Comet gate always leads to the crossroads: one helper bubble with one of '
       'the three lines, then the sign glows and opens the star space',
       (tester) async {
     final rig = await makeWizardRig(tester, _laptop, points: 5);
     final scene = await _scene(tester);
-    final seed = seedFor(Gate.comet, GateOutcome.crossroads);
+    const seed = 3;
     await tester.pumpWidget(_crossroadsApp(rig, scene, seed));
     await _toStarSpace(tester);
-    expect(_round(tester).rightGate, Gate.comet);
+    expect(_round(tester).rightGate, Gate.star);
 
-    await _holdWrongGate(tester);
+    await _holdGate(tester, Gate.comet);
     await pumpUntil(
         tester, () => find.byType(WizardRoadScreen).evaluate().isEmpty, 6000);
     expect(find.byKey(const Key('wizard_yaga_kick')), findsNothing,
@@ -271,16 +268,15 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   testWidgets(
-      'after Baba Yaga the next wrong gate goes to the crossroads, even when '
-      'the coin would give the hut', (tester) async {
+      'after Baba Yaga the Moon gate goes to the crossroads', (tester) async {
     final rig = await makeWizardRig(tester, _laptop, points: 5);
     final scene = await _scene(tester);
     YagaTrip.instance.markYagaVisited();
-    final seed = seedFor(Gate.moon, GateOutcome.yaga);
+    const seed = 3;
     await tester.pumpWidget(_crossroadsApp(rig, scene, seed));
     await _toStarSpace(tester);
 
-    await _holdWrongGate(tester);
+    await _holdGate(tester, Gate.moon);
     await pumpUntil(
         tester, () => find.byType(WizardRoadScreen).evaluate().isEmpty, 6000);
     expect(find.byKey(const Key('wizard_yaga_kick')), findsNothing,
@@ -293,11 +289,11 @@ void main() {
       (tester) async {
     final rig = await makeWizardRig(tester, _laptop, points: 0);
     final scene = await _scene(tester);
-    final seed = seedFor(Gate.star, GateOutcome.crossroads);
+    const seed = 3;
     await tester.pumpWidget(_crossroadsApp(rig, scene, seed));
     await _toStarSpace(tester);
 
-    await _holdWrongGate(tester);
+    await _holdGate(tester, Gate.comet);
     await pumpUntil(
         tester, () => find.byType(WizardRoadScreen).evaluate().isEmpty, 6000);
     expect(rig.ledger.score, 0);
@@ -307,14 +303,4 @@ void main() {
     expect(_helperBubble(tester), isNotNull);
     await leaveWizard(tester);
   }, timeout: const Timeout(Duration(minutes: 3)));
-
-  test('the seeds really force the outcome the tests ask for', () {
-    for (final o in GateOutcome.values) {
-      for (final g in Gate.values) {
-        final r = Random(seedFor(g, o));
-        expect(Gate.values[r.nextInt(3)], g);
-        expect(r.nextBool() ? GateOutcome.yaga : GateOutcome.crossroads, o);
-      }
-    }
-  });
 }

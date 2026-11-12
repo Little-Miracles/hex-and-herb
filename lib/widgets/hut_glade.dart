@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/yaga_road_config.dart';
 import '../game/frame_cache.dart';
+import 'blinking_door.dart' show DoorGlow;
 import 'cover_frames.dart';
 import 'path_clip_player.dart';
 import 'placeholder_asset.dart';
@@ -314,23 +315,7 @@ class _HutGladeState extends State<HutGlade>
           onTap: () {
             if (_doorGuard.tryFire()) widget.onDoorTap?.call();
           },
-          child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, __) {
-              final v = Curves.easeInOut.transform(_pulse.value);
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFFFD27A).withOpacity(0.25 + 0.45 * v),
-                      const Color(0xFFFFD27A).withOpacity(0.0),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+          child: DoorGlow(pulse: _pulse),
         ),
       ),
     );

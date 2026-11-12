@@ -1,4 +1,21 @@
 # Implementation Plan: wizard-road
+## Change of 12 November (evening): fixed gates
+- [x] G.1 `GateDestination`, `kDefaultGateMap`, `isValidGateMap`; `RoundLogic` without `Random`; `outcome` instead of `chooseOutcome`
+- [x] G.2 `YagaTrip.misses`; `RoundLogic.starHintOn`
+- [x] G.3 Config: `gates`, `starSpace.hintAfterMisses`, texts `gates_clue`, `exit_*`; the test generator repairs the mapping
+- [x] G.4 `StarLayout` clue line; `GateStage` clue and hinted Star gate
+- [x] G.5 Laboratory door button, `ExitQuestion`
+- [x] G.6 Tests updated: the uniform-window properties are replaced by the fixed mapping; `seedFor` is gone
+
+## Change of 12 November: the new order of the road
+
+- [x] N.1 `lib/game/wizard_road_order.dart`: stages, `kWizardStageOrder`, `castleVisibleIn`, `doorTappable`
+- [x] N.2 `CastleVeil` (opaque body, clouds, spiral stars; `pull` and `blow`)
+- [x] N.3 `DoorGlow` / `BlinkingDoor` extracted from the hut glade and reused
+- [x] N.4 Config: `tower.veil`, `tower.face`, `tower.door`, `tower.pullMs`, `tower.revealMs`; footprints along the road; greeting "Read the spell"
+- [x] N.5 `WizardRoadScreen`: veil → footprints → pull → gates → castle opens → cards → right words → door → lab; bubble face size; `startAtCastle`; debug button `debug_jump_wizard_castle`
+- [x] N.6 Tests: order pinned, castle hidden before the right gate (pixels), door only after the right words, full right-gate flow, debug jump; gates and glow tests continue through the door
+
 
 ## Overview
 

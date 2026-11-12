@@ -1,4 +1,32 @@
 # Requirements Document
+## Change of 12 November (evening): fixed gates
+This section replaces every rule that drew the Right_Window or the Wrong_Outcome at random (Requirements 4, 5 and 6 where they differ). In the author's test play the right gate was drawn by luck and nothing said which one it was, so she missed three times and never reached the Wizard. Each gate now always leads to its own place, like the ropes on the road to Baba Yaga.
+- **R-B1. Fixed mapping.** THE Moon Gate SHALL always lead to Baba Yaga (the existing hit with the spoon and "BAM!", then the crossroads), THE Comet Gate SHALL always lead to the crossroads (the existing return with the crossroads lines) and THE Star Gate SHALL always lead to the Wizard (the castle opens, the Wizard, the spell cards, the door, the lab), in every Round and every game.
+- **R-B2. Data, not luck.** THE mapping SHALL be `gates` in `assets/data/scenes/wizard_road.json` (`{"moon": "yaga", "comet": "crossroads", "star": "wizard"}`), validated like the rest of the file: every value one of `yaga`, `crossroads`, `wizard`, all three different. THE gate choice SHALL use no `Random`. THE 50/50 draw (`chooseOutcome`) SHALL be removed.
+- **R-B3. Costs.** A hold that reaches 100% on the Moon or the Comet Gate SHALL cost exactly 1 point (never below 0); the Star Gate SHALL cost nothing.
+- **R-B4. Hut once per trip.** IF the Moon Gate is held to 100% a second time on the same Trip, THEN THE player SHALL go to the crossroads instead of the hut (still -1).
+- **R-B5. Clue.** THE star space SHALL show one line above the gates, "The Wizard reads the stars…" (key `gates_clue`, translated on the fly), that never overlaps a gate, the hint or the candle.
+- **R-B6. Hint after misses.** WHEN the Trip has at least `starSpace.hintAfterMisses` (2) wrong holds, THE Star Gate SHALL be outlined by a slow, soft breathing rim. THE miss count SHALL belong to the Trip (`YagaTrip.misses`): leaving the star space and coming back SHALL NOT reset it; the laboratory and the title screen reset it.
+- **R-B7. Candle.** WHEN the candle runs out, no point SHALL be lost and the same gates SHALL flicker out and come back (nothing is drawn).
+- **R-B8. Way out of the laboratory.** THE laboratory SHALL have a small door button in the top bar (44 by 44). A tap SHALL ask "Back to the crossroads?" with "Yes" and "Stay" (keys `exit_question`, `exit_yes`, `exit_stay`); Yes SHALL go back to the crossroads, Stay SHALL close the question. Nothing is lost.
+
+## Change of 12 November: the new order of the road
+
+This section replaces Requirements 2, 3 and 7 wherever they differ. The old order felt like a glitch: the player stood at the door, said the magic words, and was then sent into space. The road to Baba Yaga shows the hut only after the trial; the Wizard's road now does the same.
+
+**New order (the normal visit):** veil → footprints → star space → castle and spell cards → door → lab.
+
+- **R-A1. Veil.** WHEN the road starts, THE Wizard_Road_Screen SHALL fade in the road picture with a Castle_Veil over the place where the tower stands: a slowly turning violet-blue starry whirl drawn in code, fully opaque in the middle, so that nothing of the tower or the balcony shows through on any screen shape. No bubble, no cards, no bats and no door are shown at this stage.
+- **R-A2. Footprints.** THE Wizard_Road_Screen SHALL then draw the glowing footprints one by one along the road toward the hidden castle (positions are fractions of the picture, not of the screen), with `footsteps`, taps changing nothing.
+- **R-A3. Pull.** AFTER the last footprint, THE veil SHALL swirl and swell, pull the player in, and the star space with the three gates SHALL appear. All rules of Requirements 4, 5, 6, 10, 11 and 12 stay as they are (percent by 10, hint after 2 and 4 misses, a wrong gate costs one point and sends the player back to the crossroads or to Baba Yaga's hit).
+- **R-A4. Castle opens.** WHEN the Right_Window reaches 100%, THE gate's coloured light (never white) SHALL fade, the full picture of the tower SHALL appear and the veil SHALL blow away. THE Wizard SHALL speak at the balcony: "Who's there at my door? Read the spell, and I'll know if you're a friend!" and the four Spell_Cards SHALL follow with the existing rules of Requirement 2.5 to 2.10.
+- **R-A5. Bubble tail.** THE Wizard's bubble at the balcony SHALL have a face size (`tower.face`, fractions of the picture side) so that its tail stops at the edge of his face and does not run across it.
+- **R-A6. Right words.** WHEN the player taps the Right_Card, THE Wizard_Road_Screen SHALL play `veil_shimmer`, show a pop of light on the balcony, hide the Wizard in a puff of mist, remove the cards and show the Castle_Door, which blinks exactly like the hut door on the road to Baba Yaga (shared code `blinking_door.dart`). A wrong card keeps the old behaviour and does not show the door.
+- **R-A7. Door.** THE Castle_Door SHALL be tappable (at least 44 by 44) only after the right words. WHEN it is tapped, THE gate's colour SHALL swell once more and the laboratory SHALL open with the existing colour transition.
+- **R-A8. Order in code.** THE order of the stages SHALL be one list in code (`kWizardStageOrder` in `lib/game/wizard_road_order.dart`) and a test SHALL pin it. `castleVisibleIn` and `doorTappable` are pure functions the screen uses.
+- **R-A9. Debug jumps.** THE title screen SHALL keep the debug buttons for the star space and for Baba Yaga's hit and add one for the open castle and the spell cards (`WizardRoadArgs.startAtCastle`).
+- **R-A10.** The text "He vanished! And the path… turns left!" is no longer used on the road (the key stays in the file; the author decides what happens to it).
+
 
 ## Introduction
 

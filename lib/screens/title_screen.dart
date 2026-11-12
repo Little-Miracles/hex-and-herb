@@ -97,6 +97,16 @@ class _TitleScreenState extends State<TitleScreen> {
     );
   }
 
+  /// Debug builds only: the castle is open, the Wizard asks, spell cards.
+  void _debugJumpToWizardCastle() {
+    AudioService.instance.allowPlayback();
+    Navigator.pushNamed(
+      context,
+      Routes.wizard,
+      arguments: const WizardRoadArgs(startAtCastle: true),
+    );
+  }
+
   /// Debug builds only: jump straight into the Wizard's laboratory.
   void _debugJumpToWizardLab() {
     AudioService.instance.allowPlayback();
@@ -185,6 +195,12 @@ class _TitleScreenState extends State<TitleScreen> {
                     icon: const Icon(Icons.soup_kitchen,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToWizardYaga,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_wizard_castle'),
+                    tooltip: 'Debug: jump to the open castle and the spell cards',
+                    icon: const Icon(Icons.castle, color: HexColors.silverDark),
+                    onPressed: _debugJumpToWizardCastle,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_wizard_lab'),

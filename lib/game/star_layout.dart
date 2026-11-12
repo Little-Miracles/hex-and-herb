@@ -15,6 +15,7 @@ class StarLayoutResult {
     required this.words,
     required this.hint,
     required this.candle,
+    this.clue = Rect.zero,
   });
 
   /// The three arches.
@@ -27,6 +28,9 @@ class StarLayoutResult {
   final List<Rect> words;
   final Rect hint;
   final Rect candle;
+
+  /// The one line of text above the gates (empty rect when not asked for).
+  final Rect clue;
 }
 
 class StarLayout {
@@ -42,6 +46,7 @@ class StarLayout {
     required double candleWidth,
     required double candleHeight,
     double candleGap = 6,
+    double clueHeight = 0,
   }) {
     final w = screen.width;
     final h = screen.height;
@@ -57,7 +62,10 @@ class StarLayout {
         (w - candleWidth) / 2, hint.bottom + candleGap, candleWidth, candleHeight);
 
     // Band for gates and their words.
-    final bandTop = topInset + gap;
+    final clue = clueHeight > 0
+        ? Rect.fromLTWH(0.1 * w, topInset + gap, 0.8 * w, clueHeight)
+        : Rect.zero;
+    final bandTop = clueHeight > 0 ? clue.bottom + gap : topInset + gap;
     final bandBottom = hint.top - gap;
     final bandH = bandBottom - bandTop;
 
@@ -97,6 +105,7 @@ class StarLayout {
       words: words,
       hint: hint,
       candle: candle,
+      clue: clue,
     );
   }
 

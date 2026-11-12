@@ -1,0 +1,680 @@
+{
+ "scene": "yaga_kitchen",
+ "note": "Baba Yaga's kitchen. Rectangles are [left, top, right, bottom] in pixels of yaga_hut_inside.webp (1536 x 719). Points: right = ingredient found, wrong = taken once per wrong item, base = the herbal base made.",
+ "picture": [
+  1536,
+  719
+ ],
+ "required": [
+  "aloe_gel",
+  "ginger",
+  "turmeric",
+  "thyme",
+  "marjoram",
+  "rosemary"
+ ],
+ "points": {
+  "right": 5,
+  "wrong": 1,
+  "base": 20
+ },
+ "herbs": [
+  {
+   "id": "h1",
+   "item": "thyme",
+   "name": "thyme",
+   "correct": true,
+   "rect": [
+    640,
+    95,
+    682,
+    195
+   ],
+   "line": null
+  },
+  {
+   "id": "h2",
+   "item": "wormwood",
+   "name": "wormwood",
+   "correct": false,
+   "rect": [
+    682,
+    95,
+    722,
+    205
+   ],
+   "line": "That's wormwood — it would make the Vodyanoy cry for a week!"
+  },
+  {
+   "id": "h3",
+   "item": "rosemary",
+   "name": "rosemary",
+   "correct": true,
+   "rect": [
+    720,
+    105,
+    748,
+    190
+   ],
+   "line": null
+  },
+  {
+   "id": "h4",
+   "item": "garlic_braid",
+   "name": "garlic braid",
+   "correct": false,
+   "rect": [
+    745,
+    95,
+    797,
+    195
+   ],
+   "line": "Garlic? Are we cooking a potion or chasing vampires?"
+  },
+  {
+   "id": "h5",
+   "item": "marjoram",
+   "name": "marjoram",
+   "correct": true,
+   "rect": [
+    798,
+    105,
+    838,
+    205
+   ],
+   "line": null
+  },
+  {
+   "id": "h6",
+   "item": "lavender",
+   "name": "lavender",
+   "correct": false,
+   "rect": [
+    832,
+    95,
+    862,
+    180
+   ],
+   "line": "Lavender is for sleep. Our Vodyanoy sleeps enough already!"
+  },
+  {
+   "id": "h7",
+   "item": "yarrow",
+   "name": "yarrow",
+   "correct": false,
+   "rect": [
+    852,
+    95,
+    882,
+    200
+   ],
+   "line": "Yarrow heals cuts, not frozen water spirits."
+  },
+  {
+   "id": "h8",
+   "item": "chamomile",
+   "name": "chamomile",
+   "correct": false,
+   "rect": [
+    878,
+    85,
+    918,
+    155
+   ],
+   "line": "Chamomile? For tea with my cat, not for this potion."
+  },
+  {
+   "id": "h9",
+   "item": "tansy",
+   "name": "tansy",
+   "correct": false,
+   "rect": [
+    922,
+    75,
+    952,
+    155
+   ],
+   "line": "Tansy! Put it back, it bites the tongue."
+  },
+  {
+   "id": "h10",
+   "item": "sage",
+   "name": "sage",
+   "correct": false,
+   "rect": [
+    950,
+    85,
+    992,
+    170
+   ],
+   "line": "Sage is wise, but not for this pot."
+  },
+  {
+   "id": "h11",
+   "item": "garlic",
+   "name": "garlic",
+   "correct": false,
+   "rect": [
+    725,
+    205,
+    768,
+    285
+   ],
+   "line": "More garlic? My hut will smell for a month!"
+  },
+  {
+   "id": "h12",
+   "item": "horseradish",
+   "name": "horseradish roots",
+   "correct": false,
+   "rect": [
+    768,
+    205,
+    808,
+    295
+   ],
+   "line": "Horseradish! One sniff and the Vodyanoy will run back into the swamp."
+  },
+  {
+   "id": "h13",
+   "item": "mint",
+   "name": "mint",
+   "correct": false,
+   "drawn": "mint",
+   "rect": [
+    595,
+    100,
+    637,
+    170
+   ],
+   "line": "Mint is for fresh breath. The Vodyanoy breathes bubbles."
+  },
+  {
+   "id": "h14",
+   "item": "dill",
+   "name": "dill",
+   "correct": false,
+   "drawn": "dill",
+   "rect": [
+    1005,
+    55,
+    1040,
+    125
+   ],
+   "line": "Dill? For pickles, not for potions."
+  },
+  {
+   "id": "h15",
+   "item": "st_johns_wort",
+   "name": "St John's wort",
+   "correct": false,
+   "drawn": "st_johns_wort",
+   "rect": [1085, 62, 1117, 132],
+   "line": "St John's wort is for the summer sun, not for a frozen swamp."
+  },
+  {
+   "id": "h16",
+   "item": "nettle",
+   "name": "nettle",
+   "correct": false,
+   "drawn": "nettle",
+   "rect": [1120, 63, 1154, 133],
+   "line": "Ouch! Nettle stings. Let go!"
+  },
+  {
+   "id": "h17",
+   "item": "wild_garlic",
+   "name": "wild garlic",
+   "correct": false,
+   "drawn": "wild_garlic",
+   "rect": [
+    560,
+    95,
+    598,
+    160
+   ],
+   "line": "Wild garlic again! Is everyone in this forest afraid of vampires?"
+  },
+  {
+   "id": "h18",
+   "item": "hop_cones",
+   "name": "hop cones",
+   "correct": false,
+   "drawn": "hop_cones",
+   "rect": [
+    1042,
+    60,
+    1076,
+    130
+   ],
+   "line": "Hops? That's for Leshy's drink, not for ours."
+  }
+ ],
+ "shelves": [
+  {
+   "id": "left",
+   "rect": [
+    285,
+    160,
+    480,
+    300
+   ]
+  },
+  {
+   "id": "right",
+   "rect": [
+    540,
+    180,
+    690,
+    300
+   ]
+  }
+ ],
+ "jars": [
+  {
+   "item": "ginger",
+   "name": "ginger",
+   "correct": true,
+   "line": null
+  },
+  {
+   "item": "turmeric",
+   "name": "turmeric",
+   "correct": true,
+   "line": null
+  },
+  {
+   "item": "paprika",
+   "name": "paprika",
+   "correct": false,
+   "line": "Paprika is too hot. We want to warm him, not boil him!"
+  },
+  {
+   "item": "cinnamon",
+   "name": "cinnamon",
+   "correct": false,
+   "line": "Cinnamon is for buns. Do you see buns here?"
+  },
+  {
+   "item": "nutmeg",
+   "name": "nutmeg",
+   "correct": false,
+   "line": "Nutmeg? A pinch in the soup, not in magic."
+  },
+  {
+   "item": "black_pepper",
+   "name": "black pepper",
+   "correct": false,
+   "line": "Pepper! Achoo! Wrong jar."
+  },
+  {
+   "item": "bay_leaf",
+   "name": "bay leaf",
+   "correct": false,
+   "line": "A bay leaf goes in borscht, not in a potion."
+  },
+  {
+   "item": "oregano",
+   "name": "oregano",
+   "correct": false,
+   "line": "Oregano? This is a hut, not a pizzeria!"
+  },
+  {
+   "item": "cumin",
+   "name": "cumin",
+   "correct": false,
+   "line": "Cumin? Smells nice, does nothing."
+  },
+  {
+   "item": "cardamom",
+   "name": "cardamom",
+   "correct": false,
+   "line": "Cardamom is for coffee. I don't drink coffee, I drink fog."
+  },
+  {
+   "item": "chili_flakes",
+   "name": "chili flakes",
+   "correct": false,
+   "line": "Chili! He would melt and run away as a puddle."
+  },
+  {
+   "item": "salt",
+   "name": "salt",
+   "correct": false,
+   "line": "Salt? He lives in fresh water, child!"
+  },
+  {
+   "item": "sugar",
+   "name": "sugar",
+   "correct": false,
+   "line": "Sugar makes potions sticky. No."
+  },
+  {
+   "item": "vanilla",
+   "name": "vanilla",
+   "correct": false,
+   "line": "Vanilla! Smells like a cake. We are not baking."
+  },
+  {
+   "item": "cilantro",
+   "name": "cilantro",
+   "correct": false,
+   "line": "Cilantro. Half the forest hates it. Put it back."
+  },
+  {
+   "item": "mushroom",
+   "name": "mushroom",
+   "correct": false,
+   "line": "A mushroom? That one is my neighbour. Leave him."
+  },
+  {
+   "item": "beetroot",
+   "name": "beetroot",
+   "correct": false,
+   "line": "Beetroot is for borscht. You really want borscht, don't you?"
+  },
+  {
+   "item": "buckwheat",
+   "name": "buckwheat",
+   "correct": false,
+   "line": "Buckwheat porridge is for breakfast, not for magic."
+  },
+  {
+   "item": "lentils",
+   "name": "lentils",
+   "correct": false,
+   "line": "Lentils? We are healing a spirit, not feeding a goose."
+  },
+  {
+   "item": "rice",
+   "name": "rice",
+   "correct": false,
+   "line": "Rice is for weddings. Nobody is marrying the Vodyanoy."
+  }
+ ],
+ "aloe": {
+  "item": "aloe_gel",
+  "name": "aloe gel",
+  "center": [
+   770,
+   426
+  ],
+  "width": 150,
+  "hitPad": 10,
+  "table": [
+   520,
+   400,
+   1050,
+   440
+  ]
+ },
+ "vessels": [
+  {
+   "id": "pot",
+   "name": "clay pot",
+   "correct": false
+  },
+  {
+   "id": "bowl",
+   "name": "wooden bowl",
+   "correct": false
+  },
+  {
+   "id": "box",
+   "name": "carved box",
+   "correct": true
+  }
+ ],
+ "borschtName": "borscht",
+ "chop": {
+  "strokes": 5,
+  "minSwipePx": 60
+ },
+ "spider": {
+  "rect": [
+   1330,
+   0,
+   1480,
+   110
+  ],
+  "x": 1405,
+  "restY": 40,
+  "dropY": 98,
+  "size": 38
+ },
+ "peeks": [
+  {
+   "id": "stove",
+   "image": "assets/images/yaga_road/skeleton_stand.webp",
+   "edgeX": 1040,
+   "feetY": 585,
+   "height": 300,
+   "dir": -1
+  },
+  {
+   "id": "door",
+   "image": "assets/images/yaga_road/skeleton_stand.webp",
+   "edgeX": 195,
+   "feetY": 650,
+   "height": 300,
+   "dir": 1
+  }
+ ],
+ "walk": {
+  "image": "assets/images/yaga_road/skeleton_walk.webp",
+  "feetY": 705,
+  "height": 190,
+  "fromX": -200,
+  "toX": 1700,
+  "seconds": 11
+ },
+ "pop": {
+  "image": "assets/images/yaga_road/skeleton_point.webp",
+  "heightFraction": 0.34
+ },
+ "sounds": {
+  "chop": "chop",
+  "giggle": "laugh_skeleton_giggle",
+  "tock": "tock"
+ },
+ "timings": {
+  "glowMs": 700,
+  "nameMs": 1800,
+  "flyMs": 1000,
+  "swayMs": 1200,
+  "popMs": 1500,
+  "popDelayMs": 350,
+  "rattleMs": 500,
+  "jarFlyMs": 900,
+  "borschtMs": 2600,
+  "baseMs": 3000,
+  "jumpMs": 450,
+  "peekMinSec": 10,
+  "peekMaxSec": 22,
+  "peekSlideMs": 600,
+  "peekStayMs": 2600,
+  "walkMinSec": 35,
+  "walkMaxSec": 70,
+  "spiderPeriodSec": 16,
+  "popAfterLaughMs": 3300,
+  "zoomMs": 380,
+  "zoomHoldMs": 500,
+  "vesselSlideMs": 420,
+  "vesselGapMs": 260
+ },
+ "texts": {
+  "base": "Now that is a base! Take it to the Magician — he lacks the rest.",
+  "borscht": "Borscht! I asked for a potion, not dinner. Well… eat, you are thin.",
+  "step1": "Three herbs hang under my ceiling: thyme, marjoram and rosemary. Bring them down!",
+  "step2": "Good eyes! Now my jars: find the ginger and the turmeric. My jars are everywhere, look around!",
+  "step3": "The aloe lies on my table. Take it.",
+  "step4": "Now chop! Quick, before the fire gets bored.",
+  "step5": "Put it where magic keeps. Only one of those keeps magic!",
+  "step1_again": "Look up, child! The bundles under the ceiling.",
+  "step2_again": "Jars glow where you can take them. Ginger is pale, turmeric is orange.",
+  "step3_again": "The green leaf on the table. Yes, that one.",
+  "step4_again": "Swipe across the board. Again. Again!",
+  "step5_again": "Wood with a lid keeps magic. Think!",
+  "exit_question": "Back to the crossroads?",
+  "exit_yes": "Yes",
+  "exit_stay": "Stay",
+  "back_from_yaga_base": "The hut smells of herbs on you. Now the Wizard!"
+ },
+ "rubbish": {
+  "item": "rubbish",
+  "name": "rubbish",
+  "line": "Rummaging in my rubbish? That's where the last apprentice ended up!"
+ },
+ "beam": [[560, 100], [640, 96], [1005, 56], [1080, 58], [1160, 60]],
+ "jarSpots": [
+  {
+   "id": "sink",
+   "kind": "jar",
+   "shape": "squat",
+   "foot": [
+    498,
+    441
+   ],
+   "height": 46
+  },
+  {
+   "id": "table",
+   "kind": "pot",
+   "shape": "pot",
+   "foot": [
+    1015,
+    433
+   ],
+   "height": 52
+  },
+  {
+   "id": "sill",
+   "kind": "jar",
+   "shape": "tall",
+   "foot": [
+    890,
+    380
+   ],
+   "height": 56
+  },
+  {
+   "id": "mantel",
+   "kind": "jar",
+   "shape": "round",
+   "foot": [
+    1215,
+    258
+   ],
+   "height": 56
+  },
+  {
+   "id": "hearth",
+   "kind": "sack",
+   "shape": "sack",
+   "foot": [
+    1320,
+    668
+   ],
+   "height": 60
+  },
+  {
+   "id": "lower_shelf",
+   "kind": "jar",
+   "shape": "flask",
+   "foot": [
+    590,
+    545
+   ],
+   "height": 52
+  },
+  {
+   "id": "basket",
+   "kind": "pot",
+   "shape": "pot",
+   "foot": [
+    845,
+    602
+   ],
+   "height": 56
+  },
+  {
+   "id": "lap",
+   "kind": "sack",
+   "shape": "sack",
+   "foot": [
+    1395,
+    575
+   ],
+   "height": 48
+  }
+ ],
+ "bucket": {
+  "id": "bucket",
+  "image": "assets/images/yaga_road/trash_bucket.webp",
+  "foot": [
+   125,
+   706
+  ],
+  "height": 110
+ },
+ "door": {
+  "rect": [
+   0,
+   40,
+   190,
+   640
+  ]
+ },
+ "sway": {
+  "minSec": 2.0,
+  "maxSec": 4.0,
+  "degrees": 3.0
+ },
+ "guide": {
+  "idleSec": 12,
+  "heightFraction": 0.74,
+  "feetY": 696,
+  "leftX": 130,
+  "rightX": 1420,
+  "list": [
+   "thyme",
+   "marjoram",
+   "rosemary",
+   "ginger",
+   "turmeric",
+   "aloe_gel"
+  ],
+  "poses": {
+   "point": {
+    "image": "assets/images/yaga_road/yaga_guide_point.webp",
+    "size": [
+     314,
+     720
+    ],
+    "face": [
+     0.6,
+     0.12
+    ],
+    "faceSize": [
+     0.34,
+     0.16
+    ]
+   },
+   "herbs": {
+    "image": "assets/images/yaga_road/yaga_guide_herbs.webp",
+    "size": [
+     368,
+     720
+    ],
+    "face": [
+     0.36,
+     0.11
+    ],
+    "faceSize": [
+     0.3,
+     0.15
+    ]
+   }
+  }
+ }
+}
