@@ -225,7 +225,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add item strip`
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 18.5, 25.3_
 
-  - [ ] 5.4 Create the idle hint driver `IdleHintLayer` (`lib/widgets/play/idle_hint_layer.dart`)
+  - [x] 5.4 Create the idle hint driver `IdleHintLayer` (`lib/widgets/play/idle_hint_layer.dart`)
     - Wraps a screen in a `Listener` for every input (tap, click, key, drag), feeds `IdleHint` with an injected clock, shows the `HandPointer` at the current target rect and calls `onSpeak` when `speakNow` is true and no bubble of the same helper is open; paused while the room is done only for the step target (the target becomes the exit door)
     - Widget test (Requirement 26.7): no hint at 5 s 999 ms, hint at 6 s 0 ms, input resets the count, spoken repeat once per idle period
     - Commit message: `Add idle hint layer`
