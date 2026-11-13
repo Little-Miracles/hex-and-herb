@@ -127,7 +127,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add HuntZones picking`
     - _Requirements: 9.2, 9.3, 9.6, 9.7, 9.9_
 
-  - [ ] 2.9 Write property test for zone picking in `test/game/hunt_zones_prop_test.dart`
+  - [x] 2.9 Write property test for zone picking in `test/game/hunt_zones_prop_test.dart`
     - **Property 9: A tap reaches exactly one hunt zone and never loses a bundle's core**
     - Random screen sizes from 390x844 to 1280x800 and wider, random pan, random points; use the 7 zone rects from the design as the fixed input here
     - **Validates: Requirements 9.2, 9.3, 9.6, 9.7, 9.9**
