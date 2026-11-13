@@ -1,0 +1,8 @@
+{
+  "idleMs": 6000,
+  "pulse": { "periodMs": 1600, "fadeMs": 250, "doneGapMaxMs": 2000 },
+  "hand": { "hideMs": 250 },
+  "goalLine": { "gapPx": 4, "maxLinesPhone": 2 },
+  "signPulseMaxMs": 10000,
+  "texts": { "goal_done": "Done! Go back to the crossroads." }
+}
