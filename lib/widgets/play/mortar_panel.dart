@@ -760,3 +760,113 @@ class MortarFxPainter extends CustomPainter {
   @override
   bool shouldRepaint(MortarFxPainter oldDelegate) => true;
 }
+
+/// The ground herbs pour from the bowl into the cloth pouch. Fills its
+/// parent, takes no taps, and calls [onDone] when the last leaf is in.
+class PouringHerbs extends StatefulWidget {
+  const PouringHerbs({
+    super.key,
+    required this.from,
+    required this.to,
+    required this.pouchSize,
+    required this.onDone,
+    this.duration = const Duration(milliseconds: 700),
+    this.slots,
+  });
+
+  /// The bowl opening and the centre of the pouch (parent coordinates).
+  final Offset from, to;
+  final double pouchSize;
+  final VoidCallback onDone;
+  final Duration duration;
+  final SlotConfig? slots;
+
+  @override
+  State<PouringHerbs> createState() => _PouringHerbsState();
+}
+
+class _PouringHerbsState extends State<PouringHerbs>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: widget.duration)
+        ..forward().whenComplete(() {
+          if (mounted) widget.onDone();
+        });
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.pouchSize;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => Stack(children: [
+          Positioned(
+            left: widget.to.dx - s / 2,
+            top: widget.to.dy - s / 2,
+            width: s,
+            height: s,
+            child: Opacity(
+              opacity: (_c.value * 4).clamp(0.0, 1.0),
+              child: MortarPouch(size: s, slots: widget.slots),
+            ),
+          ),
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _PourPainter(
+                  t: _c.value,
+                  from: widget.from,
+                  to: widget.to - Offset(0, s * 0.3),
+                  unit: s),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _PourPainter extends CustomPainter {
+  const _PourPainter(
+      {required this.t,
+      required this.from,
+      required this.to,
+      required this.unit});
+  final double t;
+  final Offset from, to;
+  final double unit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const count = 9;
+    for (var i = 0; i < count; i++) {
+      // Each leaf leaves a little later than the one before.
+      final u = ((t - i * 0.05) / 0.55).clamp(0.0, 1.0);
+      if (u <= 0 || u >= 1) continue;
+      final mid = Offset.lerp(from, to, 0.5)! + Offset(0, -unit * 0.9);
+      final k = 1 - u;
+      final side = (i - count / 2) * unit * 0.03;
+      final p = from * (k * k) + mid * (2 * k * u) + to * (u * u) +
+          Offset(side * math.sin(u * math.pi), 0);
+      final r = unit * 0.07;
+      canvas.save();
+      canvas.translate(p.dx, p.dy);
+      canvas.rotate(i * 0.9 + u * 5);
+      final leaf = Rect.fromCenter(
+          center: Offset.zero, width: r * 2.4, height: r * 1.2);
+      canvas.drawOval(
+        leaf,
+        Paint()..shader = bodyGradient(leaf, _herbBright).createShader(leaf),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PourPainter oldDelegate) => oldDelegate.t != t;
+}

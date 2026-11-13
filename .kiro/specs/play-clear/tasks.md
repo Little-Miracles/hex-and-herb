@@ -295,7 +295,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Test hut herb hunt flow`
     - _Requirements: 1.1, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 9.5, 9.7, 11.1, 11.2, 11.5, 11.6, 11.7, 11.8, 12.1, 12.2, 12.5, 12.6, 13.5, 13.9, 26.6_
 
-- [ ] 9. Mortar and hut done
+- [x] 9. Mortar and hut done
   - [x] 9.1 Create `MortarPanel` (`lib/widgets/play/mortar_panel.dart`)
     - Code-drawn stone mortar, pestle and cloth pouch following `.kiro/steering/drawing.md`, each wrapped in `SlotArt` (`mortar`, `pestle`, `pouch`); mortar at least 30% of the shorter screen side; circular arrow; progress ring; pestle follows the pointer inside the mortar bounds with at most 100 ms lag
     - Pointer path turns into `atan2` angle steps for `MortarGame`; a tap (press and release under 300 ms, under 10 px) is the Tap_Fallback; callback `onGrindStep`; green leaf bits and a little green smoke, at most 30 items at a time, each gone within 2 s
@@ -311,7 +311,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Wire mortar into the hut`
     - _Requirements: 14.1, 14.2, 14.8, 14.10, 14.12, 2.1, 3.1, 26.8_
 
-  - [ ] 9.3 Add the hut done flow
+  - [x] 9.3 Add the hut done flow
     - At 100%: pouch animation of at most 2 s (herbs pour into the pouch, pouch flies to the satchel), Baba Yaga bubble `done_bubble` in pages of at most 2 sentences, and when it starts ginger, turmeric and aloe fly to the book button and turn from grey to colour, 15 points in total through `payDoneRewards()`; first time only: complete `yaga_base` and show "+20 · Herbal base ready" for at least 2 s
     - Goal line `goal_done` within 1 s and a repeating exit door pulse (gap at most 2 s, door stays tappable); entering a done hut shows both on the first frame; leaving stops the pulse; the idle hint points at the exit door
     - `_leave()` calls `payDoneRewards()` first (also mid-animation), then pops `HutExit.leftWithBase` at `done`, else `HutExit.left`

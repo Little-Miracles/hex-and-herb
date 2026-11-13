@@ -25,6 +25,7 @@ import '../widgets/herb_motion.dart' show HerbGaps;
 import '../widgets/hut_inside_effects.dart';
 import '../widgets/hut_life.dart';
 import '../widgets/hut_spots.dart' show SwayingBundle;
+import '../widgets/ingredient_image.dart';
 import '../widgets/play/cat_eyes.dart';
 import '../widgets/play/herb_cutout.dart';
 import '../widgets/play/herbarium_page.dart' show kHerbariumHerbs;
@@ -120,6 +121,11 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   late final AnimationController _pulseClock; // one clock for every glow
   AnimationController? _mortarGlide; // the camera glides to the table
   bool _mortarBegun = false;
+
+  /// The done flow of this visit: 0 none, 1 herbs pour, 2 the pouch flies.
+  int _pouchStage = 0;
+  bool _doneSaid = false;
+  HutStep? _prevStep;
   final ValueNotifier<double> _swaySeconds = ValueNotifier<double>(0);
   late final math.Random _random = widget.random ?? math.Random();
   final GlobalKey _rootKey = GlobalKey();
@@ -230,9 +236,12 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final kc = _kitchen;
     if (!mounted || _flowBegun || steps == null || kc == null) return;
     _flowBegun = true;
+    _prevStep = steps.step;
     if (steps.step != HutStep.herbHunt || steps.introSeen) {
       _huntStarted = true;
       _beginMortar();
+      // A hut that was left done without its reward is paid now.
+      if (steps.step == HutStep.done) steps.payDoneRewards();
       return;
     }
     _say('intro', 'yaga', 'yaga_hut', kc.text('hut_intro'),
@@ -276,6 +285,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       }
     });
     _beginMortar();
+    _watchDone();
   }
 
   /// The third herb is found: the camera glides to the table, the mortar
@@ -304,6 +314,60 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _mortarGlide = c;
     c.forward();
     if (_hintOn) setState(() => _hintOn = false);
+  }
+
+  /// The last grind step: the herbs pour into the pouch, which flies off.
+  void _watchDone() {
+    final steps = _steps;
+    if (!mounted || steps == null || !_flowBegun) return;
+    final was = _prevStep;
+    _prevStep = steps.step;
+    if (was == HutStep.mortar && steps.step == HutStep.done && !_doneSaid) {
+      setState(() => _pouchStage = 1);
+    }
+  }
+
+  Offset _spin(Size size) {
+    final box = MortarPanel.mortarRect(size);
+    return Offset(
+        box.center.dx, box.top + box.height * MortarPanel.cavityY);
+  }
+
+  Offset _bookCenter(Size size) => Offset(
+      size.width - 8 - 22,
+      MediaQuery.of(context).padding.top + TopBar.barHeight / 2);
+
+  Offset _pouchSpot(Rect box) =>
+      Offset(box.right + box.width * 0.12, box.bottom - box.height * 0.18);
+
+  void _pouchLanded() {
+    if (!mounted) return;
+    setState(() => _pouchStage = 0);
+    _sayDone();
+  }
+
+  /// Baba Yaga gives the herbs: her bubble starts, ginger, turmeric and aloe
+  /// fly to the book and are paid (once; the rules keep the count).
+  void _sayDone() {
+    final kc = _kitchen;
+    final steps = _steps;
+    if (!mounted || _doneSaid || kc == null || steps == null) return;
+    _doneSaid = true;
+    _say('done', 'yaga', 'yaga_hut', kc.text('done_bubble'));
+    final alreadyPaid = steps.rewardsGiven;
+    steps.payDoneRewards();
+    if (alreadyPaid) return;
+    final box = MortarPanel.mortarRect(_lastSize);
+    final book = _bookCenter(_lastSize);
+    var i = 0;
+    for (final item in kc.hunt.doneItems) {
+      final pic = item == 'aloe' ? 'aloe_gel' : item;
+      final from = box.center + Offset((i - 1) * box.width * 0.2, -box.height * 0.2);
+      setState(() => _flights.add(_Flight(++_serial, '', from, book,
+          const Size(56, 56), IngredientImage(pic, size: 56),
+          Duration(milliseconds: 900 + 150 * i))));
+      i++;
+    }
   }
 
   /// One grind step from the panel (a circle or a tap).
@@ -708,6 +772,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                       ),
                       if (map != null)
                         HutLife(map: map, cfg: kc!, random: _random),
+                      if (map != null && steps!.step == HutStep.done)
+                        _doorPulse(map.rectToScreen(kc!.door)),
                       if (map != null)
                         CatEyes(
                           key: const Key('hut_cat_eyes'),
@@ -740,7 +806,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
               ),
             ),
           if (cfg != null && kitchenOn) _guideFigure(size, kc, steps),
-          if (kitchenOn && steps.mortarOpen)
+          if (kitchenOn && (steps.mortarOpen || _pouchStage != 0))
             Positioned.fill(
               child: MortarPanel(
                 progress: steps.grindSteps,
@@ -749,6 +815,31 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                 play: _play,
                 onGrindStep: _grindStep,
               ),
+            ),
+          if (kitchenOn && _pouchStage == 1)
+            Positioned.fill(
+              child: PouringHerbs(
+                key: const Key('hut_pour'),
+                from: _spin(size),
+                to: _pouchSpot(MortarPanel.mortarRect(size)),
+                pouchSize: MortarPanel.mortarRect(size).width * 0.3,
+                duration: Duration(milliseconds: kc.hunt.pourMs),
+                onDone: () {
+                  if (mounted) setState(() => _pouchStage = 2);
+                },
+              ),
+            ),
+          if (kitchenOn && _pouchStage == 2)
+            FlyToBook(
+              key: const Key('hut_pouch_flight'),
+              from: _pouchSpot(MortarPanel.mortarRect(size)),
+              to: _bookCenter(size),
+              size: Size.square(MortarPanel.mortarRect(size).width * 0.3),
+              duration: Duration(milliseconds: kc.hunt.pouchFlyMs),
+              onDone: _pouchLanded,
+              child: MortarPouch(
+                  size: MortarPanel.mortarRect(size).width * 0.3,
+                  grounded: false),
             ),
           if (cfg != null && kitchenOn) _hud(kc, steps, cfg),
           for (final f in _flights)
@@ -806,8 +897,24 @@ class _YagaHutScreenState extends State<YagaHutScreen>
           // as in the Wizard's lab is always in the bar.
           TopBar(
             bookButton: const BookButton(),
-            exitButton:
-                ExitDoorButton(onTap: () => setState(() => _askExit = true)),
+            exitButton: SizedBox(
+              width: 44,
+              height: 44,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  PulseGlow(
+                      key: const Key('hut_bar_door_pulse'),
+                      clock: _pulseClock,
+                      active: steps?.step == HutStep.done && !_askExit,
+                      size: const Size(44, 44),
+                      config: _play),
+                  ExitDoorButton(
+                      onTap: () => setState(() => _askExit = true)),
+                ],
+              ),
+            ),
           ),
         ]);
         // After 6 s without input the hand shows the next thing to tap. The
@@ -827,6 +934,17 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       }),
     );
   }
+
+  /// The door glows while the hut is done; it stays tappable.
+  Widget _doorPulse(Rect door) => Positioned.fromRect(
+        rect: door,
+        child: PulseGlow(
+            key: const Key('hut_door_pulse'),
+            clock: _pulseClock,
+            active: !_askExit,
+            size: door.size,
+            config: _play),
+      );
 
   /// The goal line, and under it the three herbs while they are searched.
   Widget _hud(YagaKitchenConfig kc, HutSteps steps, YagaRoadConfig cfg) {

@@ -97,6 +97,8 @@
   "minHitPx": 44,
   "decoyBubbleMs": 2000,
   "flyToSlotMs": 450,
+  "pourMs": 700,
+  "pouchFlyMs": 1000,
   "pointsHerb": 5,
   "pointsDecoy": 1,
   "pointsDone": 15,

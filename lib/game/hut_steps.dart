@@ -48,6 +48,8 @@ class HuntConfig {
     this.minHitPx = 44,
     this.decoyBubbleMs = 2000,
     this.flyToSlotMs = 450,
+    this.pourMs = 700,
+    this.pouchFlyMs = 1000,
   });
 
   /// The seven zones of the design (3 right, 4 decoys), same numbers as the
@@ -88,6 +90,9 @@ class HuntConfig {
 
   /// A found bundle flies to its strip slot in this time (400 to 800 ms).
   final int flyToSlotMs;
+
+  /// The pouch animation: herbs pour, then the pouch flies (at most 2 s in all).
+  final int pourMs, pouchFlyMs;
 
   HuntZone? zone(String id) {
     for (final z in zones) {

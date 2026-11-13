@@ -107,6 +107,9 @@ HuntConfig huntFromJson(
     minHitPx: _num(json['minHitPx'], 'hunt.minHitPx', lo: 1),
     decoyBubbleMs: _int(json['decoyBubbleMs'], 'hunt.decoyBubbleMs', lo: 1),
     flyToSlotMs: _int(json['flyToSlotMs'], 'hunt.flyToSlotMs', lo: 400, hi: 800),
+    // Pouring and the pouch's flight together stay within 2 seconds.
+    pourMs: _int(json['pourMs'], 'hunt.pourMs', lo: 1, hi: 1000),
+    pouchFlyMs: _int(json['pouchFlyMs'], 'hunt.pouchFlyMs', lo: 1, hi: 1000),
   );
 }
 

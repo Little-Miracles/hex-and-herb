@@ -13,6 +13,7 @@ import 'package:hex_and_herb/data/story_data.dart';
 import 'package:hex_and_herb/data/yaga_kitchen_config.dart';
 import 'package:hex_and_herb/data/yaga_road_config.dart';
 import 'package:hex_and_herb/game/audio_state.dart';
+import 'package:hex_and_herb/game/hut_exit.dart';
 import 'package:hex_and_herb/game/hut_hit.dart';
 import 'package:hex_and_herb/game/hut_steps.dart';
 import 'package:hex_and_herb/game/language_state.dart';
@@ -23,7 +24,9 @@ import 'package:hex_and_herb/widgets/fly_to_book.dart';
 import 'package:hex_and_herb/widgets/play/cat_eyes.dart';
 import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
+import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/widgets/play/mortar_panel.dart';
+import 'package:hex_and_herb/widgets/play/pulse_glow.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
 
 import '../helpers/kitchen_rig.dart';
@@ -66,6 +69,7 @@ Future<_Rig> _pumpHut(
   bool soundOn = true,
   _Rig? again,
   void Function(HutSteps)? prepare,
+  void Function(HutExit?)? onResult,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -87,21 +91,36 @@ Future<_Rig> _pumpHut(
     await StoryData.instance.load();
     await VoiceService.instance.load();
   });
+  final hut = YagaHutScreen(
+    config: _road(),
+    kitchen: kc,
+    steps: steps,
+    play: play,
+    onSound: sounds.add,
+  );
   await tester.pumpWidget(LanguageScope(
     notifier: LanguageState(),
     child: AudioStateScope(
       notifier: audio,
       child: MaterialApp(
-        home: YagaHutScreen(
-          config: _road(),
-          kitchen: kc,
-          steps: steps,
-          play: play,
-          onSound: sounds.add,
-        ),
+        // With onResult the hut is a pushed route, so it can pop its result.
+        home: onResult == null
+            ? hut
+            : Builder(
+                builder: (context) => TextButton(
+                  key: const Key('launch_hut'),
+                  onPressed: () async => onResult(await Navigator.of(context)
+                      .push<HutExit>(MaterialPageRoute(builder: (_) => hut))),
+                  child: const Text('go'),
+                ),
+              ),
       ),
     ),
   ));
+  if (onResult != null) {
+    await tester.tap(find.byKey(const Key('launch_hut')));
+    await tester.pump(const Duration(seconds: 1));
+  }
   await tester.pump(const Duration(milliseconds: 100));
   return _Rig(kc, steps, ledger, audio, sounds, play);
 }
@@ -561,6 +580,150 @@ void main() {
         }
         expect(rig.steps.step, HutStep.done);
         expect(rig.steps.grindSteps, 10);
+        await _leave(tester);
+      });
+    });
+  });
+
+  group('the hut done flow', () {
+    const doneText =
+        'Not bad, apprentice! You did not even break my mortar. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.';
+
+    Future<void> grindAll(WidgetTester tester, Size size, {int times = 10}) async {
+      final at = MortarPanel.mortarRect(size).center;
+      for (var i = 0; i < times; i++) {
+        await _tapTouch(tester, at);
+      }
+    }
+
+    Future<void> leaveByDoor(WidgetTester tester, YagaKitchenConfig kc) async {
+      await tester.tap(find.byKey(ExitDoorButton.buttonKey));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Back to the crossroads?'), findsOneWidget);
+      await tester.tap(find.text('Yes'));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    for (final size in [_laptop, _phone]) {
+      testWidgets('a done hut shows the goal line and the door pulse on the '
+          'first frame, and the door stays tappable '
+          '(${size.width.toInt()}x${size.height.toInt()})', (tester) async {
+        await quietFonts(() async {
+          final rig = await _pumpHut(tester, size, prepare: _toDone);
+          expect(rig.steps.step, HutStep.done);
+          expect(allText(tester), contains('Done! Go back to the crossroads.'));
+          expect(
+              tester
+                  .widget<PulseGlow>(find.byKey(const Key('hut_door_pulse')))
+                  .active,
+              isTrue);
+          expect(
+              tester
+                  .widget<PulseGlow>(find.byKey(const Key('hut_bar_door_pulse')))
+                  .active,
+              isTrue);
+          await tester.tap(find.byKey(ExitDoorButton.buttonKey));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(find.text('Back to the crossroads?'), findsOneWidget);
+          await _leave(tester);
+        });
+      });
+    }
+
+    testWidgets('no door pulse before the hut is done', (tester) async {
+      await quietFonts(() async {
+        await _pumpHut(tester, _laptop);
+        expect(find.byKey(const Key('hut_door_pulse')), findsNothing);
+        expect(
+            tester
+                .widget<PulseGlow>(find.byKey(const Key('hut_bar_door_pulse')))
+                .active,
+            isFalse);
+        await _leave(tester);
+      });
+    });
+
+    testWidgets('the last grind: pouch within 2 s, then the bubble, the three '
+        'herbs and the base, once, also after a reload', (tester) async {
+      await quietFonts(() async {
+        final rig = await _pumpHut(tester, _laptop, prepare: _toMortar);
+        await _settle(tester, 2000);
+        await grindAll(tester, _laptop, times: 9);
+        expect(rig.ledger.events.where((e) => e.id == 'yaga_base'), isEmpty);
+        await grindAll(tester, _laptop, times: 1);
+        expect(rig.steps.step, HutStep.done);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const Key('hut_pour')), findsOneWidget);
+        expect(allText(tester), contains('Done! Go back to the crossroads.'));
+        expect(find.byType(MortarPanel), findsOneWidget,
+            reason: 'the panel stays while the herbs pour');
+
+        var ms = 100;
+        while (_talk(tester).where((e) => e.text == doneText).isEmpty &&
+            ms < 3000) {
+          await tester.pump(const Duration(milliseconds: 50));
+          ms += 50;
+        }
+        expect(ms, lessThanOrEqualTo(2050), reason: 'pouch animation <= 2 s');
+        expect(find.byKey(const Key('hut_pour')), findsNothing);
+        expect(find.byType(MortarPanel), findsNothing);
+        // Ginger, turmeric and aloe fly to the book.
+        expect(find.byType(FlyToBook), findsNWidgets(3));
+        final ids = rig.ledger.events.map((e) => e.id).toSet();
+        expect(ids, containsAll(['yaga_got_ginger', 'yaga_got_turmeric',
+            'yaga_got_aloe', 'yaga_base']));
+        final herbs = rig.ledger.events
+            .where((e) => const ['yaga_got_ginger', 'yaga_got_turmeric', 'yaga_got_aloe'].contains(e.id));
+        expect(herbs.fold<int>(0, (a, e) => a + e.points), 15);
+        final base = rig.ledger.events.firstWhere((e) => e.id == 'yaga_base');
+        expect([base.points, base.text], [20, 'Herbal base ready']);
+        await tester.pump(const Duration(seconds: 2));
+        final count = rig.ledger.events.length;
+        final score = rig.ledger.score;
+        await _leave(tester);
+
+        // A reload at done: nothing is paid or said again.
+        await _pumpHut(tester, _laptop, again: rig);
+        await _settle(tester, 1500);
+        expect(rig.ledger.events, hasLength(count));
+        expect(rig.ledger.score, score);
+        expect(_talk(tester).where((e) => e.text == doneText), isEmpty);
+        expect(find.byType(FlyToBook), findsNothing);
+        expect(allText(tester), contains('Done! Go back to the crossroads.'));
+        await _leave(tester);
+      });
+    });
+
+    testWidgets('leaving during the pouch animation still pays and returns '
+        'leftWithBase', (tester) async {
+      await quietFonts(() async {
+        HutExit? result;
+        var popped = false;
+        final rig = await _pumpHut(tester, _laptop, prepare: _toMortar,
+            onResult: (r) {
+          result = r;
+          popped = true;
+        });
+        await _settle(tester, 2000);
+        await grindAll(tester, _laptop);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const Key('hut_pour')), findsOneWidget);
+        await leaveByDoor(tester, rig.kc);
+        expect(popped, isTrue);
+        expect(result, HutExit.leftWithBase);
+        expect(rig.ledger.events.where((e) => e.id == 'yaga_base'), hasLength(1));
+        await _leave(tester);
+      });
+    });
+
+    testWidgets('leaving before done returns left', (tester) async {
+      await quietFonts(() async {
+        HutExit? result;
+        final rig = await _pumpHut(tester, _laptop, onResult: (r) => result = r);
+        await _settle(tester, 1000);
+        await leaveByDoor(tester, rig.kc);
+        expect(result, HutExit.left);
+        expect(rig.ledger.events.where((e) => e.id == 'yaga_base'), isEmpty);
         await _leave(tester);
       });
     });
