@@ -8,8 +8,9 @@ import '../game/dark_eyes.dart';
 
 const Color _kTreeColor = Color(0xFF2A3A5C);
 const Color _kFireflyColor = Color(0xFFD6F26B);
-const Color _kYellowEyes = Color(0xFFFFD54A);
-const Color _kGreenEyes = Color(0xFF8CFF6B);
+/// The two eye colours of the dark (the hut's cat uses them too).
+const Color kEyesYellow = Color(0xFFFFD54A);
+const Color kEyesGreen = Color(0xFF8CFF6B);
 
 /// Code-drawn life in the darkness: pairs of eyes that open and close,
 /// a few fireflies and barely visible swaying trees at the edges.
@@ -184,7 +185,7 @@ class DarkLifePainter extends CustomPainter {
     for (final p in schedule.pairs) {
       final open = EyeSchedule.openness(p, now);
       if (open <= 0) continue;
-      final color = p.green ? _kGreenEyes : _kYellowEyes;
+      final color = p.green ? kEyesGreen : kEyesYellow;
       final centre = Offset(p.x * size.width, p.y * size.height);
       if (_isBlocked(centre, gap)) continue;
       for (final side in const [-1.0, 1.0]) {

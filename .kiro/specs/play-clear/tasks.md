@@ -247,7 +247,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - _Requirements: 8.1, 8.2, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 10.6, 10.7_
 
 - [ ] 7. Cat eyes
-  - [ ] 7.1 Create `CatEyes` (`lib/widgets/play/cat_eyes.dart`)
+  - [x] 7.1 Create `CatEyes` (`lib/widgets/play/cat_eyes.dart`)
     - States `normal`, `pleased` (green, brighter), `wary` (narrowed, looking away); change fully visible within 300 ms; uses `EyePair.openness` and the eye colours from `dark_life.dart`; positions from `hunt.catEyes` (left eye 1079,160, gap 10, radius about 3, picture 1536x719) through the same `PictureMap` cover transform; ignores pointers
     - Widget test: each state paints, positions follow the cover transform at two screen sizes, `normal` returns within 300 ms
     - Commit message: `Add CatEyes widget`
