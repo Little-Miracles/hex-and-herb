@@ -345,7 +345,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add telescope step and lab done`
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 19.10, 19.11, 19.12, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1_
 
-  - [ ] 10.4 Remove the air sparkles from the laboratory
+  - [x] 10.4 Remove the air sparkles from the laboratory
     - Remove `LabLifePlan.airSparkles`, its painting in `LabLife`, its scene data entries and its test cases; keep jack-o'-lanterns, `beamSparkles`, ghosts, bats, candles and the cauldron glow in the same position, size, layer order and animation; `lab_plans.dart` and its test stay
     - Test: no air sparkles on phonePortrait, tabletPortrait, landscape and phoneLandscape; the other plan elements are unchanged
     - Commit message: `Remove laboratory air sparkles`

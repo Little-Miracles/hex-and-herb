@@ -28,7 +28,6 @@ LabLifeCfg _life(Gen g) {
   ghosts['count'] = g.intInRange(2, 3);
   final bat = m['bat'] as Map<String, dynamic>;
   final hop = m['hoppers'] as Map<String, dynamic>;
-  (m['airSparkles'] as Map<String, dynamic>)['count'] = g.intInRange(10, 20);
 
   // Nested ranges are written key by key.
   void nested(Map<String, dynamic> n, String lo, String hi, double a, double b) {
@@ -44,8 +43,6 @@ LabLifeCfg _life(Gen g) {
   nested(bat, 'crossMinSec', 'crossMaxSec', 3, 6);
   nested(hop, 'hopMinMs', 'hopMaxMs', 400, 800);
   nested(hop, 'pauseMinSec', 'pauseMaxSec', 2, 6);
-  nested(m['airSparkles'] as Map<String, dynamic>, 'driftMinSec',
-      'driftMaxSec', 3, 8);
   return LabLifeCfg(m);
 }
 
@@ -163,10 +160,6 @@ void main() {
     expect(plan.jackStartFrames, hasLength(plan.hoppers.items));
     for (final f in plan.jackStartFrames) {
       expect(f, inInclusiveRange(0, 69));
-    }
-    expect(plan.airSparkles.length, inInclusiveRange(10, 20));
-    for (final a in plan.airSparkles) {
-      expect(a.driftMs, inInclusiveRange(3000, 8000));
     }
     expect(plan.animatedItems, lessThanOrEqualTo(60));
   });

@@ -11,7 +11,7 @@ import 'hut_inside_effects.dart' show coverPoint;
 /// The decorative life in the Wizard's laboratory: candle flames, blue flames
 /// and green steam at the cauldron, a moonbeam with sparkles, glowing
 /// jack-o'-lanterns, ghosts, two bats that hang head down from the beam and
-/// now and then fly a loop, hopping jack-o'-lantern clips and sparkles in the air.
+/// now and then fly a loop, hopping jack-o'-lantern clips.
 ///
 /// Decorative only: the whole widget ignores pointers, so every tap and drag
 /// reaches the screen and the Top_Bar. Every position is a fraction of the
@@ -56,7 +56,6 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
 
   late final AnimationController _clock;
   late final List<Offset> _beamSpots;
-  late final List<Offset> _airSpots;
   late final List<String> _jackFrames;
 
   /// Whether the flight that starts at the key may happen (decided once).
@@ -75,11 +74,6 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
     _beamSpots = [
       for (var i = 0; i < widget.plan.beamSparkles; i++)
         Offset(r.nextDouble(), r.nextDouble()),
-    ];
-    _airSpots = [
-      for (final a in widget.plan.airSparkles)
-        Offset(math.Random(a.seed).nextDouble(),
-            math.Random(a.seed + 1).nextDouble()),
     ];
     _jackFrames = numberedFrames(
         _life.jackDir, _life.jackPrefix, _life.jackCount);
@@ -121,7 +115,6 @@ class _LabLifeState extends State<LabLife> with SingleTickerProviderStateMixin {
                     life: _life,
                     plan: widget.plan,
                     beamSpots: _beamSpots,
-                    airSpots: _airSpots,
                   ),
                 ),
               ),
@@ -377,7 +370,6 @@ class _LabLifePainter extends CustomPainter {
     required this.life,
     required this.plan,
     required this.beamSpots,
-    required this.airSpots,
   }) : super(repaint: Listenable.merge([clock, pos]));
 
   final Animation<double> clock;
@@ -387,7 +379,6 @@ class _LabLifePainter extends CustomPainter {
   final LabLifeCfg life;
   final LabLifePlan plan;
   final List<Offset> beamSpots;
-  final List<Offset> airSpots;
 
   final Paint _p = Paint();
 
@@ -419,9 +410,6 @@ class _LabLifePainter extends CustomPainter {
     final hop = plan.hoppers.activeAt(ms.floor());
     for (var k = 0; k < life.spots.length; k++) {
       _jackFloor(canvas, at(life.spots[k]), unit, ms, _poseOf(hop, k, ms), k);
-    }
-    for (var i = 0; i < airSpots.length; i++) {
-      _airSparkle(canvas, size, at, unit, ms, plan.airSparkles[i], airSpots[i]);
     }
   }
 
@@ -500,15 +488,6 @@ class _LabLifePainter extends CustomPainter {
     _p.color = Colors.black.withOpacity(0.35 * (1 - 0.5 * pose.lift));
     canvas.drawOval(
         Rect.fromCenter(center: foot, width: w, height: w * 0.25), _p);
-  }
-
-  void _airSparkle(Canvas canvas, Size size, Offset Function(Pt) at,
-      double unit, double ms, AirSparklePlan a, Offset spot) {
-    final p = ((ms + a.seed % a.driftMs) % a.driftMs) / a.driftMs;
-    final c = at(Pt(spot.dx, spot.dy)) +
-        Offset(math.sin(p * math.pi * 2 + a.seed) * unit * 0.015, -p * unit * 0.06);
-    _p.color = const Color(0xFFFFF3C4).withOpacity(0.8 * math.sin(p * math.pi));
-    canvas.drawCircle(c, unit * 0.003, _p);
   }
 
   @override

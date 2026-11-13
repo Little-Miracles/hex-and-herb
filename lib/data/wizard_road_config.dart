@@ -425,9 +425,6 @@ Map<String, WizardRule> _buildRules() {
   r['lab.life.hoppers.hopMaxMs'] = const IntRule(400, 800);
   r['lab.life.hoppers.pauseMinSec'] = const NumRule(2, 6);
   r['lab.life.hoppers.pauseMaxSec'] = const NumRule(2, 6);
-  r['lab.life.airSparkles.count'] = const IntRule(10, 20);
-  r['lab.life.airSparkles.driftMinSec'] = const NumRule(3, 8);
-  r['lab.life.airSparkles.driftMaxSec'] = const NumRule(3, 8);
 
   // yagaKick
   r['yagaKick.backdrop'] = const StrRule();
@@ -483,7 +480,6 @@ const List<List<String>> kWizardRangePairs = [
   ['lab.life.bat.crossMinSec', 'lab.life.bat.crossMaxSec'],
   ['lab.life.hoppers.hopMinMs', 'lab.life.hoppers.hopMaxMs'],
   ['lab.life.hoppers.pauseMinSec', 'lab.life.hoppers.pauseMaxSec'],
-  ['lab.life.airSparkles.driftMinSec', 'lab.life.airSparkles.driftMaxSec'],
 ];
 
 // ---------------------------------------------------------------------------
@@ -830,11 +826,6 @@ class LabLifeCfg extends _V {
   RangeCfg get hopPauseSec => RangeCfg((_hop['pauseMinSec'] as num).toDouble(),
       (_hop['pauseMaxSec'] as num).toDouble());
 
-  Map<String, dynamic> get _air => _m('airSparkles');
-  int get airSparkleCount => (_air['count'] as num).toInt();
-  RangeCfg get airDriftSec => RangeCfg((_air['driftMinSec'] as num).toDouble(),
-      (_air['driftMaxSec'] as num).toDouble());
-
   /// Everything that animates at once (candles and pumpkins count once each,
   /// as their flame or glow; the bat counts as one).
   int get animatedItems =>
@@ -845,8 +836,7 @@ class LabLifeCfg extends _V {
       beamSparkles +
       ghostCount +
       batAnchors.length +
-      hopperCount +
-      airSparkleCount;
+      hopperCount;
 }
 
 class LabCfg extends _V {

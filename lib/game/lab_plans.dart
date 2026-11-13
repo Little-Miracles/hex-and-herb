@@ -161,13 +161,6 @@ class SteamPlan {
   final int delayMs;
 }
 
-/// One sparkle in the air of the room, drifting for [driftMs].
-class AirSparklePlan {
-  const AirSparklePlan(this.driftMs, this.seed);
-  final int driftMs;
-  final int seed;
-}
-
 class LabLifePlan {
   const LabLifePlan._({
     required this.flameCyclesMs,
@@ -179,7 +172,6 @@ class LabLifePlan {
     required this.bats,
     required this.hoppers,
     required this.jackStartFrames,
-    required this.airSparkles,
   });
 
   /// Draws every cycle and pause inside the ranges of the config. The counts
@@ -214,10 +206,6 @@ class LabLifePlan {
       jackStartFrames: [
         for (var i = 0; i < cfg.hopperCount; i++) r.nextInt(cfg.jackCount),
       ],
-      airSparkles: [
-        for (var i = 0; i < cfg.airSparkleCount; i++)
-          AirSparklePlan(_secToMs(r, cfg.airDriftSec), r.nextInt(1 << 30)),
-      ],
     );
   }
 
@@ -236,7 +224,6 @@ class LabLifePlan {
 
   /// First frame of the jack-o'-lantern clip for each pumpkin.
   final List<int> jackStartFrames;
-  final List<AirSparklePlan> airSparkles;
 
   /// Everything that animates at once; each bat and pumpkin counts once.
   int get animatedItems =>
@@ -247,8 +234,7 @@ class LabLifePlan {
       beamSparkles +
       ghosts.length +
       bats.items +
-      hoppers.items +
-      airSparkles.length;
+      hoppers.items;
 }
 
 /// The Wizard stepping out of the mist. All times in ms from the screen

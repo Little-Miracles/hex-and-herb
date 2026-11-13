@@ -149,8 +149,7 @@
         "hopMaxMs": 800,
         "pauseMinSec": 2,
         "pauseMaxSec": 6
-      },
-      "airSparkles": { "count": 14, "driftMinSec": 3, "driftMaxSec": 8 }
+      }
     }
   },
   "yagaKick": {
