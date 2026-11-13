@@ -232,7 +232,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 26.7_
 
 - [ ] 6. Herbarium page and herb cutouts
-  - [ ] 6.1 Create `HerbCutout` (`lib/widgets/play/herb_cutout.dart`)
+  - [x] 6.1 Create `HerbCutout` (`lib/widgets/play/herb_cutout.dart`)
     - Loads the hut backdrop once through an `ImageStream`, paints `drawImageRect` with the source rect of the bundle from `hunt.zones`, uniform scale only, a soft ink outline behind it
     - On a decode error shows a placeholder of the same size labelled with the herb name
     - Widget test: aspect ratio equals the source rect ratio; placeholder with the name when the image fails
