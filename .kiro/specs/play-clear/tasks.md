@@ -46,7 +46,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add TapCarry logic`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-  - [ ] 1.4 Write property test for TapCarry in `test/game/tap_carry_prop_test.dart`
+  - [x] 1.4 Write property test for TapCarry in `test/game/tap_carry_prop_test.dart`
     - **Property 7: A tap sequence gives the same result as a drag**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 24.10**
     - Commit message: `Test tap carry property`
