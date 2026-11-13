@@ -34,7 +34,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add IdleHint logic`
     - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-  - [ ] 1.2 Write property test for IdleHint in `test/game/idle_hint_prop_test.dart`
+  - [x] 1.2 Write property test for IdleHint in `test/game/idle_hint_prop_test.dart`
     - **Property 8: The idle hint follows the last input**
     - Include the exact 5999 ms / 6000 ms boundary as an example case
     - **Validates: Requirements 3.1, 3.3, 3.6, 3.7, 26.7**
