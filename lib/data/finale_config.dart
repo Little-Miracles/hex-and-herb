@@ -234,6 +234,7 @@ class BrewConfig {
     required this.layouts,
     required this.texts,
     required this.give,
+    this.giveSpots = const <String, BrewSpot>{},
   });
 
   static const String assetPath = 'assets/data/finale_brew.json';
@@ -246,6 +247,11 @@ class BrewConfig {
   final Rect liquid, gaugeZones;
   final Map<SceneLayout, BrewLayout> layouts;
   final Map<String, String> texts, give;
+
+  /// Where the spoon and the glass stand in the give step: x, y are fractions
+  /// of Vodyanoy's rectangle in the window, size a fraction of the window
+  /// height.
+  final Map<String, BrewSpot> giveSpots;
 
   String text(String key) => texts[key] ?? kMissingText;
   String giveText(String key) => give[key] ?? kMissingText;
@@ -284,6 +290,10 @@ class BrewConfig {
       layouts: layouts,
       texts: strings(j['texts']),
       give: strings(j['give']),
+      giveSpots: {
+        for (final e in _m(j['give_layout']).entries)
+          if (e.value is Map) e.key: BrewSpot.fromJson(e.value),
+      },
     );
   }
 

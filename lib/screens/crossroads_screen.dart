@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../data/finale_config.dart';
 import '../data/guest_data.dart';
 import '../data/guest_layout.dart';
 import '../data/recipe_data.dart';
@@ -17,7 +18,15 @@ import '../data/yaga_kitchen_config.dart';
 import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/ambient_rules.dart';
+import '../game/artifacts_state.dart';
 import '../game/audio_state.dart';
+import '../game/exit_relay.dart';
+import '../game/finale/brew_game.dart';
+import '../game/finale/finale_progress.dart';
+import '../game/finale/give_game.dart';
+import '../game/finale/lab_exit.dart';
+import '../game/finale/quest_plan.dart';
+import '../game/finale/warmth_game.dart';
 import '../game/frame_cache.dart';
 import '../game/hut_exit.dart';
 import '../game/journal_state.dart';
@@ -36,6 +45,8 @@ import '../widgets/book_open_sparkles.dart';
 import '../widgets/cover_frames.dart';
 import '../widgets/crossroads_props.dart';
 import '../widgets/dialogue_label.dart';
+import '../widgets/finale/brew_layer.dart';
+import '../widgets/finale/give_layer.dart';
 import '../widgets/guest_effects.dart';
 import '../widgets/guest_stage.dart';
 import '../widgets/light_path_painter.dart';
@@ -71,7 +82,13 @@ class CrossroadsScreen extends StatefulWidget {
       this.playStory = false,
       @visibleForTesting this.scene,
       @visibleForTesting this.startUnlocked = false,
-      @visibleForTesting this.frameProbe});
+      @visibleForTesting this.frameProbe,
+      this.onFinale,
+      @visibleForTesting this.quest,
+      @visibleForTesting this.brewConfig,
+      @visibleForTesting this.journal,
+      @visibleForTesting this.satchel,
+      @visibleForTesting this.finaleProgress});
 
   final bool zoomOut;
   final bool playStory;
@@ -84,6 +101,18 @@ class CrossroadsScreen extends StatefulWidget {
 
   /// Tests replace the "does this frame decode" check (see [decodableFrames]).
   final Future<bool> Function(String path)? frameProbe;
+
+  /// Called after the Dragon's dawn line, when the elixir was given. The
+  /// finished book is opened from here.
+  final VoidCallback? onFinale;
+
+  /// Tests pass the quest, the brew data, the journal, the satchel and the
+  /// finale progress; the app reads the shared ones.
+  final QuestDef? quest;
+  final BrewConfig? brewConfig;
+  final JournalState? journal;
+  final ArtifactsState? satchel;
+  final FinaleProgress? finaleProgress;
 
   @override
   State<CrossroadsScreen> createState() => _CrossroadsScreenState();
@@ -135,6 +164,29 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   final List<_BubbleRequest> _bubbles = [];
   int _bubbleId = 0;
+
+  // The finale: the brew and the give step (spec finale-vodyanoy).
+  static const String _guestId = 'vodyanoy';
+  QuestDef? _quest;
+  BrewConfig? _brewCfg;
+  WarmthGame? _warm;
+  BrewGame? _brew;
+  GiveGame? _give;
+  bool _finaleBusy = false;
+  bool _brewShown = false; // the cauldron stands in front of the stump
+  bool _gaugeShown = false;
+  bool _stripShown = false;
+  bool _giveShown = false;
+  bool _giving = false; // the elixir was tapped with the oil given
+  bool _elixirTapped = false;
+  bool _hintShown = false;
+  bool _tooHotShown = false;
+  int _hintSerial = 0;
+
+  JournalState get _journal => widget.journal ?? JournalState.instance;
+  ArtifactsState get _satchel => widget.satchel ?? ArtifactsState.instance;
+  FinaleProgress get _finale =>
+      widget.finaleProgress ?? FinaleProgress.instance;
 
   final math.Random _random = math.Random();
 
@@ -195,6 +247,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     } else if (_go) {
       _unlock();
     }
+    // Resume the brew or the give step after a reload (nothing happens when
+    // the player carries nothing of it).
+    if (_go) await _finaleStep();
   }
 
   /// The choice is open: signs sway and the clips load quietly.
@@ -275,14 +330,18 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     evictFrames(_allClipFrames);
     final route =
         def?.route ?? (id == PathChoice.yaga ? Routes.yaga : Routes.wizard);
+    ExitRelay.clear();
     final back = Navigator.pushNamed<Object?>(context, route, arguments: args);
     _paths.routeOpened();
+    // A road that replaces itself with the hut or the laboratory completes
+    // this future at once with null; the relay waits for the real exit.
+    final result = await ExitRelay.settle(await back);
     // Routes may be typed differently; only a RoadExit or a WizardExit means
     // "sent back".
-    final result = await back;
     final exit = result is RoadExit ? result : null;
     final wizardExit = result is WizardExit ? result : null;
     final hutExit = result is HutExit ? result : null;
+    final labExit = result is LabExit ? result : null;
     if (!_go) return;
     // The player came back: the choice opens again.
     setState(() {
@@ -301,8 +360,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       await _runWizardReturn(wizardExit);
     } else if (hutExit == HutExit.leftWithBase) {
       await _runHutReturn();
+    } else if (labExit != null) {
+      await _runLabReturn(labExit);
     } else {
       _unlock();
+      if (hutExit != null) await _finaleStep();
     }
   }
 
@@ -355,6 +417,26 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (!_go) return;
     _paths.releaseHelpers();
     if (mounted) setState(() {});
+    await _finaleStep();
+  }
+
+  /// The laboratory sent the player back. With the Magician's part a helper
+  /// says the line; then the quest decides: the hints, or the brew.
+  Future<void> _runLabReturn(LabExit exit) async {
+    _paths.unlock();
+    _paths.holdForHelpers();
+    if (mounted) setState(() {});
+    _preloadClips();
+    await StoryData.instance.load();
+    await VoiceService.instance.load();
+    if (exit == LabExit.leftWithEssence && await _ensureFinale()) {
+      final helper = pickOne(_random, const ['dragon_road', 'keeper_road']);
+      await _sayText(helper, _quest!.text('back_with_essence'));
+    }
+    if (!_go) return;
+    _paths.releaseHelpers();
+    if (mounted) setState(() {});
+    await _finaleStep();
   }
 
   /// The Wizard's road sent the player back (a wrong gate, or Baba Yaga's
@@ -396,6 +478,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     for (final c in [_recipeWritten, _flyDone]) {
       if (c != null && !c.isCompleted) c.complete();
     }
+    _warm?.dispose();
+    _brew?.dispose();
+    _give?.dispose();
     _zoom.dispose();
     _focus.dispose();
     _pulse.dispose();
@@ -403,6 +488,212 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _mistFade.dispose();
     _mistClock.dispose();
     super.dispose();
+  }
+
+  // ── The finale: the brew and the give step ───────────────────────────────
+
+  /// Is there anything of the finale to do? (Cheap: no file is read.)
+  bool get _mayHaveFinale =>
+      _finale.phase != FinalePhase.none ||
+      _satchel.carried.any((i) => const {
+            BrewGame.baseId,
+            BrewGame.partId,
+            GiveGame.elixirId,
+          }.contains(i.id));
+
+  /// Reads the quest and the brew data once. False when either is missing:
+  /// the crossroads then stays what it was.
+  Future<bool> _ensureFinale() async {
+    _quest ??= widget.quest;
+    _brewCfg ??= widget.brewConfig;
+    try {
+      await _finale.load();
+      _quest ??= await QuestDef.load(_guestId);
+      _brewCfg ??= await BrewConfig.load(_guestId);
+    } catch (e) {
+      debugPrint('[Crossroads] finale data could not be read: $e');
+    }
+    return _quest != null && _brewCfg != null;
+  }
+
+  /// Asks the quest what comes next and does it.
+  Future<void> _finaleStep() async {
+    if (!_go || _finaleBusy || !_mayHaveFinale) return;
+    _finaleBusy = true;
+    try {
+      if (!await _ensureFinale() || !_go) return;
+      await StoryData.instance.load();
+      await VoiceService.instance.load();
+      final quest = _quest!;
+      switch (QuestPlan(quest, _finale, _satchel).next()) {
+        case CrossroadsAction.none:
+          return;
+        case CrossroadsAction.hintNeedMagician:
+          await _sayText('keeper_road', quest.text('need_magician'));
+        case CrossroadsAction.hintNeedHerbs:
+          await _sayText('keeper_road', quest.text('need_herbs'));
+        case CrossroadsAction.startBrew:
+          await _startBrew(resume: false);
+        case CrossroadsAction.resumeBrew:
+          await _startBrew(resume: true);
+        case CrossroadsAction.startGive:
+          await _startGive();
+        case CrossroadsAction.finale:
+          await _dawnLine();
+      }
+    } finally {
+      _finaleBusy = false;
+    }
+  }
+
+  /// The cauldron appears, the Keeper and then the Dragon say their lines
+  /// (not again after a reload), and the warmth gauge opens.
+  Future<void> _startBrew({required bool resume}) async {
+    final cfg = _brewCfg;
+    if (cfg == null || _brewShown) return;
+    final warm = _warm = WarmthGame(cfg, _journal);
+    final brew = _brew = BrewGame(cfg, _journal, _satchel);
+    final progress = _finale;
+    final warmed = progress.phase.index >= FinalePhase.warm.index;
+    if (warmed) warm.markDone();
+    if (progress.baseAdded) {
+      brew.restore(baseAdded: true, stirs: progress.stirs);
+    }
+    brew.addListener(_saveBrew);
+    warm.onTooHot = _onTooHot;
+    setState(() {
+      _brewShown = true;
+      _stripShown = warmed;
+    });
+    if (!resume) {
+      progress.advance(FinalePhase.brewStarted);
+      // The signs wait while the two lines are said, one after the other.
+      _paths.holdForHelpers();
+      await _sayText('keeper_road', cfg.text('start_keeper'));
+      if (!_go) return;
+      await _sayText('dragon_road', cfg.text('start_dragon'));
+      if (!_go) return;
+      _paths.releaseHelpers();
+    }
+    if (mounted) setState(() => _gaugeShown = !warmed);
+  }
+
+  void _saveBrew() {
+    final brew = _brew;
+    if (brew == null) return;
+    _finale.saveBrew(stirs: brew.stirs, baseAdded: brew.baseAdded);
+  }
+
+  /// The red zone: one "Too hot!" line, never two bubbles of it at once.
+  void _onTooHot() {
+    final cfg = _brewCfg;
+    if (cfg == null || _tooHotShown || !_go) return;
+    _tooHotShown = true;
+    _sayText('keeper_road', cfg.text('too_hot'))
+        .whenComplete(() => _tooHotShown = false);
+  }
+
+  /// The water is warm: the Dragon says so and the strip slides in.
+  void _onWarmDone() {
+    final cfg = _brewCfg;
+    if (cfg == null || !_go) return;
+    _finale.advance(FinalePhase.warm);
+    setState(() {
+      _gaugeShown = false;
+      _stripShown = true;
+    });
+    _sayText('dragon_road', cfg.text('warm_done')).ignore();
+  }
+
+  /// The Magician's part was added: the Keeper says the elixir is ready,
+  /// then Vodyanoy's window opens for the give step.
+  Future<void> _onMixed() async {
+    final cfg = _brewCfg;
+    if (cfg == null || !_go) return;
+    _finale.advance(FinalePhase.mixed);
+    setState(() => _stripShown = false);
+    await _sayText('keeper_road', cfg.text('elixir_ready'));
+    if (!_go) return;
+    await _startGive();
+  }
+
+  /// Vodyanoy's window opens again, shivering, with the spoon and the glass.
+  Future<void> _startGive() async {
+    final cfg = _brewCfg;
+    if (cfg == null || _giveShown || !_go) return;
+    final size = _stageSize ?? MediaQuery.of(context).size;
+    final def = _scene?.windows[sceneLayoutFor(size.width / size.height)];
+    if (def == null) return;
+    final give = _give = GiveGame(_journal, _satchel);
+    if (_finale.oilGiven) give.restore(oilGiven: true);
+    // The signs wait for the rest of the story.
+    _paths.holdForHelpers();
+    setState(() {
+      _brewShown = false;
+      _gaugeShown = false;
+      _stripShown = false;
+      _giveShown = true;
+      _avoidCard = true;
+    });
+    await _guestKey.currentState?.reopenForGive();
+  }
+
+  void _onGiveOil() {
+    if (_give?.tapOil() == GiveResult.oilGiven) {
+      _finale.saveBrew(oilGiven: true);
+    }
+  }
+
+  Future<void> _onGiveElixir() async {
+    final cfg = _brewCfg;
+    final give = _give;
+    if (cfg == null || give == null || _giving || !_go) return;
+    final size = _stageSize ?? MediaQuery.of(context).size;
+    final def = _scene?.windows[sceneLayoutFor(size.width / size.height)];
+    if (def == null) return;
+    final anchor = _vodyanoyAnchor(size, def);
+
+    if (!give.oilGiven) {
+      // The oil comes first: a hint, nothing lost.
+      give.tapElixir();
+      setState(() => _hintSerial++);
+      if (_hintShown) return;
+      _hintShown = true;
+      await _sayText('vodyanoy', cfg.giveText('elixir_first'), anchor: anchor);
+      _hintShown = false;
+      return;
+    }
+
+    _giving = true;
+    setState(() => _elixirTapped = true);
+    // He warms up first; the task is completed when the warm frame shows.
+    await _guestKey.currentState?.playWarm();
+    if (!_go) return;
+    give.tapElixir();
+    _finale.advance(FinalePhase.given);
+    await _sayText('vodyanoy', cfg.giveText('thanks'), anchor: anchor);
+    if (!_go) return;
+    await _guestKey.currentState?.closeWindow();
+    if (!_go) return;
+    setState(() {
+      _giveShown = false;
+      _avoidCard = false;
+    });
+    await _dawnLine();
+  }
+
+  /// The Dragon's dawn line; then the finale hook (the book opens from it).
+  Future<void> _dawnLine() async {
+    final cfg = _brewCfg;
+    if (cfg == null || !_go) return;
+    final size = _stageSize ?? MediaQuery.of(context).size;
+    await _sayText('dragon_road', cfg.giveText('dawn'),
+        anchor: _faceAnchor(size, 'dragon'));
+    if (!_go) return;
+    _finale.advance(FinalePhase.finale);
+    await _wait(500);
+    if (!_go) return;
+    widget.onFinale?.call();
   }
 
   // ── The story: scene 4 (the rules) and scene 5 (the first guest) ──────────
@@ -721,10 +1012,21 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final scene = _scene;
     final page = _recipeRect;
     if (_avoidRecipe && page != null) return [page];
-    if (!_avoidCard || scene == null) return const [];
-    final def = scene.windows[sceneLayoutFor(size.width / size.height)];
-    if (def == null) return const [];
-    return [GuestGeometry.card(size, def, GuestGeometry.inWindow(size, def))];
+    final out = <Rect>[];
+    final cfg = _brewCfg;
+    if (_brewShown && cfg != null) {
+      // Bubbles keep off the cauldron and the gauge.
+      final r = BrewRects.of(size, cfg);
+      out.add(r.cauldron);
+      if (_gaugeShown) out.add(r.gauge);
+    }
+    if (_avoidCard && scene != null) {
+      final def = scene.windows[sceneLayoutFor(size.width / size.height)];
+      if (def != null) {
+        out.add(GuestGeometry.card(size, def, GuestGeometry.inWindow(size, def)));
+      }
+    }
+    return out;
   }
 
   /// The story is over (or skipped) and the camera is back and still.
@@ -843,6 +1145,49 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                           ),
                           keepOut: _ambientKeepOut(scene, size, layout),
                         ),
+                      ),
+                    ),
+                  if (_brewCfg != null &&
+                      _warm != null &&
+                      _brew != null &&
+                      scene.characters['dragon'] != null &&
+                      scene.snouts['dragon'] != null)
+                    // Keyed: the ambient life above comes and goes, and the
+                    // brew must keep its state when the list shifts.
+                    Positioned.fill(
+                      key: const ValueKey<String>('brew_layer_slot'),
+                      child: Offstage(
+                        offstage: _hideOverlays,
+                        child: BrewLayer(
+                          cfg: _brewCfg!,
+                          warm: _warm!,
+                          brew: _brew!,
+                          satchel: _satchel,
+                          dragonRect: scene.characters['dragon']!,
+                          snout: scene.snouts['dragon']!,
+                          showCauldron: _brewShown,
+                          showGauge: _gaugeShown,
+                          showStrip: _stripShown,
+                          onWarmDone: _onWarmDone,
+                          onMixed: _onMixed,
+                        ),
+                      ),
+                    ),
+                  if (_giveShown &&
+                      _give != null &&
+                      _brewCfg != null &&
+                      scene.windows[layout] != null)
+                    Positioned.fill(
+                      key: const ValueKey<String>('give_layer_slot'),
+                      child: GiveLayer(
+                        size: size,
+                        window: scene.windows[layout]!,
+                        cfg: _brewCfg!,
+                        game: _give!,
+                        onOil: _onGiveOil,
+                        onElixir: _onGiveElixir,
+                        elixirTapped: _elixirTapped,
+                        hintSerial: _hintSerial,
                       ),
                     ),
                   if (_lightPoints != null)

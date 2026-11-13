@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/artifacts_state.dart';
+import '../game/finale/finale_progress.dart';
 import '../game/journal_state.dart';
 import '../game/kitchen_store.dart';
 import '../game/recipe_store.dart';
@@ -16,6 +17,7 @@ Future<void> resetSavedProgress() async {
     await prefs.remove(JournalState.prefsKey);
     await prefs.remove(RecipeStore.prefsKey);
     await prefs.remove(KitchenStore.prefsKey);
+    await prefs.remove(FinaleProgress.prefsKey);
     KitchenStore.instance.forget();
   } catch (_) {/* best effort */}
 }

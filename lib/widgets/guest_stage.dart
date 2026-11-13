@@ -68,6 +68,8 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
   GuestPhase _phase = GuestPhase.hidden;
   bool _turning = false;
   bool _cardShown = false;
+  bool _forGive = false; // reopened for the give step: shiver frames only
+  bool _warm = false; // the warm frame is held (the elixir was given)
   bool _precached = false;
   Future<void> _preload = Future<void>.value();
 
@@ -187,6 +189,88 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
     setState(() => _phase = GuestPhase.waiting);
   }
 
+  /// Opens the same window again for the give step: he rises and shivers at
+  /// once (the turn is not replayed) and the card slides in. Completes when
+  /// the card has arrived.
+  Future<void> reopenForGive() async {
+    if (!mounted) return;
+    await preloadFrames(context, kVodyanoyShiverFrames)
+        .timeout(const Duration(seconds: 3), onTimeout: () {});
+    if (!mounted) return;
+    setState(() {
+      _phase = GuestPhase.window;
+      _turning = false;
+      _cardShown = false;
+      _forGive = true;
+      _warm = false;
+    });
+    _open.value = 0;
+    _rise.value = 0;
+    _turn.value = 1;
+    _card.value = 0;
+    _clock.repeat();
+    _shiver.repeat();
+    await _run(_open);
+    if (!mounted) return;
+    await _run(_rise);
+    if (!mounted) return;
+    await showCard();
+  }
+
+  Future<void> _animateTo(AnimationController c, double to) async {
+    final span = (to - c.value).abs();
+    try {
+      await c
+          .animateTo(to,
+              duration: c.duration! * span, curve: Curves.linear)
+          .orCancel;
+    } on TickerCanceled {
+      // Disposed: the caller checks mounted.
+    }
+  }
+
+  /// The elixir was given: the shiver frames play once through to the last
+  /// one, then the warm frame (the last) is held until the window closes.
+  Future<void> playWarm() async {
+    if (!mounted || _warm) return;
+    _shiver.stop();
+    // Frame 40 is the middle of the ping-pong loop (value 0.5).
+    if (_shiver.value >= 0.5) {
+      await _animateTo(_shiver, 1.0);
+      if (!mounted) return;
+      _shiver.value = 0;
+    }
+    await _animateTo(_shiver, 0.5);
+    if (!mounted) return;
+    setState(() => _warm = true);
+  }
+
+  /// Fades the window, the guest and the card out. He does not fly away.
+  Future<void> closeWindow() async {
+    if (!mounted || _phase != GuestPhase.window) return;
+    _shiver.stop();
+    await Future.wait<void>([
+      _run2(_open),
+      _run2(_rise),
+      if (_cardShown) _run2(_card),
+    ]);
+    if (!mounted) return;
+    _clock.stop();
+    setState(() {
+      _phase = GuestPhase.hidden;
+      _cardShown = false;
+      _forGive = false;
+    });
+  }
+
+  Future<void> _run2(AnimationController c) async {
+    try {
+      await c.reverse().orCancel;
+    } on TickerCanceled {
+      // Disposed: nothing left to fade.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_phase == GuestPhase.hidden) return const SizedBox.shrink();
@@ -261,7 +345,9 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
 
     // Frame 01 while he rises, then the turn, then the shiver loop.
     final int index;
-    if (_phase == GuestPhase.window && _rise.value < 1) {
+    if (_warm) {
+      index = kShiverLast;
+    } else if (_phase == GuestPhase.window && _rise.value < 1 && !_forGive) {
       index = 0;
     } else if (_phase == GuestPhase.window && _turning) {
       index = turnFrameIndex(_turn.value);

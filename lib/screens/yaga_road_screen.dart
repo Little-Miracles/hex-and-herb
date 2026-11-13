@@ -12,6 +12,7 @@ import '../data/story_data.dart';
 import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/audio_state.dart';
+import '../game/exit_relay.dart';
 import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
 import '../game/road_plans.dart';
@@ -583,7 +584,9 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     _play('creak');
     await _wait(cfg.hut.openFadeMs);
     if (!_go) return;
-    Navigator.of(context).pushReplacementNamed(_yagaHutRoute);
+    // The hut's exit result goes on to the crossroads (see ExitRelay).
+    ExitRelay.handOver(
+        Navigator.of(context).pushReplacementNamed<Object?, Object?>(_yagaHutRoute));
   }
 
   // ── Wrong pull ────────────────────────────────────────────────────────────

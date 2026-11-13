@@ -16,6 +16,11 @@
     "points": { "warm": 10, "elixir": 10 },
     "cauldron_liquid": { "x": 0.18, "y": 0.26, "w": 0.64, "h": 0.14 },
     "gauge_zones": { "x": 0.30, "y": 0.06, "w": 0.40, "h": 0.88 },
+    "give_layout": {
+      "note": "x, y = bottom-centre as fractions of Vodyanoy's own rectangle in the window; size = fraction of the window height.",
+      "spoon": { "x": 0.25, "y": 0.92, "size": 0.16 },
+      "glass": { "x": 0.75, "y": 0.92, "size": 0.20 }
+    },
     "texts": {
       "start_keeper": "Back with both hands full! Herbs from the hut and starlight from the tower.",
       "start_dragon": "And the warm water is mine. Warm, not boiling — this is a morning drink, not a soup!",

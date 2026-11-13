@@ -12,6 +12,7 @@ import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
 import '../data/wizard_road_texts.dart';
 import '../game/audio_state.dart';
+import '../game/exit_relay.dart';
 import '../game/journal_state.dart';
 import '../game/road_sfx.dart';
 import '../game/kick_plan.dart';
@@ -510,7 +511,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
       setState(() => _waitingLab = false);
     }
     unawaited(_sfx?.stopAll());
-    Navigator.of(context).pushReplacementNamed(_wizardLabRoute);
+    // The laboratory's exit result goes on to the crossroads (see ExitRelay).
+    ExitRelay.handOver(Navigator.of(context)
+        .pushReplacementNamed<Object?, Object?>(_wizardLabRoute));
   }
 
   // ── Star space ────────────────────────────────────────────────────────────
