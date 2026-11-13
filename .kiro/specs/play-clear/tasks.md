@@ -139,7 +139,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add LabSteps state machine`
     - _Requirements: 17.1, 17.2, 17.6, 18.6, 18.7, 18.8, 18.9, 18.11, 19.9, 19.11, 19.12_
 
-  - [ ] 2.11 Write property test for lab steps in `test/game/lab_steps_prop_test.dart`
+  - [x] 2.11 Write property test for lab steps in `test/game/lab_steps_prop_test.dart`
     - **Property 5: Laboratory steps and decoy items**
     - Use `LabGame` with the in-memory ledger and `RecipeStore.forTesting()`; taps on the six items with repeats; `starlightCaught` before `telescope` is ignored; at most 1 point per decoy, at most 3 in all, score never below 0
     - **Validates: Requirements 17.2, 18.6, 18.7, 18.8, 18.9, 18.11, 26.3, 26.4**
