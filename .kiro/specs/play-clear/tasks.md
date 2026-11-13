@@ -40,7 +40,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 3.1, 3.3, 3.6, 3.7, 26.7**
     - Commit message: `Test idle hint property`
 
-  - [ ] 1.3 Create `TapCarry` in `lib/game/tap_carry.dart`
+  - [x] 1.3 Create `TapCarry` in `lib/game/tap_carry.dart`
     - `TapCarry<I, T>(resolve)` with `tapItem`, `tapTarget`, `tapElsewhere`, `picked`, `validTargets`, result enum `CarryResult`
     - The drag path and the tap path call the same `resolve(item, target)`; one picked item at a time; a rejected target keeps the item picked; tapping the picked item puts it back
     - Commit message: `Add TapCarry logic`
