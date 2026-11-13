@@ -1,9 +1,8 @@
 import 'package:flutter/widgets.dart';
 import '../../data/play_clear_config.dart';
 import '../../game/goal_line.dart';
-import '../../game/language_state.dart';
-import '../../services/translation_service.dart';
 import '../../theme.dart';
+import 'translated.dart';
 
 /// The glyph in a goal sentence that is painted as a check box.
 const String kTickGlyph = '\u2610';
@@ -49,7 +48,7 @@ class _GoalLineBarState extends State<GoalLineBar> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: HexColors.silverDark, width: 1),
           ),
-          child: _Translated(
+          child: TranslatedBuilder(
             source: text,
             builder: (shown) => _line(shown, phone),
           ),
@@ -81,25 +80,6 @@ class _GoalLineBarState extends State<GoalLineBar> {
     return RichText(
       textAlign: TextAlign.center,
       text: TextSpan(style: style, children: spans),
-    );
-  }
-}
-
-/// Translates [source] on the fly like the shared Text widget, but hands the
-/// final string to [builder] so it can be split afterwards.
-class _Translated extends StatelessWidget {
-  const _Translated({required this.source, required this.builder});
-  final String source;
-  final Widget Function(String shown) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = LanguageScope.of(context).language;
-    if (lang.code == 'en') return builder(source);
-    return ValueListenableBuilder<int>(
-      valueListenable: TranslationService.instance.revision,
-      builder: (_, __, ___) =>
-          builder(TranslationService.instance.t(source, lang.code)),
     );
   }
 }

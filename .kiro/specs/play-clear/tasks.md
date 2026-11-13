@@ -218,7 +218,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add pulse glow and hand pointer`
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 3.1, 3.3, 25.2_
 
-  - [ ] 5.3 Create `ItemStrip` (`lib/widgets/play/item_strip.dart`)
+  - [x] 5.3 Create `ItemStrip` (`lib/widgets/play/item_strip.dart`)
     - Three slots plus a counter ("Herbs N/3" from `herbs_counter`, "N/3" for the lab); slot grey (desaturation matrix) until found, colour after, change within 500 ms; whole strip is one tap target of at least 44 px with an `onTap` callback; each slot has a `GlobalKey` for the fly animation target; a `TODO` screen reader label is shown unchanged
     - Slot art comes from a builder so the hut can use `HerbCutout` and the lab `IngredientImage`
     - Widget test: grey and colour states, counter text, tap callback, state unchanged after a tap
