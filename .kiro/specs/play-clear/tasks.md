@@ -76,7 +76,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Test crossroads ticks property`
 
 - [ ] 2. Hut, mortar, zone and lab pure logic
-  - [ ] 2.1 Create `HutSteps` and `HuntConfig` in `lib/game/hut_steps.dart`
+  - [x] 2.1 Create `HutSteps` and `HuntConfig` in `lib/game/hut_steps.dart`
     - `HutStep {herbHunt, mortar, done}`, `BundleTap` results, `tapBundle`, `grind`, `payDoneRewards` (idempotent), `toJson`, `restore(raw, baseTaskDone)` that never throws
     - Reuse `KitchenLedger` (once per id, score never below 0); right bundle pays 5 once; first decoy tap costs 1; foreign events are ignored; the step moves forward by one only
     - Old save format (has `gathered`, no `v`) migrates: `baseTaskDone` gives `done`, else `herbHunt`; garbage gives `herbHunt`; the Journal is never touched by `restore`
