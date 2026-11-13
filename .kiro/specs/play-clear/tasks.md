@@ -277,7 +277,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add hut intro and Herbarium trigger`
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 10.6, 10.7_
 
-  - [ ] 8.4 Remove the old gathering code and its tests
+  - [x] 8.4 Remove the old gathering code and its tests
     - Run an import scan first; remove only what nothing remaining imports: `yaga_cupboard.dart`, `kitchen_table.dart`, `jar_zoom.dart`, `hut_spots.dart`, `herb_motion.dart`, `jar_placement.dart`, `kitchen_guide.dart`, `skeleton_pop.dart` (if unused), the `KitchenGame` class and its enums, `HitArea`/`activeAreas` in `hut_hit.dart`, and the old keys of `yaga_kitchen.json` that only they read (`jars`, `jarSpots`, `bucket`, `vessels`, `chop`, `rubbish`, `aloe`, `shelves`, `beam`, `pop`, `step1..step5`, `*_again`, `borscht`, `base`, `chip_label`)
     - Keep `yaga_kitchen.dart` (`KitchenLedger`, `GatherResult`), `kitchen_vessels.dart` while any import remains, `ingredient_image.dart`, `fly_to_book.dart`, `hut_inside_effects.dart`, `hut_life.dart`, `PictureMap`
     - Remove or rewrite the tests that cover only removed code: `yaga_kitchen_hut_test.dart`, `kitchen_guide_prop_test.dart`, `yaga_hut_placement_test.dart` and the old-gathering parts of `yaga_kitchen_prop_test.dart`, `yaga_kitchen_test.dart`, `herbal_base_item_test.dart`

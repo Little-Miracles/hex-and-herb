@@ -16,6 +16,9 @@ ArtifactsState _satchel() => ArtifactsState.fromItems([
           id: 'herbal_base', label: 'b', image: 'b', collected: false, gather: false),
     ]);
 
+/// What the old gathering saved as its six ingredients.
+const _oldGathered = ['aloe_gel', 'ginger', 'turmeric', 'thyme', 'marjoram', 'rosemary'];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final cfg = kitchenConfig();
@@ -45,9 +48,9 @@ void main() {
 
   test('a saved old game with the base has the item after restore', () async {
     final saved = {
-      'gathered': cfg.required.toList(),
+      'gathered': _oldGathered,
       'penalised': <String>[],
-      'strokes': cfg.strokes,
+      'strokes': 5,
       'base': true,
     };
     SharedPreferences.setMockInitialValues(
@@ -68,9 +71,9 @@ void main() {
     satchel.consume('satchel', 'herbal_base');
     SharedPreferences.setMockInitialValues({
       KitchenStore.prefsKey: jsonEncode({
-        'gathered': cfg.required.toList(),
+        'gathered': _oldGathered,
         'penalised': <String>[],
-        'strokes': cfg.strokes,
+        'strokes': 5,
         'base': true,
       })
     });

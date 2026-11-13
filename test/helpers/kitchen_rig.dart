@@ -36,13 +36,3 @@ class MemoryKitchenLedger implements KitchenLedger {
     return true;
   }
 }
-
-/// Gathers all six ingredients with the right taps.
-void gatherAll(KitchenGame g) {
-  g.tapBundle('h1');
-  g.tapBundle('h3');
-  g.tapBundle('h5');
-  g.tapJar('jar_ginger');
-  g.tapJar('jar_turmeric');
-  g.tapAloe();
-}
