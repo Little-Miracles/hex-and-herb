@@ -620,10 +620,13 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   /// Vodyanoy's window opens again, shivering, with the spoon and the glass.
   Future<void> _startGive() async {
     final cfg = _brewCfg;
-    if (cfg == null || _giveShown || !_go) return;
+    if (cfg == null || _give != null || !_go) return;
     final size = _stageSize ?? MediaQuery.of(context).size;
     final def = _scene?.windows[sceneLayoutFor(size.width / size.height)];
     if (def == null) return;
+    // The guest card needs his data (not loaded when the story was skipped).
+    await GuestData.instance.load();
+    if (!_go) return;
     final give = _give = GiveGame(_journal, _satchel);
     if (_finale.oilGiven) give.restore(oilGiven: true);
     // The signs wait for the rest of the story.
@@ -632,10 +635,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       _brewShown = false;
       _gaugeShown = false;
       _stripShown = false;
-      _giveShown = true;
       _avoidCard = true;
     });
     await _guestKey.currentState?.reopenForGive();
+    // The spoon and the glass appear once the window and the card are there.
+    if (_go) setState(() => _giveShown = true);
   }
 
   void _onGiveOil() {

@@ -116,12 +116,12 @@ class _GiveLayerState extends State<GiveLayer> with TickerProviderStateMixin {
     final tw = math.max(spoonW, 44.0), th = math.max(spoonH, 44.0);
     final gw = math.max(glassW, 44.0), gh = math.max(glassH, 44.0);
 
-    final showSpoon = !(widget.game.oilGiven && _spoon.value >= 1);
-    final showGlass = !(widget.elixirTapped && _glass.value >= 1);
-
     return AnimatedBuilder(
       animation: Listenable.merge([_glow, _spoon, _glass, _wobble]),
       builder: (context, _) {
+        // Gone once the lift (or the tilt) is over.
+        final showSpoon = !(widget.game.oilGiven && _spoon.value >= 1);
+        final showGlass = !(widget.elixirTapped && _glass.value >= 1);
         final pulse = 0.85 + 0.15 * _glow.value;
         return Stack(
           clipBehavior: Clip.none,
