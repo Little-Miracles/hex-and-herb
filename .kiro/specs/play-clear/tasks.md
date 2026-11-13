@@ -51,7 +51,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 24.10**
     - Commit message: `Test tap carry property`
 
-  - [ ] 1.5 Create `GoalLineResolver` in `lib/game/goal_line.dart`
+  - [x] 1.5 Create `GoalLineResolver` in `lib/game/goal_line.dart`
     - `resolve(String? stepText)` keeps the previous text when the new one is missing or empty; shows `TODO: text from author` when there is no previous text; a text equal to the marker is returned unchanged
     - Commit message: `Add goal line resolver`
     - _Requirements: 1.4, 1.5, 20.4_
