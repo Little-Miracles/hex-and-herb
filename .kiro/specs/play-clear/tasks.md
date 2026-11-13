@@ -56,7 +56,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add goal line resolver`
     - _Requirements: 1.4, 1.5, 20.4_
 
-  - [ ] 1.6 Write property test for the goal line in `test/data/play_texts_prop_test.dart`
+  - [x] 1.6 Write property test for the goal line in `test/data/play_texts_prop_test.dart`
     - **Property 11: The goal line never loses its text**
     - Create the file with this property only (Property 12 is added in task 3.4)
     - **Validates: Requirements 1.5, 20.4**
