@@ -202,7 +202,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
 - [x] 4. Checkpoint - logic and data
   - Run `flutter analyze` only. Ask the user if questions arise.
 
-- [ ] 5. Shared widgets in `lib/widgets/play/`
+- [x] 5. Shared widgets in `lib/widgets/play/`
   - [x] 5.1 Create `GoalLineBar` and `PlayHud` (`goal_line_bar.dart`, `play_hud.dart`)
     - `GoalLineBar` sits at `safeTop + TopBar.barHeight` (0 to 8 px gap), translated `Text`, one sentence, at most 2 lines on aspect ratio below 0.65, drawn above `BubbleStage` and below `TopBar`; `AnimatedSwitcher` of 250 ms on text change; uses `GoalLineResolver`
     - Split the text on the `☐` glyph and paint a box for each (crossroads ticks) while the sentence stays whole for the translator
@@ -231,7 +231,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add idle hint layer`
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 26.7_
 
-- [ ] 6. Herbarium page and herb cutouts
+- [x] 6. Herbarium page and herb cutouts
   - [x] 6.1 Create `HerbCutout` (`lib/widgets/play/herb_cutout.dart`)
     - Loads the hut backdrop once through an `ImageStream`, paints `drawImageRect` with the source rect of the bundle from `hunt.zones`, uniform scale only, a soft ink outline behind it
     - On a decode error shows a placeholder of the same size labelled with the herb name
@@ -246,7 +246,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add Herbarium book page`
     - _Requirements: 8.1, 8.2, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 10.6, 10.7_
 
-- [ ] 7. Cat eyes
+- [x] 7. Cat eyes
   - [x] 7.1 Create `CatEyes` (`lib/widgets/play/cat_eyes.dart`)
     - States `normal`, `pleased` (green, brighter), `wary` (narrowed, looking away); change fully visible within 300 ms; uses `EyePair.openness` and the eye colours from `dark_life.dart`; positions from `hunt.catEyes` (left eye 1079,160, gap 10, radius about 3, picture 1536x719) through the same `PictureMap` cover transform; ignores pointers
     - Widget test: each state paints, positions follow the cover transform at two screen sizes, `normal` returns within 300 ms
