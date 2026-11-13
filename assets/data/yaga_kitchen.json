@@ -473,6 +473,9 @@
   "heightFraction": 0.34
  },
  "sounds": {
+  "purr": "purr",
+  "grind": "grind",
+  "chime": "academy_chimes",
   "chop": "chop",
   "giggle": "laugh_skeleton_giggle",
   "tock": "tock"

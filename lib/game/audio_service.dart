@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'audio_state.dart';
 
@@ -106,6 +107,36 @@ class AudioService {
       await _player?.dispose();
       _player = null;
     }
+  }
+
+  /// Effects the author adds later: while a file is missing it stays silent.
+  static const String purrSound = 'assets/audio/purr.mp3';
+  static const String grindSound = 'assets/audio/grind.mp3';
+
+  /// The right-bundle chime reuses an existing sound.
+  static const String chimeSound = 'assets/audio/academy_chimes.mp3';
+
+  final Map<String, bool> _present = {};
+
+  /// Plays an effect once, only when the sound is on AND the file exists.
+  /// A missing file plays nothing, throws nothing and leaves the sound that
+  /// is playing alone. Returns true when a sound was started.
+  Future<bool> playEffect(String assetPath, AudioState audioState,
+      {double volume = 1.0}) async {
+    if (!_playbackAllowed || !audioState.isSoundOn) return false;
+    var present = _present[assetPath];
+    if (present == null) {
+      try {
+        await rootBundle.load(assetPath);
+        present = true;
+      } catch (_) {
+        present = false;
+      }
+      _present[assetPath] = present;
+    }
+    if (!present) return false;
+    await playOnce(assetPath, audioState, volume: volume);
+    return true;
   }
 
   StreamSubscription<void>? _chain;
