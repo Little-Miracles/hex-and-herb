@@ -135,7 +135,7 @@ class RoundLogic {
       } else {
         _outcome = GateOutcome.crossroads;
       }
-      lastDeducted = ledger.deduct(1);
+      lastDeducted = ledger.deduct(1, reason: 'Wrong gate');
       return HoldEvent.completedWrong;
     }
     _percent = min(100, (_holdMs ~/ stepMs) * percentStep);

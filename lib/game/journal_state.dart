@@ -211,12 +211,12 @@ class JournalState extends ChangeNotifier
   /// the points really taken. Shows a floating "-N" only when something was
   /// taken.
   @override
-  int deduct(int amount) {
+  int deduct(int amount, {String reason = ''}) {
     if (amount <= 0 || _score <= 0) return 0;
     final taken = amount < _score ? amount : _score;
     _score -= taken;
     _changed();
-    lastAward.value = PointsAward(++_serial, -taken);
+    lastAward.value = PointsAward(++_serial, -taken, text: reason);
     return taken;
   }
 

@@ -43,7 +43,7 @@ class _Ledger implements PointsLedger {
   int get score => _score;
 
   @override
-  int deduct(int amount) {
+  int deduct(int amount, {String reason = ''}) {
     final t = amount.clamp(0, _score);
     _score -= t;
     return t;

@@ -55,7 +55,7 @@ class SpellChoice {
       return SpellTap.right;
     }
     _faded.add(card);
-    _lost += ledger.deduct(1);
+    _lost += ledger.deduct(1, reason: 'Wrong spell card');
     return SpellTap.wrong;
   }
 }

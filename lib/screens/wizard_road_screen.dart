@@ -137,6 +137,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   late final AnimationController _life; // balcony lantern and bats
   late final AnimationController _flash; // window flash, once
   late final AnimationController _mistIn; // puff on the balcony fades in
+  late final AnimationController _puffOut; // then the puff melts away
   late final AnimationController _swirl; // veil and puff swirl, looping
   late final AnimationController _pull; // veil pulls the player in, 0 .. 1
   late final AnimationController _glow; // a gate or the door: light swells
@@ -210,6 +211,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _life = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _flash = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _mistIn = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _puffOut = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 14));
     _pull = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
@@ -239,6 +241,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _life.dispose();
     _flash.dispose();
     _mistIn.dispose();
+    _puffOut.dispose();
     _swirl.dispose();
     _pull.dispose();
     _glow.dispose();
@@ -479,6 +482,12 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
       _stage = WizardStage.door;
     });
     _mistIn.forward(from: 0);
+    // The puff must not hang over the castle: once the empty balcony is in,
+    // it melts away and only the blinking door is left to look at.
+    _puffOut.value = 0;
+    await _wait(1400);
+    if (!_go) return;
+    _puffOut.forward(from: 0);
   }
 
   /// The door was tapped: the gate's colour swells once more, then the lab.
@@ -1006,9 +1015,11 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   Widget _puff(double d) {
     return AnimatedBuilder(
       key: const Key('wizard_puff'),
-      animation: _mistIn,
-      builder: (_, __) =>
-          GlowMist(progress: _swirl, diameter: d, opacity: _mistIn.value),
+      animation: Listenable.merge([_mistIn, _puffOut]),
+      builder: (_, __) => GlowMist(
+          progress: _swirl,
+          diameter: d,
+          opacity: _mistIn.value * (1 - _puffOut.value)),
     );
   }
 

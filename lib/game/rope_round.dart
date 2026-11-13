@@ -18,7 +18,7 @@ abstract class PointsLedger {
 
   /// Takes up to [amount] points away (never below 0). Returns the points
   /// really taken.
-  int deduct(int amount);
+  int deduct(int amount, {String reason = ''});
 }
 
 /// Where each creature leads. No roulette: the same creature always leads to
@@ -98,7 +98,7 @@ class RopeRound {
     _phase = RoundPhase.wrongPending;
     _lastWrong = c;
     _wrongPulls++;
-    ledger.deduct(1);
+    ledger.deduct(1, reason: 'Wrong rope');
     return PullResult.wrong;
   }
 
@@ -147,7 +147,7 @@ class RopeRound {
   /// The Apprentice was thrown back: the one extra point is taken here.
   void wizardAngerDone() {
     if (_phase != RoundPhase.wizardAngry) return;
-    ledger.deduct(1);
+    ledger.deduct(1, reason: 'The Wizard threw you back');
     _phase = RoundPhase.idle;
   }
 }
