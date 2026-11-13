@@ -48,7 +48,7 @@ void main() {
     expect(lab.text('found_all'),
         'Good. Now they need starlight. Come to the telescope.');
     expect(lab.text('starlight'),
-        'Starlight caught. The essence is yours — the Water Spirit is waiting.');
+        'Starlight caught. Go — the Water Spirit is waiting.');
     expect(lab.text('vial_label'), 'Starlight vial');
     expect(lab.chipLabel, "The Magician's part");
   });

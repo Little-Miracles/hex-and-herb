@@ -27,14 +27,26 @@
   },
   "vial": { "rect": [562, 425, 610, 485] },
   "door": { "rect": [1620, 300, 1694, 390] },
+  "table": {
+    "order": ["lemon", "honey", "olive_oil", "lime", "flaxseed_oil", "maple_syrup"],
+    "glideMs": 1500,
+    "toTelescopeMs": 1500,
+    "minItemPx": 44
+  },
   "texts": {
+    "table_ask": "Lemon, flaxseed oil and honey wait on my table. Bring them, then we catch some starlight.",
+    "goal_table": "Take lemon, flaxseed oil and honey from the Wizard's table.",
+    "goal_telescope": "Catch the starlight: turn the telescope rings.",
+    "idle_table": "TODO: text from author",
+    "idle_telescope": "TODO: text from author",
+    "idle_done": "TODO: text from author",
     "ask": "Lemon, flaxseed oil and honey — they are somewhere on my shelves. Bring them to the table.",
     "hint": "Look where the light is warm. My shelves keep the honest things.",
     "wrong_olive_oil": "Olive oil? Good for a salad, not for this elixir.",
     "wrong_lime": "A lime is not a lemon, apprentice. Look again.",
     "wrong_maple_syrup": "Sweet, but the recipe asks for honey.",
     "found_all": "Good. Now they need starlight. Come to the telescope.",
-    "starlight": "Starlight caught. The essence is yours — the Water Spirit is waiting.",
+    "starlight": "Starlight caught. Go — the Water Spirit is waiting.",
     "vial_label": "Starlight vial"
   }
 }

@@ -66,8 +66,34 @@ class LabItemDef {
       );
 }
 
+/// The close-up table of the laboratory (`table` block).
+class LabTableCfg {
+  const LabTableCfg({
+    this.order = const [],
+    this.glideMs = 1500,
+    this.toTelescopeMs = 1500,
+    this.minItemPx = 44,
+  });
+
+  /// Item ids in the order they stand in the row.
+  final List<String> order;
+  final int glideMs, toTelescopeMs;
+  final double minItemPx;
+
+  factory LabTableCfg.fromJson(Object? v) {
+    final j = _m(v);
+    return LabTableCfg(
+      order: _strings(j['order']),
+      glideMs: _i(j['glideMs'], 1500),
+      toTelescopeMs: _i(j['toTelescopeMs'], 1500),
+      minItemPx: _d(j['minItemPx'], 44),
+    );
+  }
+}
+
 class LabConfig {
   const LabConfig({
+    this.table = const LabTableCfg(),
     required this.guest,
     required this.chipLabel,
     required this.foundPrefix,
@@ -91,6 +117,7 @@ class LabConfig {
 
   static const String assetPath = 'assets/data/finale_lab.json';
 
+  final LabTableCfg table;
   final String guest, chipLabel, foundPrefix, wrongPrefix;
   final int pointsRight, pointsWrong, hintAfterSec, tagMs, wrongBubbleMs;
   final List<String> required;
@@ -128,6 +155,7 @@ class LabConfig {
       }
     }
     return LabConfig(
+      table: LabTableCfg.fromJson(j['table']),
       guest: _s(j['guest'], 'vodyanoy'),
       chipLabel: _s(j['chip_label'], kMissingText),
       foundPrefix: _s(j['found_prefix'], 'Found: '),
