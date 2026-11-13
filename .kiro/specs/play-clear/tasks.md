@@ -109,7 +109,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 12.3, 12.5, 13.6, 13.7, 13.8, 13.10, 26.3**
     - Commit message: `Test decoy cost property`
 
-  - [ ] 2.6 Create `MortarGame` in `lib/game/mortar_game.dart`
+  - [x] 2.6 Create `MortarGame` in `lib/game/mortar_game.dart`
     - `pointerDown`, `addAngle(deltaDeg)` (true when a circle of at least 330 degrees completes, either direction), `pointerUp(wasTap)` (partial circle dropped; a tap is under 300 ms and under 10 px), `circles`, `frozen`
     - `MortarGame` only emits grind-step events; `HutSteps.grind()` owns the 0 to 10 progress and the cap; wire both in the test
     - Commit message: `Add MortarGame logic`
