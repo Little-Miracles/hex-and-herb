@@ -15,8 +15,8 @@ const Map<String, String> kIngredientFiles = {
 /// The violet-blue outline of the Magician's cartoon-style ingredients.
 const Color kMagicianGlow = Color(0xFF7B6CFF);
 
-/// A picture from `assets/images/ingredients/`. Marjoram has no picture, so
-/// it is drawn in code. With [glow] the picture gets a violet-blue glowing
+/// A picture from `assets/images/ingredients/`. Marjoram and flaxseed oil
+/// have no picture, so they are drawn in code. With [glow] the picture gets a violet-blue glowing
 /// outline (the Magician's world); it is off by default and the hut does not
 /// use it.
 class IngredientImage extends StatelessWidget {
@@ -41,6 +41,17 @@ class IngredientImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (id == 'marjoram') return MarjoramBundle(size: size);
+    // No picture of flaxseed oil either: the bottle fits the same square.
+    if (id == 'flaxseed_oil') {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: FlaxseedOilBottle(width: size),
+        ),
+      );
+    }
     Widget picture() => Image.asset(
           assetOf(id),
           width: size,

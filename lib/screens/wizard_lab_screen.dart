@@ -7,15 +7,25 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../data/finale_config.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
 import '../data/wizard_road_texts.dart';
+import '../game/artifacts_state.dart';
+import '../game/finale/finale_progress.dart';
+import '../game/finale/lab_exit.dart';
+import '../game/finale/lab_game.dart';
 import '../game/frame_cache.dart';
+import '../game/journal_state.dart';
 import '../game/lab_plans.dart';
+import '../game/recipe_store.dart';
 import '../game/voice_service.dart';
+import '../game/yaga_kitchen.dart' show GatherResult;
 import '../game/yaga_trip.dart';
 import '../widgets/book_button.dart';
+import '../widgets/finale/lab_items_layer.dart';
+import '../widgets/finale/progress_chip.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/hut_inside_effects.dart' show coverPoint;
 import '../widgets/lab_life.dart';
@@ -54,7 +64,10 @@ const double _faceH = 0.13;
 
 class _LabBubble {
   _LabBubble(this.id, this.text, this.done,
-      {required this.speaker, this.lineKey, this.wizard = false});
+      {required this.speaker,
+      this.lineKey,
+      this.wizard = false,
+      this.autoCloseMs});
   final int id;
   final String text;
   final Completer<void> done;
@@ -63,6 +76,9 @@ class _LabBubble {
 
   /// The Wizard's bubble follows him as the picture is panned.
   final bool wizard;
+
+  /// A short remark: closes by itself, with no ✕.
+  final int? autoCloseMs;
 }
 
 /// The inside of the Wizard's laboratory: a wide picture covering the screen
@@ -77,6 +93,10 @@ class WizardLabScreen extends StatefulWidget {
     super.key,
     @visibleForTesting this.config,
     @visibleForTesting this.random,
+    @visibleForTesting this.labConfig,
+    @visibleForTesting this.labGame,
+    @visibleForTesting this.artifacts,
+    @visibleForTesting this.progress,
   });
 
   /// Tests pass the config so nothing is read from the asset bundle.
@@ -84,6 +104,13 @@ class WizardLabScreen extends StatefulWidget {
 
   /// Tests pass a seeded [math.Random] for the lab life.
   final math.Random? random;
+
+  /// Tests pass the gathering data and rules (with their own ledger), the
+  /// satchel and the saved finale progress, so nothing is read from disk.
+  final LabConfig? labConfig;
+  final LabGame? labGame;
+  final ArtifactsState? artifacts;
+  final FinaleProgress? progress;
 
   @override
   State<WizardLabScreen> createState() => _WizardLabScreenState();
@@ -124,6 +151,15 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   bool _askExit = false; // "Back to the crossroads?" is open
 
+  // The gathering of the Magician's part (the finale).
+  LabConfig? _lab;
+  LabGame? _game;
+  bool _gathering = false; // the six items are on the shelves
+  bool _askedOnce = false;
+  Timer? _hintTimer;
+  ArtifactsState get _satchel => widget.artifacts ?? ArtifactsState.instance;
+  FinaleProgress get _progress => widget.progress ?? FinaleProgress.instance;
+
   final List<_LabBubble> _bubbles = [];
   int _bubbleId = 0;
   final Set<Timer> _timers = {};
@@ -163,6 +199,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       t.cancel();
     }
     _timers.clear();
+    _hintTimer?.cancel();
+    _game?.removeListener(_gameChanged);
     _intro.dispose();
     _swirl.dispose();
     _panClock.dispose();
@@ -259,15 +297,23 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     if (left > 0) await _wait(left);
     if (!_go) return;
     if (cfg.lab.pan.startAfterGreeting) _startPan(cfg);
+    unawaited(_startFinale());
   }
 
-  /// Shows one bubble and waits until it is done or skipped.
+  /// Shows one bubble and waits until it is done or skipped. [text] is a line
+  /// that is not in the road texts (the finale's own file).
   Future<void> _say(String textKey, String speaker,
-      {String? lineKey, bool wizard = false}) async {
+      {String? lineKey,
+      bool wizard = false,
+      String? text,
+      int? autoCloseMs}) async {
     if (!_go) return;
     final done = Completer<void>();
-    final req = _LabBubble(++_bubbleId, _text(textKey), done,
-        speaker: speaker, lineKey: lineKey, wizard: wizard);
+    final req = _LabBubble(++_bubbleId, text ?? _text(textKey), done,
+        speaker: speaker,
+        lineKey: lineKey,
+        wizard: wizard,
+        autoCloseMs: autoCloseMs);
     setState(() => _bubbles.add(req));
     await done.future;
     if (_go) await _wait(150);
@@ -279,12 +325,103 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     if (!req.done.isCompleted) req.done.complete();
   }
 
+  // ── The finale: gathering the Magician's part ────────────────────────────
+
+  /// After the greeting: the Wizard asks once and the six items are on the
+  /// shelves. Nothing starts when the part is already in the satchel.
+  Future<void> _startFinale() async {
+    try {
+      final lab = _lab ?? widget.labConfig ?? await LabConfig.load();
+      if (lab == null || !_go) return;
+      setState(() => _lab = lab);
+      final progress = _progress;
+      if (!progress.loaded) await progress.load();
+      if (!_satchel.loaded) await _satchel.load();
+      if (!_go) return;
+      final game = widget.labGame ??
+          (LabGame(lab, JournalState.instance, RecipeStore.instance)
+            ..restore(progress.lab));
+      game.addListener(_gameChanged);
+      _game = game;
+      final collected = _satchel.isCollected(_partId) ||
+          progress.labDone ||
+          game.vialFilled;
+      if (collected || game.stage != LabStage.gathering) return;
+      setState(() => _gathering = true);
+      _armHint(lab);
+      if (!_askedOnce) {
+        _askedOnce = true;
+        await _say('', _Key.wizardSpeaker,
+            wizard: true, text: lab.text('ask'));
+      }
+    } catch (e) {
+      debugPrint('[WizardLabScreen] gathering could not start: $e');
+    }
+  }
+
+  static const String _partId = 'magician_part';
+
+  void _gameChanged() => _progress.saveLab(_game!.toJson());
+
+  /// 20 seconds after the step started or after the last right item, the
+  /// Wizard hints once; the count starts again with the next right item.
+  void _armHint(LabConfig lab) {
+    _hintTimer?.cancel();
+    _hintTimer = null;
+    final game = _game;
+    if (game == null || game.stage != LabStage.gathering) return;
+    _hintTimer = Timer(Duration(seconds: lab.hintAfterSec), () {
+      _hintTimer = null;
+      if (!_go || _game?.stage != LabStage.gathering) return;
+      unawaited(_say('', _Key.wizardSpeaker,
+          wizard: true, text: lab.text('hint')));
+    });
+  }
+
+  /// The layer reports what a taken item meant.
+  void _taken(LabItemDef item, GatherResult result) {
+    final lab = _lab;
+    final game = _game;
+    if (lab == null || game == null || !_go) return;
+    switch (result) {
+      case GatherResult.right:
+        if (game.stage == LabStage.gathering) {
+          _armHint(lab);
+        } else {
+          _hintTimer?.cancel();
+          _hintTimer = null;
+          unawaited(_say('', _Key.wizardSpeaker,
+              wizard: true, text: lab.text('found_all')));
+        }
+      case GatherResult.wrong:
+        _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
+      case GatherResult.wrongAgain:
+      case GatherResult.ignored:
+        break;
+    }
+  }
+
+  /// A short Wizard remark: closes by itself, no ✕. It takes the place of the
+  /// Wizard bubble still showing (the ask, the hint or an older remark), so
+  /// there is one Wizard bubble at a time and two voices never overlap.
+  void _remarkLine(String text, int ms) {
+    for (final b in List.of(_bubbles)) {
+      if (b.wizard) _bubbleClosed(b);
+    }
+    final req = _LabBubble(++_bubbleId, text, Completer<void>(),
+        speaker: _Key.wizardSpeaker, wizard: true, autoCloseMs: ms);
+    setState(() => _bubbles.add(req));
+  }
+
   /// Yes: back to the crossroads. Nothing is lost (points and the journal live
-  /// elsewhere).
+  /// elsewhere). With the Magician's part in the satchel the crossroads is
+  /// told so.
   void _leave() {
     if (!_go) return;
     _alive = false;
-    Navigator.of(context).pop();
+    final withPart = _satchel.carried.any((i) => i.id == _partId);
+    Navigator.of(context)
+        .pop(withPart ? LabExit.leftWithEssence : LabExit.left);
   }
 
   // ── Pan and drag ──────────────────────────────────────────────────────────
@@ -365,6 +502,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
           const ColoredBox(color: _dark),
           if (cfg != null) _scene(cfg, size, started),
           if (cfg != null) _hint(cfg),
+          if (started && _gathering && _game != null && _lab != null)
+            _progressChip(_lab!, _game!),
           if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
           if (_askExit)
             ExitQuestion(
@@ -419,8 +558,68 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               ),
             if (started) _mist(cfg, size, a),
             if (started) _wizard(cfg, size, pos),
+            if (started && _gathering && _game != null && _lab != null)
+              LabItemsLayer(
+                key: const Key('lab_items'),
+                config: _lab!,
+                game: _game!,
+                screen: size,
+                alignment: a,
+                imageAspect: lab.imageAspect,
+                bookTarget: Offset(
+                    size.width - 30, MediaQuery.of(context).padding.top + 27),
+                onResult: _taken,
+              ),
+            if (started && _lab != null) _doorZone(_lab!, lab, size, a),
           ]);
         },
+      ),
+    );
+  }
+
+  /// Screen rectangles of the items still on the shelves, so bubbles keep
+  /// off them when there is room elsewhere.
+  List<Rect> _itemRects(WizardRoadConfig cfg, Size size, double pos) {
+    final lab = _lab;
+    final game = _game;
+    if (!_gathering || lab == null || game == null) return const [];
+    if (game.stage != LabStage.gathering) return const [];
+    final a = _alignment(pos, _rangeFor(size, cfg));
+    return [
+      for (final i in lab.items)
+        if (!game.found.contains(i.id))
+          labRectOnScreen(size, cfg.lab.imageAspect, a, i.rect, lab.picture),
+    ];
+  }
+
+  /// `The Magician's part n/3` under the top bar while the items are gathered.
+  Widget _progressChip(LabConfig lab, LabGame game) {
+    return AnimatedBuilder(
+      animation: game,
+      builder: (_, __) => ProgressChip(
+        label: lab.chipLabel,
+        found: game.found.length,
+        total: lab.required.length,
+        visible: game.stage == LabStage.gathering,
+      ),
+    );
+  }
+
+  /// The door of the laboratory: a tappable zone (at least 44 x 44) that asks
+  /// "Back to the crossroads?".
+  Widget _doorZone(LabConfig lab, LabCfg cfgLab, Size size, Alignment a) {
+    final r = labRectOnScreen(
+        size, cfgLab.imageAspect, a, lab.doorRect, lab.picture);
+    final zone = Rect.fromCenter(
+        center: r.center,
+        width: math.max(r.width, kMinHit),
+        height: math.max(r.height, kMinHit));
+    return Positioned.fromRect(
+      rect: zone,
+      child: GestureDetector(
+        key: const Key('lab_door_zone'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _askExit = true),
       ),
     );
   }
@@ -533,6 +732,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 speaker: b.speaker,
                 lineKey: b.lineKey,
                 text: b.text,
+                autoCloseMs: b.autoCloseMs,
+                showClose: b.autoCloseMs == null,
                 anchor: b.wizard
                     ? SpeakerAnchor(
                         onImage: false,
@@ -547,7 +748,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 onDone: () => _bubbleClosed(b),
               ),
           ],
-          avoid: (_) => [box.rect],
+          avoid: (_) => [box.rect, ..._itemRects(cfg, size, pos)],
         );
       },
     );

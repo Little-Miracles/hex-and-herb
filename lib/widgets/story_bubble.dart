@@ -28,9 +28,18 @@ class BubbleEntry {
     required this.onDone,
     this.speaker,
     this.lineKey,
+    this.autoCloseMs,
+    this.showClose = true,
   });
 
   final int id;
+
+  /// A short remark: the bubble closes by itself after this many
+  /// milliseconds instead of the usual reading time. Null = usual.
+  final int? autoCloseMs;
+
+  /// False hides the ✕ (a remark that needs no closing).
+  final bool showClose;
 
   /// Key of the line in the story data (`lineSounds` in dialogue.json).
   final String? lineKey;
@@ -298,7 +307,8 @@ class _BubbleViewState extends State<_BubbleView> {
     if (_timerKey == key) return;
     _timerKey = key;
     _pageTimer?.cancel();
-    _pageTimer = Timer(Duration(milliseconds: bubbleDisplayMs(pageText)), () {
+    final ms = widget.entry.autoCloseMs ?? bubbleDisplayMs(pageText);
+    _pageTimer = Timer(Duration(milliseconds: ms), () {
       if (mounted) _next();
     });
   }
@@ -434,7 +444,7 @@ class _BubbleViewState extends State<_BubbleView> {
                         top: 2,
                         child: _BubbleButton(
                           icon: Icons.close,
-                          visible: true,
+                          visible: widget.entry.showClose,
                           onTap: _finish,
                         ),
                       ),
