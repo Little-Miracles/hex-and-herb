@@ -11,7 +11,7 @@
 
 ## Tasks
 
-- [ ] 1. Foundations: drawing rules, data files, config loaders, picture slots
+- [x] 1. Foundations: drawing rules, data files, config loaders, picture slots
   - [ ] 1.1 Write `.kiro/steering/drawing.md` with the eight drawing rules (light top-left, gradients, specular, rim, contact shadow, liquids and glows, picture slot, check at largest size)
     - _Requirements: 11.1–11.8, 11.10_
   - [ ] 1.2 Create `lib/widgets/finale/draw_kit.dart` with the shared helpers: `bodyGradient`, `specular`, `rim`, `contactShadow`, `meniscus`, `softGlow` (additive)
@@ -26,7 +26,7 @@
   - [ ] 1.6 Write config tests: all author texts are present and exact, no Cyrillic in the new JSON files and `recipes.json`, item rectangles are inside the picture and do not overlap, each is at least 44×44 px at 1280×800, quest ids exist in `journal.json`, `recipes.json` and `artifacts.json`
     - _Requirements: 2.4, 12.1, 12.2, 12.6_
 
-- [ ] 2. Picture slots (`SlotArt`)
+- [x] 2. Picture slots (`SlotArt`)
   - [ ] 2.1 Implement `lib/widgets/finale/slot_art.dart`: cached existence check, picture in the same box with uniform scale, silent fallback to the code drawing, optional overlay, debug log of missing pictures
     - _Requirements: 15.3–15.8_
   - [ ] 2.2 Write widget tests: picture shown in the same box when the file exists, fallback when the file is missing, fallback when the slot has no path, interaction attached outside works in both cases, overlay drawn over the picture
@@ -34,7 +34,7 @@
   - [ ] 2.3 Write a test that scans `assets/images/finale/` for files over 150 KB (passes when the folder is empty)
     - _Requirements: 15.10_
 
-- [ ] 3. Journal feedback layer (used by every scene)
+- [x] 3. Journal feedback layer (used by every scene)
   - [ ] 3.1 Extend `PointsAward` with `text`, `kind` and `shown`; update `JournalState.record`, `open(announce)` and `complete` to emit them; add `lastCompleted` notifier and `reset()`; the float is emitted for a clamped penalty with the original number; set `"points": [20]` for `magician_essence` in `journal.json`; add `task_completed_prefix` and `new_task_prefix`
     - Keep the old two-argument `PointsAward` constructor working
     - _Requirements: 1.1–1.3, 1.8–1.11, 3.9–3.10_
@@ -52,7 +52,7 @@
     - **Property: score floor and single penalty**
     - _Requirements: 1.10–1.11, 14.5_
 
-- [ ] 4. Laboratory rules and persistence
+- [x] 4. Laboratory rules and persistence
   - [ ] 4.1 Create `lib/game/finale/lab_game.dart` (`LabGame`, `LabStage`) reusing `KitchenLedger` and `GatherResult`: right item +5 once with `Found: <name>`, wrong item −1 once with `Not this one: <name>`, ticks `lemon` / `flaxseed_oil` / `honey` in `RecipeStore`, stage ends exactly when the three are found, `toJson` / `restore`
     - _Requirements: 2.8–2.9, 2.13, 2.15–2.18, 10.3–10.4, 10.7_
   - [ ] 4.2 Create `lib/game/finale/finale_progress.dart` (`FinalePhase`, persisted under `finale_progress`, monotonic `advance`, `reset`) and `lib/game/finale/lab_exit.dart` (`LabExit`)
@@ -61,7 +61,7 @@
     - **Property: lab gathering invariants**
     - _Requirements: 14.1_
 
-- [ ] 5. Laboratory screen: items, tap rule, hints, door
+- [x] 5. Laboratory screen: items, tap rule, hints, door
   - [ ] 5.1 Implement `LabItemsLayer`: six items at the config rectangles (cover transform of the lab picture), `IngredientImage` with the violet-blue glow, `FlaxseedOilBottle` and `MapleSyrupJar` from `kitchen_vessels.dart`, sway and name tag on the first tap for 2 s, take on the second tap, a fresh first tap needed after the tag ends, flight to the book on a right item
     - Add a code-drawn `flaxseed_oil` branch to `IngredientImage` (like marjoram)
     - _Requirements: 2.3–2.8, 2.10, 12.8_
@@ -72,7 +72,7 @@
   - [ ] 5.4 Write widget tests: first tap shows a tag with no points, second tap takes, tag expiry needs a new first tap, each decoy line text and auto-close, hint after 20 s, chip counts, exit result values, cancel keeps state
     - _Requirements: 2.6–2.17, 4.1–4.4, 14.6_
 
-- [ ] 6. Telescope
+- [x] 6. Telescope
   - [ ] 6.1 Create `lib/game/finale/telescope_game.dart` (`TelescopeGame`: two ring angles, normalisation, ±8° inclusive, order independent, latch `everSolved`)
     - _Requirements: 3.4–3.5, 3.7–3.8_
   - [ ] 6.2 Write the property test: random drag sequences (0–30, any ring, any order); solved if and only if both rings are within ±8° (boundary included); same result for any order of the same drags
@@ -87,10 +87,10 @@
   - [ ] 6.6 Write widget tests: glow only after the line, early tap ignored, solved gives 20 points and one satchel card, a second solve pays nothing, reopened view keeps ring angles
     - _Requirements: 3.1–3.14, 14.6_
 
-- [ ] 7. Checkpoint: laboratory
+- [x] 7. Checkpoint: laboratory
   - Run `flutter test test/finale/` for the tasks above and `flutter analyze`; ask the user if anything is unclear. Look at the lab at its largest size on a wide screen (vial, telescope view, items).
 
-- [ ] 8. Brew rules
+- [x] 8. Brew rules
   - [ ] 8.1 Create `lib/game/finale/warmth_game.dart` (`WarmthGame`: needle, rise 25 / fall 10 from data, green zone timer reset on leaving, red zone resets needle to 50 and green time to 0, `+10 The water is warm` once at 3.0 s, no points in red)
     - _Requirements: 6.2–6.10_
   - [ ] 8.2 Create `lib/game/finale/brew_game.dart` (`BrewGame`, `StirTracker`): base drop, three stirs of at least 330°, part accepted only after base and three stirs and only in the central 50%, `+10 The elixir is ready` once, consume base and part, collect `elixir` and `flaxseed_oil_spoon`
@@ -106,7 +106,7 @@
   - [ ] 8.6 Write unit tests: oil-first rule, `guest_vodyanoy` completes with 30 once, `QuestPlan` answers for herbs only, part only, both, elixir in satchel, finished
     - _Requirements: 5.1–5.3, 8.3–8.8, 14.6_
 
-- [ ] 9. Brew at the crossroads
+- [x] 9. Brew at the crossroads
   - [ ] 9.1 Implement the code-drawn `CodeCauldron` (tripod, iron body, rim, fire glow, contact shadow), the liquid overlay (cold to emerald, meniscus, glow) and `CauldronArt` in the `cauldron` slot; per-layout anchors from `finale_brew.json`, glued to the backdrop with `CoverMapper`
     - _Requirements: 5.4–5.6, 11.9, 15.1–15.2_
   - [ ] 9.2 Implement `WarmthGauge` (`gauge` slot, zones and needle drawn in code over the picture), `DragonFlame` (thin golden flame, press and hold on the Dragon's rectangle) and the steam burst (at most 8 soft circles, 1 s)
@@ -118,7 +118,7 @@
   - [ ] 9.5 Write widget tests: lab return line, herbs-only and part-only hints, brew starts by itself with both parts, cauldron present with and without a picture, part dropped early returns to the strip, three stirs enable the part, items consumed and `elixir` / spoon collected, `+10` events recorded once
     - _Requirements: 4.5, 5.1–5.9, 7.1–7.11, 14.6_
 
-- [ ] 10. Vodyanoy: give step
+- [x] 10. Vodyanoy: give step
   - [ ] 10.1 Add `reopenForGive()`, `playWarm()` and `closeWindow()` to `GuestStage` (same window and card, shiver loop, play the shiver frames to the last frame then hold the warm frame); existing behaviour unchanged
     - _Requirements: 8.1, 8.6_
   - [ ] 10.2 Implement `GiveLayer` with the code-drawn spoon and elixir glass in `spoon` and `elixir_glass` slots (follow the drawing rules), tap handling through `GiveGame`, the oil-first line, the thanks line, window close, then the Dragon's dawn line
@@ -126,7 +126,7 @@
   - [ ] 10.3 Write widget tests: both items appear, elixir first shows the hint and keeps both items, no points lost, oil then elixir completes the task once with 30 points, thanks line, window closes, dawn line
     - _Requirements: 8.1–8.10, 14.6_
 
-- [ ] 11. The finished book, print, dawn, Play again
+- [x] 11. The finished book, print, dawn, Play again
   - [ ] 11.1 Fill `card` in `recipes.json` exactly as in requirement 9.2; write the test constant with the same text and compare
     - _Requirements: 9.2, 14.6_
   - [ ] 11.2 Implement `RecipesTab` (replaces the empty tab): nine ingredient icons with the picture or code drawing, greyscale and 40% opacity when not found, full colour with a tick when found, read only from `RecipeStore`, safe on read failure; the card text shown through `TrText` in whole paragraphs without rewriting; the card shown once the finale phase is reached
@@ -140,18 +140,18 @@
   - [ ] 11.6 Write tests: card text exact, grey to colour (empty store, one tick, read failure), print page order and content with no `<button`, `<script` or `http`, escaped characters, `PrintService` stub returns false and shows the message, dawn mode shows no characters and the `Play again` button, `resetAll()` clears memory and prefs and does not throw when prefs fail
     - _Requirements: 9.2–9.13, 10.1–10.8, 14.6_
 
-- [ ] 12. Debug jumps
+- [x] 12. Debug jumps
   - [ ] 12.1 Add four debug buttons to `title_screen.dart` with the exact tooltips `Lab: gathering`, `Crossroads: brew (both parts in the satchel)`, `Vodyanoy: give`, `Final book`, and a `FinaleDebug` helper (`prepareLab`, `prepareBrew`, `prepareGive`, `prepareFinal`); failure stays on the title with a debug message and leaves progress unchanged; existing jumps untouched
     - _Requirements: 13.1–13.7_
   - [ ] 12.2 Write a widget test: the four tooltips match exactly and the five existing jump keys still exist
     - _Requirements: 13.1–13.5, 14.6_
 
-- [ ] 13. Documentation and visual checks
+- [x] 13. Documentation and visual checks
   - [ ] 13.1 Update `devpost/build-log.md` in English with the decisions of this feature (feedback layer, shared ledger, quest keyed by guest id, picture slots, print by iframe, drawing rules, gauge numbers, Play again at the top)
     - _Requirements: 14.8_
   - [ ] 13.2 Check each code-drawn object at its largest size on a wide screen (cauldron, vial, spoon, glass, telescope view, gauge, seal) against the drawing rules; check the lab, brew and give step on phone portrait and landscape sizes; list the missing pictures and sound in the task notes
     - _Requirements: 11.8–11.9, 5.4, 12.8_
 
-- [ ] 14. Final checkpoint
+- [x] 14. Final checkpoint
   - Run `flutter analyze` (no errors) and the full test suite once; confirm `pubspec.yaml` has no new dependency; confirm no Cyrillic in the repository files of this feature; ask the user if anything is unclear.
     - _Requirements: 14.7–14.10, 12.2_
