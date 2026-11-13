@@ -16,6 +16,7 @@ import '../game/artifacts_state.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/finale/lab_exit.dart';
 import '../game/finale/lab_game.dart';
+import '../game/finale/telescope_game.dart';
 import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
 import '../game/lab_plans.dart';
@@ -24,8 +25,11 @@ import '../game/voice_service.dart';
 import '../game/yaga_kitchen.dart' show GatherResult;
 import '../game/yaga_trip.dart';
 import '../widgets/book_button.dart';
+import '../widgets/finale/draw_kit.dart' show softGlow;
 import '../widgets/finale/lab_items_layer.dart';
 import '../widgets/finale/progress_chip.dart';
+import '../widgets/finale/starlight_vial.dart';
+import '../widgets/finale/telescope_view.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/hut_inside_effects.dart' show coverPoint;
 import '../widgets/lab_life.dart';
@@ -97,6 +101,7 @@ class WizardLabScreen extends StatefulWidget {
     @visibleForTesting this.labGame,
     @visibleForTesting this.artifacts,
     @visibleForTesting this.progress,
+    @visibleForTesting this.journal,
   });
 
   /// Tests pass the config so nothing is read from the asset bundle.
@@ -111,6 +116,9 @@ class WizardLabScreen extends StatefulWidget {
   final LabGame? labGame;
   final ArtifactsState? artifacts;
   final FinaleProgress? progress;
+
+  /// Tests pass a journal for `magician_essence`; the app uses the shared one.
+  final JournalState? journal;
 
   @override
   State<WizardLabScreen> createState() => _WizardLabScreenState();
@@ -129,6 +137,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   late final AnimationController _intro; // mist and Wizard, once
   late final AnimationController _swirl; // mist swirl, looping
   late final AnimationController _panClock; // automatic look-around
+  late final AnimationController _glowPulse; // the telescope, 2 s a cycle
 
   WizardRoadConfig? _cfg;
   late final math.Random _random = widget.random ?? math.Random();
@@ -157,6 +166,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   bool _gathering = false; // the six items are on the shelves
   bool _askedOnce = false;
   Timer? _hintTimer;
+
+  // The telescope and the starlight vial.
+  TelescopeGame? _telescope;
+  bool _telescopeReady = false; // glowing and tappable
+  bool _viewOpen = false;
+  bool _vialFull = false;
+  bool _solvedHandled = false;
+  JournalState get _journal => widget.journal ?? JournalState.instance;
   ArtifactsState get _satchel => widget.artifacts ?? ArtifactsState.instance;
   FinaleProgress get _progress => widget.progress ?? FinaleProgress.instance;
 
@@ -173,6 +190,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     YagaTrip.instance.reset();
     _intro = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+    _glowPulse = AnimationController(
+        vsync: this, duration: const Duration(seconds: 2));
     _panClock = AnimationController(
         vsync: this, duration: const Duration(milliseconds: _panTotalMs))
       ..addListener(_panTick);
@@ -204,6 +223,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     _intro.dispose();
     _swirl.dispose();
     _panClock.dispose();
+    _glowPulse.dispose();
     _pos.dispose();
     // The ghost frames are big; the next screen does not need them.
     evictFrames(kGhostFrames);
@@ -343,10 +363,22 @@ class _WizardLabScreenState extends State<WizardLabScreen>
             ..restore(progress.lab));
       game.addListener(_gameChanged);
       _game = game;
+      _telescope ??= TelescopeGame(start: lab.telescopeStart);
       final collected = _satchel.isCollected(_partId) ||
           progress.labDone ||
           game.vialFilled;
-      if (collected || game.stage != LabStage.gathering) return;
+      if (collected) {
+        // The finished state: the vial stands full, nothing to gather.
+        _solvedHandled = true;
+        setState(() => _vialFull = true);
+        return;
+      }
+      if (game.stage == LabStage.telescope) {
+        // Back after the gathering: the telescope is waiting.
+        _setTelescopeReady(true);
+        return;
+      }
+      if (game.stage != LabStage.gathering) return;
       setState(() => _gathering = true);
       _armHint(lab);
       if (!_askedOnce) {
@@ -390,14 +422,59 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         } else {
           _hintTimer?.cancel();
           _hintTimer = null;
+          // The telescope glows only once the line is over.
           unawaited(_say('', _Key.wizardSpeaker,
-              wizard: true, text: lab.text('found_all')));
+                  wizard: true, text: lab.text('found_all'))
+              .then((_) => _setTelescopeReady(true)));
         }
       case GatherResult.wrong:
         _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
       case GatherResult.wrongAgain:
       case GatherResult.ignored:
         break;
+    }
+  }
+
+  void _setTelescopeReady(bool on) {
+    if (!_go || _vialFull) return;
+    setState(() => _telescopeReady = on);
+    if (on) {
+      _glowPulse.repeat();
+    } else {
+      _glowPulse.stop();
+    }
+  }
+
+  void _openTelescope() {
+    if (!_go || !_telescopeReady || _viewOpen || _vialFull) return;
+    _glowPulse.stop();
+    setState(() => _viewOpen = true);
+  }
+
+  void _closeTelescope() {
+    if (!_go) return;
+    setState(() => _viewOpen = false);
+    if (_telescopeReady && !_vialFull) _glowPulse.repeat();
+  }
+
+  /// The vial is full: the task, the satchel card and the Wizard's line, once.
+  void _starlightCaught() {
+    if (!_go || _solvedHandled) return;
+    _solvedHandled = true;
+    _game?.fillVial();
+    _glowPulse.stop();
+    setState(() {
+      _viewOpen = false;
+      _vialFull = true;
+      _telescopeReady = false;
+    });
+    _journal.complete('magician_essence');
+    _satchel.collect(_partId);
+    _progress.advance(FinalePhase.labDone);
+    final lab = _lab;
+    if (lab != null) {
+      unawaited(_say('', _Key.wizardSpeaker,
+          wizard: true, text: lab.text('starlight')));
     }
   }
 
@@ -505,6 +582,15 @@ class _WizardLabScreenState extends State<WizardLabScreen>
           if (started && _gathering && _game != null && _lab != null)
             _progressChip(_lab!, _game!),
           if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
+          if (_viewOpen && _telescope != null && _lab != null)
+            TelescopeView(
+              key: const Key('telescope_view'),
+              game: _telescope!,
+              stars: _lab!.stars,
+              vialLabel: _lab!.text('vial_label'),
+              onClose: _closeTelescope,
+              onSolved: _starlightCaught,
+            ),
           if (_askExit)
             ExitQuestion(
               question: _text('exit_question'),
@@ -570,6 +656,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                     size.width - 30, MediaQuery.of(context).padding.top + 27),
                 onResult: _taken,
               ),
+            if (started && _lab != null) _vial(_lab!, lab, size, a),
+            if (started && _lab != null) _telescopeZone(_lab!, lab, size, a),
             if (started && _lab != null) _doorZone(_lab!, lab, size, a),
           ]);
         },
@@ -602,6 +690,63 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         total: lab.required.length,
         visible: game.stage == LabStage.gathering,
       ),
+    );
+  }
+
+  /// The starlight vial on the table: empty until the telescope is solved.
+  Widget _vial(LabConfig lab, LabCfg cfgLab, Size size, Alignment a) {
+    final r = labRectOnScreen(
+        size, cfgLab.imageAspect, a, lab.vialRect, lab.picture);
+    return Positioned.fromRect(
+      rect: r,
+      child: IgnorePointer(
+        child: StarlightVial(
+          key: const Key('lab_vial'),
+          width: r.width,
+          height: r.height,
+          fill: _vialFull ? 1 : 0,
+        ),
+      ),
+    );
+  }
+
+  /// The telescope: a soft pulsing glow once the Wizard has asked for it, and
+  /// a tap zone (at least 44 x 44) that opens the close-up. Before that a tap
+  /// does nothing.
+  Widget _telescopeZone(LabConfig lab, LabCfg cfgLab, Size size, Alignment a) {
+    final r = labRectOnScreen(
+        size, cfgLab.imageAspect, a, lab.telescopeRect, lab.picture);
+    final glow = labRectOnScreen(
+        size, cfgLab.imageAspect, a, lab.telescopeGlow, lab.picture);
+    final zone = Rect.fromCenter(
+        center: r.center,
+        width: math.max(r.width, kMinHit),
+        height: math.max(r.height, kMinHit));
+    final glowing = _telescopeReady && !_viewOpen && !_vialFull;
+    return Positioned.fill(
+      child: Stack(children: [
+        if (glowing)
+          Positioned.fromRect(
+            rect: glow,
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _glowPulse,
+                builder: (_, __) => CustomPaint(
+                  key: const Key('lab_telescope_glow'),
+                  painter: _TelescopeGlow(_glowPulse.value),
+                ),
+              ),
+            ),
+          ),
+        Positioned.fromRect(
+          rect: zone,
+          child: GestureDetector(
+            key: const Key('lab_telescope_zone'),
+            behavior: HitTestBehavior.opaque,
+            onTap: _openTelescope,
+          ),
+        ),
+      ]),
     );
   }
 
@@ -753,4 +898,21 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       },
     );
   }
+}
+
+/// The soft violet-blue pulse around the telescope: additive, fades to
+/// nothing at its edge. [t] 0..1 is the position in the 2 s cycle.
+class _TelescopeGlow extends CustomPainter {
+  const _TelescopeGlow(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = 0.55 + 0.45 * math.sin(t * 2 * math.pi);
+    softGlow(canvas, size.center(Offset.zero), size.longestSide * 0.55,
+        const Color(0xFF9C8CFF).withOpacity(0.35 + 0.4 * k));
+  }
+
+  @override
+  bool shouldRepaint(_TelescopeGlow oldDelegate) => oldDelegate.t != t;
 }
