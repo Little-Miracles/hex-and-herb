@@ -69,7 +69,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add missing part plan and crossroads ticks`
     - _Requirements: 22.2, 22.3, 22.4, 22.5, 23.1, 23.2, 23.3, 23.5, 23.6, 23.7, 23.8_
 
-  - [ ] 1.8 Write property test for ticks and missing part in `test/game/crossroads_ticks_prop_test.dart`
+  - [x] 1.8 Write property test for ticks and missing part in `test/game/crossroads_ticks_prop_test.dart`
     - **Property 10: Crossroads ticks match the parts that were collected**
     - Add example cases: the four combinations of the two parts, and `signsToPulse` for each `MissingPart`
     - **Validates: Requirements 22.2, 22.3, 22.4, 22.5, 23.5, 23.6, 23.7, 26.5**
