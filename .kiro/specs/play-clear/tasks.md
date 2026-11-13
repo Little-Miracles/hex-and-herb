@@ -211,7 +211,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add goal line bar and play hud`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 22.1_
 
-  - [ ] 5.2 Create `PulseGlow` and `HandPointer` (`pulse_glow.dart`, `hand_pointer.dart`)
+  - [x] 5.2 Create `PulseGlow` and `HandPointer` (`pulse_glow.dart`, `hand_pointer.dart`)
     - `PulseGlow`: additive soft radial glow built on `softGlow`, takes one shared `Animation<double>` per screen, fades in and out within 300 ms, ignores pointers
     - `HandPointer`: code-drawn hand wrapped in `SlotArt` slot `hand_pointer`, moves to a target rect, hides within 300 ms on input, hit area never blocks the target
     - Widget tests: pulse starts within 300 ms, stops within 300 ms, an unusable thing has no pulse widget, hand follows the target and hides on input
