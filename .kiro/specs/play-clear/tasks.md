@@ -269,7 +269,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Rewrite hut screen for herb hunt`
     - _Requirements: 1.1, 1.2, 2.1, 2.2, 2.3, 3.1, 3.2, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 10.1, 10.2, 10.3, 10.4, 10.5, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.9, 16.1, 16.5, 16.6, 16.7_
 
-  - [ ] 8.3 Add the hut intro, the Herbarium trigger and the first-entry flag
+  - [x] 8.3 Add the hut intro, the Herbarium trigger and the first-entry flag
     - First entry at `herbHunt` (`introSeen` false): Baba Yaga bubble `hut_intro` split into pages of at most 2 sentences, book and hunt not yet started; when the bubble closes (✕, last page dismissed) open the book on the Herbarium page within 500 ms; closing the book or "Find them" starts the hunt within 500 ms, exactly once, and only then sets `introSeen`
     - Leaving or closing the app before the hunt starts keeps `introSeen` false, so the next entry repeats the intro
     - Re-entry with `introSeen` true starts the hunt within 500 ms with no bubble and no automatic book; if the book is already open its guard still lets the hunt start on the next close (flag, not the open result)

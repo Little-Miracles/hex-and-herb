@@ -115,6 +115,7 @@ class HutSteps extends ChangeNotifier {
   final Set<String> _penalised = <String>{};
   int _grind = 0;
   bool _rewards = false;
+  bool _introSeen = false;
 
   HutStep get step => _step;
   int get stepIndex => _step.index;
@@ -123,6 +124,16 @@ class HutSteps extends ChangeNotifier {
   int get grindSteps => _grind;
   bool get mortarOpen => _step == HutStep.mortar;
   bool get rewardsGiven => _rewards;
+
+  /// True once the herb hunt has started after Baba Yaga's intro. Leaving
+  /// before that keeps it false, so the next entry repeats the intro.
+  bool get introSeen => _introSeen;
+
+  void markIntroSeen() {
+    if (_introSeen) return;
+    _introSeen = true;
+    notifyListeners();
+  }
 
   /// Bundle [zoneId] was tapped (only counts while the step is herbHunt).
   BundleTap tapBundle(String zoneId) {
@@ -174,6 +185,7 @@ class HutSteps extends ChangeNotifier {
         'penalised': _penalised.toList()..sort(),
         'grind': _grind,
         'rewards': _rewards,
+        'introSeen': _introSeen,
       };
 
   /// Restores what [toJson] wrote. The old format (`gathered`, no `v`) becomes
@@ -202,6 +214,7 @@ class HutSteps extends ChangeNotifier {
     _penalised.clear();
     _grind = 0;
     _rewards = false;
+    _introSeen = false;
   }
 
   void _setDone({required bool rewards}) {
@@ -209,6 +222,7 @@ class HutSteps extends ChangeNotifier {
     _grind = cfg.grindSteps;
     _step = HutStep.done;
     _rewards = rewards;
+    _introSeen = true;
   }
 
   void _restoreNew(Map raw) {
@@ -236,5 +250,6 @@ class HutSteps extends ChangeNotifier {
     _step = step;
     _grind = step == HutStep.herbHunt ? 0 : grind;
     _rewards = step == HutStep.done && raw['rewards'] == true;
+    _introSeen = step != HutStep.herbHunt || raw['introSeen'] == true;
   }
 }

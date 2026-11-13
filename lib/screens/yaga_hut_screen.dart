@@ -18,6 +18,7 @@ import '../game/hut_hit.dart' show PictureMap;
 import '../game/hut_steps.dart';
 import '../game/kitchen_store.dart';
 import '../widgets/book_button.dart';
+import '../widgets/book_overlay.dart';
 import '../widgets/exit_question.dart';
 import '../widgets/fly_to_book.dart';
 import '../widgets/herb_motion.dart' show HerbGaps;
@@ -84,8 +85,11 @@ class _Flight {
 /// A bubble that is not the first apprentice line.
 class _Talk {
   _Talk(this.id, this.tag, this.speaker, this.anchorKey, this.text,
-      {this.autoCloseMs, this.showClose = true});
+      {this.autoCloseMs, this.showClose = true, this.onClosed});
   final int id;
+
+  /// Runs when the bubble is over (last page dismissed, timed out or closed).
+  final VoidCallback? onClosed;
 
   /// Bubbles with the same tag replace each other.
   final String tag;
@@ -144,6 +148,13 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   /// Touch: the right bundle that was tapped once and waits for a second tap.
   String? _armedZone;
 
+  /// The hunt starts after the intro (or at once when it was seen before).
+  bool _huntStarted = false;
+
+  /// The intro bubble is over and the hunt starts when the book closes.
+  bool _startWhenBookCloses = false;
+  bool _flowBegun = false;
+
   @override
   void initState() {
     super.initState();
@@ -162,6 +173,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _steps = widget.steps;
     if (widget.play != null) _play = widget.play!;
     _steps?.addListener(_stepsChanged);
+    BookOverlay.isOpenNotifier.addListener(_bookChanged);
     _prepare();
   }
 
@@ -195,9 +207,51 @@ class _YagaHutScreenState extends State<YagaHutScreen>
         _kitchen = kc;
         _steps = steps;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _beginFlow());
     } catch (_) {
       // Without the kitchen data the hut is only a room to look at.
     }
+  }
+
+  /// Entry: the first time Baba Yaga tells what to look for, then the book
+  /// opens on the Herbarium page; after that the hunt starts at once.
+  void _beginFlow() {
+    final steps = _steps;
+    final kc = _kitchen;
+    if (!mounted || _flowBegun || steps == null || kc == null) return;
+    _flowBegun = true;
+    if (steps.step != HutStep.herbHunt || steps.introSeen) {
+      _huntStarted = true;
+      return;
+    }
+    _say('intro', 'yaga', 'yaga_hut', kc.text('hut_intro'),
+        onClosed: _introClosed);
+  }
+
+  void _introClosed() {
+    if (!mounted || _huntStarted) return;
+    // A flag, not the result of open(): an open book still lets the hunt
+    // start on its next close.
+    _startWhenBookCloses = true;
+    BookOverlay.open(context, initialTab: BookTab.herbarium, findThem: true)
+        .ignore();
+  }
+
+  void _bookChanged() {
+    if (BookOverlay.isOpen || !_startWhenBookCloses) return;
+    _startWhenBookCloses = false;
+    _startHunt();
+  }
+
+  void _startHunt() {
+    if (!mounted || _huntStarted) return;
+    setState(() => _huntStarted = true);
+    _steps?.markIntroSeen();
+  }
+
+  /// The strip opens the Herbarium page; the hunt stays as it is.
+  void _openHerbarium() {
+    BookOverlay.open(context, initialTab: BookTab.herbarium).ignore();
   }
 
   void _stepsChanged() {
@@ -215,6 +269,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   @override
   void dispose() {
     _hintTimer?.cancel();
+    BookOverlay.isOpenNotifier.removeListener(_bookChanged);
     _steps?.removeListener(_stepsChanged);
     _glide.dispose();
     _breathe.dispose();
@@ -276,17 +331,21 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   // -- Talking and sounds -----------------------------------------------------
 
   void _say(String tag, String speaker, String anchorKey, String text,
-      {int? autoCloseMs, bool showClose = true}) {
+      {int? autoCloseMs, bool showClose = true, VoidCallback? onClosed}) {
     setState(() {
       _talks.removeWhere((t) => t.tag == tag);
       _talks.add(_Talk(++_serial, tag, speaker, anchorKey, text,
-          autoCloseMs: autoCloseMs, showClose: showClose));
+          autoCloseMs: autoCloseMs, showClose: showClose, onClosed: onClosed));
     });
   }
 
   void _talkDone(int id) {
     if (!mounted) return;
+    final closed = _talks.where((t) => t.id == id).toList();
     setState(() => _talks.removeWhere((t) => t.id == id));
+    for (final t in closed) {
+      t.onClosed?.call();
+    }
   }
 
   void _playSound(String key) {
@@ -302,7 +361,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   HuntZones _zones(YagaKitchenConfig kc) =>
       HuntZones(kc.hunt.zones, minHitPx: kc.hunt.minHitPx);
 
-  bool _hunting() => _steps?.step == HutStep.herbHunt;
+  bool _hunting() => _steps?.step == HutStep.herbHunt && _huntStarted;
 
   /// Mouse: the cat reacts while the pointer is over a bundle.
   void _hoverAt(Offset local) {
@@ -447,6 +506,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final map = _mapFor(size, kc);
     switch (steps.step) {
       case HutStep.herbHunt:
+        if (!_huntStarted) return null;
         final zones = _zones(kc);
         for (final z in kc.hunt.zones) {
           if (z.right && !steps.found.contains(z.id)) {
@@ -465,6 +525,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final kc = _kitchen;
     final steps = _steps;
     if (kc == null || steps == null || _askExit) return;
+    if (steps.step == HutStep.herbHunt && !_huntStarted) return;
     _say('idle', 'yaga', 'yaga_hut', kc.text('idle_${steps.step.name}'));
   }
 
@@ -726,6 +787,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
 
   Widget _strip(YagaKitchenConfig kc, HutSteps steps, YagaRoadConfig cfg) {
     return ItemStrip(
+      onTap: _openHerbarium,
       counterTemplate: kc.text('herbs_counter'),
       slots: [
         for (final id in kHerbariumHerbs)
