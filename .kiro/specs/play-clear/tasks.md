@@ -75,7 +75,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 22.2, 22.3, 22.4, 22.5, 23.5, 23.6, 23.7, 26.5**
     - Commit message: `Test crossroads ticks property`
 
-- [ ] 2. Hut, mortar, zone and lab pure logic
+- [x] 2. Hut, mortar, zone and lab pure logic
   - [x] 2.1 Create `HutSteps` and `HuntConfig` in `lib/game/hut_steps.dart`
     - `HutStep {herbHunt, mortar, done}`, `BundleTap` results, `tapBundle`, `grind`, `payDoneRewards` (idempotent), `toJson`, `restore(raw, baseTaskDone)` that never throws
     - Reuse `KitchenLedger` (once per id, score never below 0); right bundle pays 5 once; first decoy tap costs 1; foreign events are ignored; the step moves forward by one only
