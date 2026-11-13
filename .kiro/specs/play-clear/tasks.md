@@ -115,7 +115,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add MortarGame logic`
     - _Requirements: 14.4, 14.5, 14.9, 14.10, 14.11_
 
-  - [ ] 2.7 Write property test for mortar progress in `test/game/mortar_game_prop_test.dart`
+  - [x] 2.7 Write property test for mortar progress in `test/game/mortar_game_prop_test.dart`
     - **Property 6: Mortar progress is monotonic, capped and frozen at 100 percent**
     - 200 iterations; angle steps of either sign, lifts with partial circles, taps; a stroke under 330 degrees adds nothing; after 10 steps nothing changes
     - **Validates: Requirements 14.4, 14.5, 14.9, 14.10, 14.11**
