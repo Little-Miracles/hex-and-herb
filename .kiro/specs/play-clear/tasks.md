@@ -320,7 +320,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add hut done flow`
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 3.5_
 
-- [ ] 10. Laboratory
+- [x] 10. Laboratory
   - [x] 10.1 Create `TablePanel` (`lib/widgets/play/table_panel.dart`)
     - Close-up row of six items in order lemon, honey, olive oil, lime, flaxseed oil, maple syrup; four from `IngredientImage`, flaxseed oil bottle and maple syrup jar code-drawn with `draw_kit` and wrapped in `SlotArt` (`flaxseed_oil_bottle`, `maple_syrup_jar`), all at the same displayed size; each at least 44x44 and all six in one row without overlap from 390x844 to 1280x800
     - Taps use `TapCarry`-free direct taps (one tap takes the item); callbacks `onItemTap`; found items show as taken; Pulse on the three needed items that are not found, none on the decoys
@@ -351,7 +351,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Remove laboratory air sparkles`
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5_
 
-  - [ ] 10.5 Update and add laboratory tests
+  - [x] 10.5 Update and add laboratory tests
     - Update `lab_screen_test.dart`, `telescope_lab_test.dart` and `wizard_lab_test.dart` to the new table flow; remove tests that cover only removed code
     - New widget tests: goal line text at `table`, `telescope` and `done` against the data word for word at both sizes; saved `table` skips the greeting; ring tap fallback equals drag result; `LabExit` by step; decoy line shown with no close button; no non-interactive item that looks tappable
     - Commit message: `Test laboratory play flow`

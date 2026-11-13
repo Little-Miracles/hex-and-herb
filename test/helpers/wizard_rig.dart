@@ -12,6 +12,7 @@ import 'package:hex_and_herb/data/dialogue_service.dart';
 import 'package:hex_and_herb/data/story_data.dart';
 import 'package:hex_and_herb/data/wizard_road_config.dart';
 import 'package:hex_and_herb/game/audio_state.dart';
+import 'package:hex_and_herb/game/finale/finale_progress.dart';
 import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/road_sfx.dart';
@@ -98,6 +99,9 @@ Future<WizardRoadConfig> prepareWizard(WidgetTester tester,
     await StoryData.instance.load();
     await VoiceService.instance.load();
     await JournalState.instance.load();
+    // The laboratory saves its step in the shared progress; every test starts
+    // with a laboratory that was never visited.
+    await FinaleProgress.instance.reset();
   });
   await _adoptVoiceQueue(tester);
   VoiceService.instance.backend = voice ?? RecordingVoice();
