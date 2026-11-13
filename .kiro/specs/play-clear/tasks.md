@@ -85,7 +85,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add HutSteps state machine`
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 12.3, 12.4, 12.5, 13.6, 13.7, 13.8, 13.10, 16.5, 16.6, 16.7_
 
-  - [ ] 2.2 Write property test for forward-only hut steps in `test/game/hut_steps_prop_test.dart`
+  - [x] 2.2 Write property test for forward-only hut steps in `test/game/hut_steps_prop_test.dart`
     - **Property 1: Hut steps only move forward, one at a time**
     - Events: taps on the 7 zone ids and on unknown ids, `grind`, `restore` of random JSON; 200 iterations, sequences of 1 to 50 events; use `MemoryKitchenLedger`
     - **Validates: Requirements 6.1, 6.7, 6.8, 26.1**
