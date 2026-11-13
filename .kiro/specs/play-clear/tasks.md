@@ -253,7 +253,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add CatEyes widget`
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.9_
 
-- [ ] 8. Hut screen rewrite and old-code removal
+- [x] 8. Hut screen rewrite and old-code removal
   - [x] 8.1 Move `GuideLayout` and `chooseGuideSide` into `lib/game/hut_guide_layout.dart`
     - Pure move of the two items that have no `KitchenGame` dependency; update the imports of `yaga_hut_screen.dart` and the tests that use them; behaviour unchanged
     - Commit message: `Move hut guide layout`
@@ -285,7 +285,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Remove old hut gathering`
     - _Requirements: 16.1, 16.2, 16.3, 16.4_
 
-  - [ ] 8.5 Write hut widget tests in `test/screens/yaga_hut_play_test.dart`
+  - [x] 8.5 Write hut widget tests in `test/screens/yaga_hut_play_test.dart`
     - Goal line text at each hut step equals the data text word for word at 1280x800 and 390x844
     - First entry: bubble, then Herbarium, then hunt starts once; re-entry skips both; leaving before the hunt repeats the intro
     - Cat eyes states for right, decoy, found and off-bundle; touch two-tap rule and its reset; purr silent while sound is off

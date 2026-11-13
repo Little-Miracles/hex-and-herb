@@ -50,6 +50,7 @@ class YagaHutScreen extends StatefulWidget {
     @visibleForTesting this.steps,
     @visibleForTesting this.random,
     @visibleForTesting this.play,
+    @visibleForTesting this.onSound,
   });
 
   /// Tests pass the config so nothing is read from the asset bundle.
@@ -62,6 +63,9 @@ class YagaHutScreen extends StatefulWidget {
 
   /// Tests pass the shared play rules.
   final PlayClearConfig? play;
+
+  /// Tests hear which sound key was asked for (only while the sound is on).
+  final void Function(String key)? onSound;
 
   @override
   State<YagaHutScreen> createState() => _YagaHutScreenState();
@@ -352,7 +356,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final kc = _kitchen;
     final audio = _audio;
     final file = kc?.sounds[key];
-    if (audio == null || file == null) return;
+    if (audio == null || file == null || !audio.isSoundOn) return;
+    widget.onSound?.call(key);
     AudioService.instance.playOnce('assets/audio/$file.mp3', audio).ignore();
   }
 
