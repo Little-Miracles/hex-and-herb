@@ -13,6 +13,7 @@ import '../theme.dart';
 import 'book_open_sparkles.dart';
 import 'book_painter.dart';
 import 'artifacts_page.dart';
+import 'finale/recipes_tab.dart';
 import 'journal_page.dart';
 import 'top_bar.dart';
 import 'tr_text.dart';
@@ -303,8 +304,10 @@ class _RightPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (activeTab == _BookTab.recipes) {
-      // Empty tab, no error (7.7).
-      return const SizedBox.expand();
+      final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
+      // No recipe data: an empty tab, no error (7.7).
+      if (recipe == null) return const SizedBox.expand();
+      return RecipesTab(recipe: recipe, store: RecipeStore.instance);
     }
     if (activeTab == _BookTab.artifacts) {
       return const ArtifactsPage();
