@@ -8,7 +8,11 @@
       "items": [
         { "id": "book", "label": "Your book", "image": "assets/images/academy/book_closed.webp", "collected": true, "gather": false },
         { "id": "crossroads_spell", "label": "The Crossroads Spell", "image": "assets/images/items/spell_scroll.webp", "collected": false, "gather": true, "action": "spell_text" },
-        { "id": "candle", "label": "A candle", "image": "assets/images/items/candle.webp", "collected": false, "gather": true }
+        { "id": "candle", "label": "A candle", "image": "assets/images/items/candle.webp", "collected": false, "gather": true },
+        { "id": "herbal_base", "label": "Herbal base", "image": "assets/images/finale/herbal_base.webp", "collected": false, "gather": false },
+        { "id": "magician_part", "label": "The Magician's part", "image": "assets/images/finale/magician_part.webp", "collected": false, "gather": false },
+        { "id": "elixir", "label": "TODO: text from author", "image": "assets/images/finale/elixir.webp", "collected": false, "gather": false },
+        { "id": "flaxseed_oil_spoon", "label": "TODO: text from author", "image": "assets/images/finale/flaxseed_oil_spoon.webp", "collected": false, "gather": false }
       ]
     }
   ],
