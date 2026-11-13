@@ -91,7 +91,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 6.1, 6.7, 6.8, 26.1**
     - Commit message: `Test hut steps order property`
 
-  - [ ] 2.3 Write property test for the mortar opening rule in `test/game/hut_steps_prop_test.dart`
+  - [x] 2.3 Write property test for the mortar opening rule in `test/game/hut_steps_prop_test.dart`
     - **Property 2: The mortar opens exactly when three different right bundles are found**
     - 200 iterations; repeats of a found bundle never raise the count
     - **Validates: Requirements 6.5, 12.7, 14.12, 26.2**

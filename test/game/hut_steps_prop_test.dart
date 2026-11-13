@@ -9,6 +9,7 @@ import '../helpers/prop_test.dart';
 void main() {
   final cfg = HuntConfig.forTesting();
   final zoneIds = cfg.zones.map((z) => z.id).toList();
+  final rightIds = cfg.rightIds.toList();
 
   // A random thing that could sit in the save slot.
   Object? randomRaw(Gen gen) {
@@ -78,6 +79,37 @@ void main() {
         expect(steps.grindSteps, grindBefore);
       }
       index = steps.stepIndex;
+    }
+  }, iterations: 200);
+
+  // Feature: play-clear, Property 2: The mortar opens exactly when three
+  // different right bundles are found
+  // **Validates: Requirements 6.5, 12.7, 14.12, 26.2**
+  propTest('mortar is open iff three different right bundles are found',
+      (random) {
+    final gen = Gen(random);
+    final steps = HutSteps(cfg, MemoryKitchenLedger());
+    final seen = <String>{};
+    final count = gen.intInRange(1, 50);
+    for (var i = 0; i < count; i++) {
+      final id = gen.intInRange(0, 9) == 0
+          ? 'unknown_${gen.word()}'
+          : gen.pick(zoneIds);
+      final before = steps.found.length;
+      steps.tapBundle(id);
+      if (rightIds.contains(id)) seen.add(id);
+      expect(steps.found, seen);
+      expect(steps.mortarOpen, seen.length == 3);
+      if (seen.length == 3) {
+        expect(steps.step, HutStep.mortar);
+      } else {
+        expect(steps.step, HutStep.herbHunt);
+      }
+      // A repeat of a found bundle never raises the count.
+      if (rightIds.contains(id) && before == steps.found.length) {
+        expect(steps.tapBundle(id), isNot(BundleTap.found));
+        expect(steps.found.length, before);
+      }
     }
   }, iterations: 200);
 }
