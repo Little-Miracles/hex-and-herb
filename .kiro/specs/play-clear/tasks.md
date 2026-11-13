@@ -145,8 +145,8 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 17.2, 18.6, 18.7, 18.8, 18.9, 18.11, 26.3, 26.4**
     - Commit message: `Test lab steps property`
 
-- [ ] 3. Data files and loaders
-  - [ ] 3.1 Add the `hunt` block and texts to `assets/data/yaga_kitchen.json` and load them
+- [x] 3. Data files and loaders
+  - [x] 3.1 Add the `hunt` block and texts to `assets/data/yaga_kitchen.json` and load them
     - Add `hunt` exactly as in the design (7 zones with trimmed non-overlapping rects, `swayHerbIds`, `catEyes`, timings, points) and the new `texts` keys with the author's words copied from the requirements (`hut_intro`, `goal_herbHunt`, `goal_mortar`, `herb_found_*`, `decoy_*`, `mortar_start`, `done_bubble`, `base_ready`, `herbs_counter`, `find_them`, `herbarium_name_*`, `herbarium_hint_*`, `herbarium_bottom`, `herbarium_tab_label`)
     - `TODO: text from author` for `idle_herbHunt`, `idle_mortar`, `idle_done`, `slot_label_thyme`, `slot_label_marjoram`, `slot_label_rosemary`
     - Keep all old keys for now (removed in task 7.4); extend the `YagaKitchenConfig` loader with `HuntConfig.fromJson`
@@ -154,21 +154,21 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add hut hunt data`
     - _Requirements: 7.1, 7.5, 8.4, 8.5, 8.6, 8.7, 9.1, 9.2, 11.9, 12.3, 13.1, 13.2, 13.3, 13.4, 14.8, 15.2, 15.4, 20.1, 20.2, 20.3, 25.5, 26.10_
 
-  - [ ] 3.2 Add `table` block and texts to `assets/data/finale_lab.json` and load them
+  - [x] 3.2 Add `table` block and texts to `assets/data/finale_lab.json` and load them
     - `table` (order, glide times, min item px) and `texts`: `table_ask`, `goal_table`, `goal_telescope`, new `starlight` line, all copied from the requirements; `TODO: text from author` for `idle_table`, `idle_telescope`, `idle_done`
     - Keep the existing decoy lines for olive oil, lime and maple syrup (they are author-supplied); do not mark them TODO
     - Extend the lab config loader; add a data test that reads the six items in the required order and the exact texts
     - Commit message: `Add laboratory table data`
     - _Requirements: 17.3, 17.5, 18.1, 18.8, 19.2, 19.7, 20.2, 20.3, 25.5_
 
-  - [ ] 3.3 Update `finale_quest.json` and add goal lines to `finale_brew.json`
+  - [x] 3.3 Update `finale_quest.json` and add goal lines to `finale_brew.json`
     - `finale_quest.json`: new `need_magician` and `need_herbs` wording, new `need_both`, `goal_ticks` ("Bring ☐ Baba Yaga's herbs and ☐ the Wizard's starlight."), `idle_brew` as `TODO: text from author`
     - `finale_brew.json` `texts`: the five brew goal lines (warm, herbs, stir, starlight, give) word for word from Requirement 24
     - Update loaders and the existing tests that read the old `need_magician` text; add a data test for the exact strings
     - Commit message: `Add crossroads and brew goal texts`
     - _Requirements: 22.1, 23.1, 23.2, 23.3, 24.2, 24.3, 24.4, 24.5, 24.6, 20.2_
 
-  - [ ] 3.4 Create `assets/data/play_clear.json` and its loader, add the text round-trip property
+  - [x] 3.4 Create `assets/data/play_clear.json` and its loader, add the text round-trip property
     - Shape from the design: `idleMs`, `pulse`, `hand`, `goalLine`, `signPulseMaxMs`, `texts.goal_done` ("Done! Go back to the crossroads."); add `PlayClearConfig` with `load()` and `fromJson`
     - Add Property 12 to `test/data/play_texts_prop_test.dart`
     - **Property 12: Texts round-trip through the data file**
@@ -176,7 +176,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add play clear data and text property`
     - _Requirements: 1.4, 3.1, 4.1, 20.1, 20.4, 20.5, 25.5_
 
-  - [ ] 3.5 Add picture slots and the journal award text
+  - [x] 3.5 Add picture slots and the journal award text
     - `assets/data/finale_slots.json`: slots `mortar` (`assets/images/finale/mortar.webp`), `pestle`, `pouch`, `flaxseed_oil_bottle`, `maple_syrup_jar`, `hand_pointer` (paths `assets/images/finale/<slot>.webp`); no picture files are added, the code drawing shows until the author supplies them
     - `journal.json`: `yaga_base` gets `"award_text": "Herbal base ready"`; `JournalEntryDef.awardText` optional; `JournalState.complete` passes `awardText ?? text` to the `PointsAward`
     - Check `assets/images/finale/` is listed in `pubspec.yaml`
@@ -184,14 +184,14 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add finale slots and journal award text`
     - _Requirements: 14.13, 14.14, 15.4, 18.3, 25.10_
 
-  - [ ] 3.6 Reference `purr.mp3` and `grind.mp3` and keep them silent while missing
+  - [x] 3.6 Reference `purr.mp3` and `grind.mp3` and keep them silent while missing
     - Add the two sound ids to the audio service and the sound data, pointing at `assets/audio/purr.mp3` and `assets/audio/grind.mp3`; do not create or generate the files
     - A missing file or sound off plays nothing and throws nothing; the chime reuses `academy_chimes`
     - Test: playing each sound with the file missing and with sound off does not throw and plays nothing
     - Commit message: `Reference purr and grind sounds`
     - _Requirements: 11.8, 11.10, 12.1, 25.8_
 
-  - [ ] 3.7 Add data guard tests in `test/data/play_clear_guards_test.dart`
+  - [x] 3.7 Add data guard tests in `test/data/play_clear_guards_test.dart`
     - Exactly the keys that must be `TODO: text from author` (Requirement 20.3) hold the marker, no other text does
     - No Cyrillic (U+0400 to U+04FF) in `lib`, `assets/data`, `test` and `.kiro`
     - `lib/game/hut_steps.dart`, `mortar_game.dart`, `idle_hint.dart`, `tap_carry.dart`, `goal_line.dart` and `lab_steps.dart` import no `material.dart`, `widgets.dart` or `painting.dart`
@@ -199,7 +199,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add play clear data guards`
     - _Requirements: 6.10, 14.14, 17.1, 20.2, 20.3, 20.6_
 
-- [ ] 4. Checkpoint - logic and data
+- [x] 4. Checkpoint - logic and data
   - Run `flutter analyze` only. Ask the user if questions arise.
 
 - [ ] 5. Shared widgets in `lib/widgets/play/`
