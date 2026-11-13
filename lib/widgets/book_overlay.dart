@@ -1,7 +1,10 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/academy_prefs.dart';
+import '../data/finale_config.dart';
 import '../data/academy_texts.dart';
 import '../data/recipe_data.dart';
 import '../data/story_data.dart';
@@ -13,6 +16,8 @@ import '../theme.dart';
 import 'book_open_sparkles.dart';
 import 'book_painter.dart';
 import 'artifacts_page.dart';
+import 'finale/print_page.dart';
+import 'finale/print_service.dart';
 import 'finale/recipes_tab.dart';
 import 'journal_page.dart';
 import 'top_bar.dart';
@@ -40,7 +45,17 @@ class BookOverlay {
   /// fade (7.1). No-op when one is already open (9.6). Closing the overlay
   /// (via ✕) always persists the completed flag (best-effort). The Continue
   /// button lives on the Academy page, not here (Bugfix Fix 3/4).
-  static Future<void> open(BuildContext context) async {
+  ///
+  /// [initialTab] picks the tab shown first (Tonight by default). With
+  /// [finale] the finished book is shown: the Print / Save as PDF button
+  /// appears (once the guest's task is done). [onClosed] runs after the book
+  /// has closed.
+  static Future<void> open(
+    BuildContext context, {
+    BookTab initialTab = BookTab.tonight,
+    bool finale = false,
+    VoidCallback? onClosed,
+  }) async {
     if (isOpen) return; // 9.6 guard
     isOpen = true;
     isOpenNotifier.value = true;
@@ -54,6 +69,13 @@ class BookOverlay {
       StoryData.instance.load(),
       JournalState.instance.load(),
     ]);
+    // The print button's words come from data; without them there is no button.
+    BrewConfig? brew;
+    if (finale) {
+      try {
+        brew = await BrewConfig.load('vodyanoy');
+      } catch (_) {/* no print button */}
+    }
     if (!context.mounted) {
       isOpen = false;
       isOpenNotifier.value = false;
@@ -73,7 +95,11 @@ class BookOverlay {
         );
       },
       pageBuilder: (dialogContext, animation, secondary) {
-        return const _BookOverlayPage();
+        return _BookOverlayPage(
+          initialTab: initialTab,
+          printLabel: brew?.text('print_button'),
+          printUnavailable: brew?.text('print_unavailable'),
+        );
       },
     ).whenComplete(() {
       isOpen = false;
@@ -82,6 +108,7 @@ class BookOverlay {
       // (best-effort, idempotent). Closing the book earlier does not finish
       // the Academy.
       if (StoreroomState.instance.canContinue) AcademyPrefs.markCompleted();
+      onClosed?.call();
     });
   }
 
@@ -105,17 +132,79 @@ class BookOverlay {
 /// layered on top so the globe + sound toggle stay visible and tappable while
 /// the book is open.
 class _BookOverlayPage extends StatefulWidget {
-  const _BookOverlayPage();
+  const _BookOverlayPage({
+    this.initialTab = BookTab.tonight,
+    this.printLabel,
+    this.printUnavailable,
+  });
+
+  final BookTab initialTab;
+
+  /// The Print / Save as PDF label and the "not available" message; null when
+  /// this is not the finished book.
+  final String? printLabel;
+  final String? printUnavailable;
 
   @override
   State<_BookOverlayPage> createState() => _BookOverlayPageState();
 }
 
-enum _BookTab { tonight, artifacts, recipes }
+enum BookTab { tonight, artifacts, recipes }
+
+/// Keys of the print button and its message (for tests).
+const Key kBookPrintButtonKey = Key('book_print_button');
+const Key kBookPrintMessageKey = Key('book_print_message');
 
 class _BookOverlayPageState extends State<_BookOverlayPage> {
-  // Tonight is the active tab when the overlay opens (7.4).
-  _BookTab _active = _BookTab.tonight;
+  // Tonight is the active tab unless the caller asks for another (7.4).
+  late BookTab _active = widget.initialTab;
+  bool _printMessage = false;
+  Timer? _messageTimer;
+
+  @override
+  void dispose() {
+    _messageTimer?.cancel();
+    super.dispose();
+  }
+
+  /// The print button shows once the guest's task is done.
+  bool get _printVisible =>
+      widget.printLabel != null &&
+      (JournalState.instance.entry('guest_vodyanoy')?.done ?? false) &&
+      _active != BookTab.artifacts;
+
+  Future<void> _print() async {
+    var ok = false;
+    try {
+      final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
+      final journal = JournalState.instance;
+      if (recipe != null) {
+        ok = await PrintService.print(buildPrintHtml(
+          cardParagraphs: splitCardParagraphs(recipe.card),
+          entries: [
+            for (final e in journal.entries)
+              PrintEntry(
+                text: e.text,
+                points: e.points,
+                done: e.done,
+                penalty: e.penalty,
+              ),
+          ],
+          scoreLabel: journal.scoreLabel,
+          score: journal.score,
+        ));
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (ok || !mounted) return;
+    // The book stays open on the same tab; only a message appears.
+    setState(() => _printMessage = true);
+    _messageTimer?.cancel();
+    _messageTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _printMessage = false);
+    });
+  }
 
   // The one-shot magic burst shown from the book centre on open (Bugfix 2.4).
   bool _showSparkles = true;
@@ -150,7 +239,32 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
                   activeTab: _active,
                   onSelectTab: (tab) => setState(() => _active = tab),
                   onClose: () => Navigator.of(context).maybePop(),
+                  printLabel: _printVisible ? widget.printLabel : null,
+                  onPrint: _print,
                 ),
+                if (_printMessage && widget.printUnavailable != null)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 12,
+                    child: Container(
+                      key: kBookPrintMessageKey,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: HexColors.nearBlack.withOpacity(0.92),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: HexColors.silver),
+                      ),
+                      child: Text(
+                        widget.printUnavailable!,
+                        textAlign: TextAlign.center,
+                        style: HexColors.inkText(
+                          fontSize: 16,
+                          color: HexColors.silver,
+                        ),
+                      ),
+                    ),
+                  ),
                 // One-shot magic burst from the book centre (Fix 2).
                 if (_showSparkles)
                   Positioned.fill(
@@ -184,11 +298,17 @@ class _OpenBook extends StatelessWidget {
     required this.activeTab,
     required this.onSelectTab,
     required this.onClose,
+    this.printLabel,
+    this.onPrint,
   });
 
-  final _BookTab activeTab;
-  final ValueChanged<_BookTab> onSelectTab;
+  final BookTab activeTab;
+  final ValueChanged<BookTab> onSelectTab;
   final VoidCallback onClose;
+
+  /// The print button's label, or null when the button is hidden.
+  final String? printLabel;
+  final VoidCallback? onPrint;
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +356,7 @@ class _OpenBook extends StatelessWidget {
               rect: rightPage,
               child: _RightPage(
                 activeTab: activeTab,
-                onNext: () => onSelectTab(_BookTab.artifacts),
+                onNext: () => onSelectTab(BookTab.artifacts),
               ),
             ),
 
@@ -253,25 +373,25 @@ class _OpenBook extends StatelessWidget {
                   _RibbonTab(
                     label: 'Tonight',
                     color: HexColors.deepPurple,
-                    selected: activeTab == _BookTab.tonight,
+                    selected: activeTab == BookTab.tonight,
                     maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(_BookTab.tonight),
+                    onTap: () => onSelectTab(BookTab.tonight),
                   ),
                   const SizedBox(width: 12),
                   _RibbonTab(
                     label: 'Artifacts',
                     color: const Color(0xFF5A3C20),
-                    selected: activeTab == _BookTab.artifacts,
+                    selected: activeTab == BookTab.artifacts,
                     maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(_BookTab.artifacts),
+                    onTap: () => onSelectTab(BookTab.artifacts),
                   ),
                   const SizedBox(width: 12),
                   _RibbonTab(
                     label: 'Recipes',
                     color: HexColors.nearBlack,
-                    selected: activeTab == _BookTab.recipes,
+                    selected: activeTab == BookTab.recipes,
                     maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(_BookTab.recipes),
+                    onTap: () => onSelectTab(BookTab.recipes),
                   ),
                 ],
               ),
@@ -283,6 +403,13 @@ class _OpenBook extends StatelessWidget {
               right: 6,
               child: _CloseButton(onTap: onClose),
             ),
+            // ── Print / Save as PDF, left of the close control ────────────
+            if (printLabel != null)
+              Positioned(
+                top: 6,
+                right: 6 + 44 + 8,
+                child: _PrintButton(label: printLabel!, onTap: onPrint),
+              ),
           ],
         );
       },
@@ -295,7 +422,7 @@ class _OpenBook extends StatelessWidget {
 class _RightPage extends StatelessWidget {
   const _RightPage({required this.activeTab, required this.onNext});
 
-  final _BookTab activeTab;
+  final BookTab activeTab;
 
   /// Turns to the Artifacts page (the arrow on the first page while the Academy
   /// asks the player to gather things).
@@ -303,13 +430,13 @@ class _RightPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (activeTab == _BookTab.recipes) {
+    if (activeTab == BookTab.recipes) {
       final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
       // No recipe data: an empty tab, no error (7.7).
       if (recipe == null) return const SizedBox.expand();
       return RecipesTab(recipe: recipe, store: RecipeStore.instance);
     }
-    if (activeTab == _BookTab.artifacts) {
+    if (activeTab == BookTab.artifacts) {
       return const ArtifactsPage();
     }
 
@@ -432,6 +559,47 @@ class _RibbonClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// The Print / Save as PDF button: a dark pill, at least 44×44.
+class _PrintButton extends StatelessWidget {
+  const _PrintButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: kBookPrintButtonKey,
+      color: HexColors.nearBlack,
+      shape: const StadiumBorder(
+        side: BorderSide(color: HexColors.silver, width: 1.5),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: HexColors.inkText(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: HexColors.silver,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A round close control with at least a 44×44 tap target: a dark circle with
