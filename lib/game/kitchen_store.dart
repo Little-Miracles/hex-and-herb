@@ -87,4 +87,13 @@ class KitchenStore {
     _game = null;
     _ticked = 0;
   }
+
+  /// Play again: forgets the session game and removes the saved copy.
+  Future<void> reset() async {
+    forget();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(prefsKey);
+    } catch (_) {/* best effort */}
+  }
 }

@@ -220,6 +220,32 @@ class ArtifactsState extends ChangeNotifier {
     _save();
   }
 
+  /// Forgets what was collected and consumed (Play again). The saved copy is
+  /// removed and the data file is read again; a state built from ready items
+  /// (tests) just un-collects them.
+  Future<void> reset() async {
+    gatherMode = false;
+    if (_persist) {
+      _containers = [];
+      _bigArtifacts = [];
+      _loaded = false;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(prefsKey);
+      } catch (_) {/* best effort */}
+      await load();
+    } else {
+      for (final item in items) {
+        item.collected = false;
+        item.consumed = false;
+      }
+      for (final b in _bigArtifacts) {
+        b.collected = false;
+      }
+    }
+    notifyListeners();
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     try {

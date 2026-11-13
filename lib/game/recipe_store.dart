@@ -49,6 +49,21 @@ class RecipeStore extends ChangeNotifier {
     _save();
   }
 
+  /// Forgets every known recipe and tick (Play again) and removes the saved
+  /// copy.
+  Future<void> reset() async {
+    _known.clear();
+    _ticked.clear();
+    if (_persist) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(prefsKey);
+      } catch (_) {/* best effort */}
+    }
+    _loaded = false;
+    await load();
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     if (_persist) {

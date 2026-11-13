@@ -10,6 +10,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/finale_config.dart';
 import '../data/guest_data.dart';
 import '../data/guest_layout.dart';
+import '../data/progress_reset.dart';
 import '../data/recipe_data.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
@@ -46,6 +47,7 @@ import '../widgets/cover_frames.dart';
 import '../widgets/crossroads_props.dart';
 import '../widgets/dialogue_label.dart';
 import '../widgets/finale/brew_layer.dart';
+import '../widgets/finale/dawn_overlay.dart';
 import '../widgets/finale/give_layer.dart';
 import '../widgets/guest_effects.dart';
 import '../widgets/guest_stage.dart';
@@ -84,6 +86,7 @@ class CrossroadsScreen extends StatefulWidget {
       @visibleForTesting this.startUnlocked = false,
       @visibleForTesting this.frameProbe,
       this.onFinale,
+      this.openFinaleBook = false,
       @visibleForTesting this.quest,
       @visibleForTesting this.brewConfig,
       @visibleForTesting this.journal,
@@ -105,6 +108,10 @@ class CrossroadsScreen extends StatefulWidget {
   /// Called after the Dragon's dawn line, when the elixir was given. The
   /// finished book is opened from here.
   final VoidCallback? onFinale;
+
+  /// Open the finished book at once (the "Final book" debug jump); the
+  /// crossroads goes to dawn when it closes.
+  final bool openFinaleBook;
 
   /// Tests pass the quest, the brew data, the journal, the satchel and the
   /// finale progress; the app reads the shared ones.
@@ -181,6 +188,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   bool _elixirTapped = false;
   bool _hintShown = false;
   bool _tooHotShown = false;
+  // The ending: the finished book closed, the stage is empty, it is dawn.
+  bool _dawn = false;
+  bool _playingAgain = false;
+  late final AnimationController _dawnFade; // tint and button, 1.5 s
+  late final Animation<double> _dawnButton; // the button shows in 0.6 s
   int _hintSerial = 0;
 
   JournalState get _journal => widget.journal ?? JournalState.instance;
@@ -203,6 +215,14 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _focus = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
+    );
+    _dawnFade = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    _dawnButton = CurvedAnimation(
+      parent: _dawnFade,
+      curve: const Interval(0.0, 0.4, curve: Curves.easeOut),
     );
     _pulse = AnimationController(
       vsync: this,
@@ -249,7 +269,12 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     }
     // Resume the brew or the give step after a reload (nothing happens when
     // the player carries nothing of it).
-    if (_go) await _finaleStep();
+    if (_go && widget.openFinaleBook) {
+      await _ensureFinale();
+      if (_go) _openFinaleBook();
+    } else if (_go) {
+      await _finaleStep();
+    }
   }
 
   /// The choice is open: signs sway and the clips load quietly.
@@ -483,6 +508,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _give?.dispose();
     _zoom.dispose();
     _focus.dispose();
+    _dawnFade.dispose();
     _pulse.dispose();
     _glow.dispose();
     _mistFade.dispose();
@@ -697,7 +723,44 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _finale.advance(FinalePhase.finale);
     await _wait(500);
     if (!_go) return;
-    widget.onFinale?.call();
+    (widget.onFinale ?? _openFinaleBook)();
+  }
+
+  /// The finished book opens on the Recipes tab by itself; closing it brings
+  /// the dawn.
+  void _openFinaleBook() {
+    if (!mounted) return;
+    BookOverlay.open(
+      context,
+      initialTab: BookTab.recipes,
+      finale: true,
+      onClosed: _enterDawn,
+    );
+  }
+
+  /// The empty stage with a warm tint and the Play again button.
+  void _enterDawn() {
+    if (!mounted || _dawn) return;
+    for (final b in _bubbles) {
+      if (!b.done.isCompleted) b.done.complete();
+    }
+    setState(() {
+      _bubbles.clear();
+      _dawn = true;
+    });
+    _dawnFade.forward();
+  }
+
+  /// Play again: forget everything, then the title screen. A failure while
+  /// forgetting never stops the player (nothing is shown).
+  Future<void> _playAgain() async {
+    if (_playingAgain) return;
+    _playingAgain = true;
+    try {
+      await resetAll();
+    } catch (_) {/* the title opens anyway */}
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
   }
 
   // ── The story: scene 4 (the rules) and scene 5 (the first guest) ──────────
@@ -1097,7 +1160,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                             ),
                           ),
                           child: Offstage(
-                            offstage: _hideOverlays,
+                            offstage: _hideOverlays || _dawn,
                             child: Stack(
                               children: [
                                 // Glows first: they lie under the signposts.
@@ -1112,7 +1175,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                           ),
                         ),
                         // Vodyanoy: the window, the flight and the waiting place.
-                        if (scene.windows[layout] != null &&
+                        if (!_dawn &&
+                            scene.windows[layout] != null &&
                             scene.item(layout, 'guest_wait') != null)
                           Positioned.fill(
                             child: Offstage(
@@ -1135,7 +1199,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                   ),
                   // Ambient life: only once the story is over and the screen
                   // is at rest; gone during clips and while the book is open.
-                  if (_ambientReady)
+                  if (_ambientReady && !_dawn)
                     Positioned.fill(
                       child: ValueListenableBuilder<bool>(
                         valueListenable: BookOverlay.isOpenNotifier,
@@ -1151,7 +1215,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         ),
                       ),
                     ),
-                  if (_brewCfg != null &&
+                  if (!_dawn &&
+                      _brewCfg != null &&
                       _warm != null &&
                       _brew != null &&
                       scene.characters['dragon'] != null &&
@@ -1177,7 +1242,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         ),
                       ),
                     ),
-                  if (_giveShown &&
+                  if (!_dawn &&
+                      _giveShown &&
                       _give != null &&
                       _brewCfg != null &&
                       scene.windows[layout] != null)
@@ -1264,6 +1330,13 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         final c = _flyDone;
                         if (c != null && !c.isCompleted) c.complete();
                       },
+                    ),
+                  if (_dawn) Positioned.fill(child: DawnOverlay(opacity: _dawnFade)),
+                  if (_dawn)
+                    PlayAgainButton(
+                      label: _brewCfg?.text('play_again') ?? kMissingText,
+                      opacity: _dawnButton,
+                      onTap: _playAgain,
                     ),
                   // Shared top bar: globe + sound (left), book (right).
                   TopBar(
