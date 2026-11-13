@@ -300,5 +300,5 @@ class _VesselGlow extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_VesselGlow old) => false;
+  bool shouldRepaint(_VesselGlow oldDelegate) => false;
 }
