@@ -5,6 +5,19 @@ import '../theme.dart';
 import 'score_counter.dart';
 import 'top_bar.dart';
 
+/// The one-line text of an award: the sign (`+`, or the minus sign U+2212),
+/// the absolute number, " · " and the reason, for example
+/// `+5 · Herb found: Thyme` or `−1 · Not this one: Dill`. A new task reads
+/// `New task: <text>`. Pure, so tests can check it.
+String signedText(PointsAward award, {String newTaskPrefix = 'New task:'}) {
+  if (award.kind == AwardKind.newTask) {
+    return '$newTaskPrefix ${award.text}'.trim();
+  }
+  final n = award.shown;
+  final number = n < 0 ? '\u2212${-n}' : '+$n';
+  return award.text.isEmpty ? number : '$number \u00B7 ${award.text}';
+}
+
 /// Shows a big golden "+10" (etc.) whenever the journal awards points. It
 /// floats up from the centre-top of the screen, then flies to the score
 /// counter in the top bar. It lives in the root overlay, so it sits above the
@@ -42,7 +55,13 @@ class _PointsFloatState extends State<PointsFloat> {
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => PointsRise(
-        points: award.points,
+        points: award.shown,
+        reason: award.kind == AwardKind.newTask
+            ? signedText(award,
+                newTaskPrefix: JournalState.instance.newTaskPrefix)
+            : award.text,
+        semantics: signedText(award,
+            newTaskPrefix: JournalState.instance.newTaskPrefix),
         onDone: () {
           entry.remove();
           entry.dispose();
@@ -59,10 +78,25 @@ class _PointsFloatState extends State<PointsFloat> {
 /// The floating number itself: starts centre-top just below the top bar, rises
 /// and pops, then flies to the score counter and shrinks into it.
 class PointsRise extends StatefulWidget {
-  const PointsRise({super.key, required this.points, required this.onDone});
+  const PointsRise({
+    super.key,
+    required this.points,
+    required this.onDone,
+    this.reason = '',
+    this.semantics,
+  });
 
   final int points;
+
+  /// Why the points came or went; shown under the number.
+  final String reason;
+  final String? semantics;
   final VoidCallback onDone;
+
+  static const Key reasonKey = Key('points_reason');
+
+  /// How long the float stays on screen.
+  static const Duration duration = Duration(seconds: 2);
 
   /// Share of the time the number rises before it starts to fly.
   static const double riseEnd = 0.5;
@@ -74,11 +108,17 @@ class PointsRise extends StatefulWidget {
   State<PointsRise> createState() => _PointsRiseState();
 }
 
+const List<Shadow> _shadows = [
+  Shadow(color: Colors.black, blurRadius: 10),
+  Shadow(color: Colors.black, blurRadius: 3),
+  Shadow(color: Colors.black, offset: Offset(2, 2)),
+];
+
 class _PointsRiseState extends State<PointsRise>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: PointsRise.duration,
   )
     ..addListener(_watch)
     ..forward().whenComplete(_finish);
@@ -144,26 +184,49 @@ class _PointsRiseState extends State<PointsRise>
                   opacity: opacity,
                   child: Transform.scale(
                     scale: scale,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Text(
-                        widget.points > 0
-                            ? '+${widget.points}'
-                            : widget.points < 0
-                                ? '-${-widget.points}'
-                                : '+',
-                        style: HexColors.inkText(
-                          fontSize: 56,
-                          fontWeight: FontWeight.w900,
-                          color: widget.points < 0
-                              ? const Color(0xFFFF6B6B)
-                              : HexColors.goldenGlow,
-                        ).copyWith(
-                          decoration: TextDecoration.none,
-                          shadows: const [
-                            Shadow(color: Colors.black, blurRadius: 10),
-                            Shadow(color: Colors.black, blurRadius: 3),
-                            Shadow(color: Colors.black, offset: Offset(2, 2)),
+                    child: Semantics(
+                      label: widget.semantics,
+                      excludeSemantics: widget.semantics != null,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.points > 0
+                                  ? '+${widget.points}'
+                                  : widget.points < 0
+                                      ? '-${-widget.points}'
+                                      : '+',
+                              style: HexColors.inkText(
+                                fontSize: 56,
+                                fontWeight: FontWeight.w900,
+                                color: widget.points < 0
+                                    ? const Color(0xFFFF6B6B)
+                                    : HexColors.goldenGlow,
+                              ).copyWith(
+                                decoration: TextDecoration.none,
+                                shadows: _shadows,
+                              ),
+                            ),
+                            if (widget.reason.isNotEmpty)
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxWidth: mq.size.width * 0.8),
+                                child: Text(
+                                  widget.reason,
+                                  key: PointsRise.reasonKey,
+                                  textAlign: TextAlign.center,
+                                  style: HexColors.inkText(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: HexColors.silver,
+                                  ).copyWith(
+                                    decoration: TextDecoration.none,
+                                    shadows: _shadows,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
