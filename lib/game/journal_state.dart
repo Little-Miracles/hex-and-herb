@@ -38,10 +38,15 @@ class JournalEntryDef {
 
 /// An entry that is in the player's journal.
 class JournalEntry {
-  JournalEntry(this.def, {this.done = false, this.points = 0});
+  JournalEntry(this.def,
+      {this.done = false, this.points = 0, this.penalty = false});
 
   final JournalEntryDef def;
   bool done;
+
+  /// True for an event that took points away (also when the score was
+  /// already 0 and nothing was really taken).
+  final bool penalty;
 
   /// Points this entry earned (0 while it is an open task).
   int points;
@@ -49,13 +54,33 @@ class JournalEntry {
   String get text => done ? (def.doneText ?? def.text) : def.text;
 }
 
-/// "+10" floating near the book button. [points] 0 shows a plain "+" (a new
-/// task was added); a negative value shows "-N" (points taken away).
+/// What an award announces.
+enum AwardKind { points, newTask, taskDone }
+
+/// "+10" floating near the book button. [points] is what really changed the
+/// score; a negative value is points taken away. [shown] is what the player
+/// is told: the same number, except for a penalty the score could not pay in
+/// full (the score stops at 0). [text] is the reason the event was recorded
+/// with. The old two-argument form still works.
 @immutable
 class PointsAward {
-  const PointsAward(this.serial, this.points);
+  const PointsAward(this.serial, this.points,
+      {this.text = '', this.kind = AwardKind.points, int? shown})
+      : shown = shown ?? points;
   final int serial;
   final int points;
+  final int shown;
+  final String text;
+  final AwardKind kind;
+}
+
+/// A task that was just completed (the banner listens to this).
+@immutable
+class TaskDone {
+  const TaskDone(this.serial, this.id, this.text);
+  final int serial;
+  final String id;
+  final String text;
 }
 
 /// The journal on the Tonight page: entries appear as the player progresses,
@@ -87,6 +112,16 @@ class JournalState extends ChangeNotifier
   /// Set whenever points are earned; the book button shows a floating "+N".
   final ValueNotifier<PointsAward?> lastAward = ValueNotifier<PointsAward?>(null);
 
+  /// Set whenever a task is completed (also a task worth 0 points).
+  final ValueNotifier<TaskDone?> lastCompleted = ValueNotifier<TaskDone?>(null);
+
+  String _completedPrefix = 'Task completed:';
+  String _newTaskPrefix = 'New task:';
+
+  /// "Task completed:" and "New task:" from `journal.json`.
+  String get taskCompletedPrefix => _completedPrefix;
+  String get newTaskPrefix => _newTaskPrefix;
+
   bool get loaded => _loaded;
   String get scoreLabel => _scoreLabel;
   @override
@@ -109,7 +144,10 @@ class JournalState extends ChangeNotifier
     if (def == null || has(id)) return false;
     _entries.add(JournalEntry(def));
     _changed();
-    if (announce) lastAward.value = PointsAward(++_serial, 0);
+    if (announce) {
+      lastAward.value = PointsAward(++_serial, 0,
+          text: def.text, kind: AwardKind.newTask);
+    }
     return true;
   }
 
@@ -129,7 +167,11 @@ class JournalState extends ChangeNotifier
     e.points = earned;
     _score += earned;
     _changed();
-    if (earned > 0) lastAward.value = PointsAward(++_serial, earned);
+    if (earned > 0) {
+      lastAward.value = PointsAward(++_serial, earned,
+          text: def.text, kind: AwardKind.taskDone);
+    }
+    lastCompleted.value = TaskDone(++_serial, id, def.text);
     return true;
   }
 
@@ -148,10 +190,16 @@ class JournalState extends ChangeNotifier
     final def = JournalEntryDef(
         id: id, text: text, points: [points < 0 ? 0 : points]);
     _defs[id] = def;
-    _entries.add(JournalEntry(def, done: true, points: earned));
+    _entries.add(
+        JournalEntry(def, done: true, points: earned, penalty: points < 0));
     _score += earned;
     _changed();
-    if (earned != 0) lastAward.value = PointsAward(++_serial, earned);
+    // A penalty the score could not pay is still announced, with its
+    // original number.
+    if (points != 0) {
+      lastAward.value = PointsAward(++_serial, earned,
+          text: text, shown: points);
+    }
     return true;
   }
 
@@ -168,6 +216,25 @@ class JournalState extends ChangeNotifier
     return taken;
   }
 
+  /// Forgets everything (Play again): entries, score and notifiers. A saved
+  /// journal is removed and the data file is read again.
+  Future<void> reset() async {
+    _entries.clear();
+    _score = 0;
+    lastAward.value = null;
+    lastCompleted.value = null;
+    if (_persist) {
+      _defs = {};
+      _loaded = false;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(prefsKey);
+      } catch (_) {/* best effort */}
+      await load();
+    }
+    notifyListeners();
+  }
+
   void _changed() {
     notifyListeners();
     _save();
@@ -180,6 +247,9 @@ class JournalState extends ChangeNotifier
               await rootBundle.loadString('assets/data/journal.json'))
           as Map<String, dynamic>;
       _scoreLabel = json['score_label'].toString();
+      _completedPrefix =
+          json['task_completed_prefix']?.toString() ?? _completedPrefix;
+      _newTaskPrefix = json['new_task_prefix']?.toString() ?? _newTaskPrefix;
       _defs = {
         for (final e in (json['entries'] as List).cast<Map<String, dynamic>>())
           e['id'].toString(): JournalEntryDef(
@@ -214,7 +284,9 @@ class JournalState extends ChangeNotifier
         final def = _defs[id];
         if (def == null || has(def.id)) continue;
         _entries.add(JournalEntry(def,
-            done: e['done'] == true, points: (e['points'] as num).toInt()));
+            done: e['done'] == true,
+            points: (e['points'] as num).toInt(),
+            penalty: e['penalty'] == true));
       }
       _score = (saved['score'] as num).toInt();
     } catch (_) {/* best effort */}
@@ -234,6 +306,7 @@ class JournalState extends ChangeNotifier
                 'id': e.def.id,
                 'done': e.done,
                 'points': e.points,
+                'penalty': e.penalty,
                 'text': e.def.text,
               },
           ],
