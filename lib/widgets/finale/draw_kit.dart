@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Shared helpers for code-drawn objects. They follow
@@ -93,18 +94,28 @@ void contactShadow(Canvas canvas, Rect footprint) {
   final ellipse = Rect.fromCenter(
     center: footprint.bottomCenter,
     width: footprint.width * 1.1,
-    height: footprint.height.clamp(4.0, double.infinity) * 0.35,
+    // Never thinner than a soft pool: a fraction of the width, so a flat
+    // footprint still gives a visible ellipse.
+    height: math.max(footprint.height * 0.35, footprint.width * 0.16),
   );
-  canvas.drawOval(
-    ellipse,
+  // A radial gradient is a circle of the shorter side, so draw a unit circle
+  // stretched to the ellipse.
+  canvas.save();
+  canvas.translate(ellipse.center.dx, ellipse.center.dy);
+  canvas.scale(ellipse.width / 2, ellipse.height / 2);
+  final unit = Rect.fromCircle(center: Offset.zero, radius: 1);
+  canvas.drawCircle(
+    Offset.zero,
+    1,
     Paint()
       ..shader = RadialGradient(
         colors: [
           Colors.black.withOpacity(0.45),
           Colors.black.withOpacity(0.0),
         ],
-      ).createShader(ellipse),
+      ).createShader(unit),
   );
+  canvas.restore();
   final strip = Rect.fromCenter(
     center: footprint.bottomCenter,
     width: footprint.width * 0.7,
