@@ -2,6 +2,7 @@
 // Herbarium, the cat's eyes, decoy bubbles, finding a herb and taps that miss.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import 'package:hex_and_herb/widgets/fly_to_book.dart';
 import 'package:hex_and_herb/widgets/play/cat_eyes.dart';
 import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
+import 'package:hex_and_herb/widgets/play/mortar_panel.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
 
 import '../helpers/kitchen_rig.dart';
@@ -475,6 +477,90 @@ void main() {
         expect(rig.sounds, isEmpty);
         expect(_talk(tester), isEmpty);
         expect(rig.steps.step, HutStep.herbHunt);
+        await _leave(tester);
+      });
+    });
+  });
+
+  group('the mortar step', () {
+    const start = 'Round and round, child. Like stirring porridge.';
+
+    Future<void> circle(WidgetTester tester, Size size) async {
+      final box = MortarPanel.mortarRect(size);
+      final c = Offset(box.center.dx, box.top + box.height * MortarPanel.cavityY);
+      final r = box.width * 0.2;
+      Offset at(double deg) =>
+          c + Offset(math.cos(deg * math.pi / 180), math.sin(deg * math.pi / 180)) * r;
+      final g = await tester.startGesture(at(0));
+      for (var d = 10.0; d <= 360; d += 10) {
+        await g.moveTo(at(d));
+      }
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('opens exactly at the third herb, with the goal line, the '
+        'bubble and the camera at the table', (tester) async {
+      await quietFonts(() async {
+        final rig = await _pumpHut(tester, _laptop);
+        await _settle(tester, 4500);
+        expect(find.byType(MortarPanel), findsNothing);
+        for (final id in ['thyme', 'marjoram']) {
+          await _tapMouse(tester, _zoneAt(tester, _laptop, rig, id));
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(MortarPanel), findsNothing);
+        }
+        await _tapMouse(tester, _zoneAt(tester, _laptop, rig, 'rosemary'));
+        await tester.pump(const Duration(milliseconds: 1100));
+        expect(rig.steps.step, HutStep.mortar);
+        expect(find.byType(MortarPanel), findsOneWidget);
+        expect(allText(tester), contains('Grind the herbs: draw circles in the mortar.'));
+        expect(_talk(tester).map((e) => e.text), contains(start));
+        final image = tester.widget<Image>(find.byKey(const Key('hut_picture')));
+        expect((image.alignment as Alignment).x, closeTo(0, 0.01),
+            reason: 'the view is at tableViewX 0.5');
+        await _leave(tester);
+      });
+    });
+
+    testWidgets('a restored mortar step opens the panel', (tester) async {
+      await quietFonts(() async {
+        await _pumpHut(tester, _phone, prepare: _toMortar);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(MortarPanel), findsOneWidget);
+        await _leave(tester);
+      });
+    });
+
+    testWidgets('ten taps reach done and play the grind sound each time',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await _pumpHut(tester, _laptop, prepare: _toMortar);
+        // The bubble slides off the mortar first; taps land on the mortar.
+        await _settle(tester, 2000);
+        final at = MortarPanel.mortarRect(_laptop).center;
+        for (var i = 0; i < 10; i++) {
+          expect(rig.steps.step, HutStep.mortar);
+          await _tapTouch(tester, at);
+        }
+        expect(rig.steps.step, HutStep.done);
+        expect(rig.sounds.where((k) => k == 'grind'), hasLength(10));
+        await _leave(tester);
+      });
+    });
+
+    testWidgets('ten circles reach done, the same result as taps',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await _pumpHut(tester, _phone, prepare: _toMortar);
+        await _settle(tester, 2000);
+        for (var i = 0; i < 10; i++) {
+          expect(rig.steps.step, HutStep.mortar);
+          expect(rig.steps.grindSteps, i);
+          await circle(tester, _phone);
+        }
+        expect(rig.steps.step, HutStep.done);
+        expect(rig.steps.grindSteps, 10);
         await _leave(tester);
       });
     });

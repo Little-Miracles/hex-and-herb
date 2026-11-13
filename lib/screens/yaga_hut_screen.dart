@@ -30,7 +30,9 @@ import '../widgets/play/herb_cutout.dart';
 import '../widgets/play/herbarium_page.dart' show kHerbariumHerbs;
 import '../widgets/play/idle_hint_layer.dart';
 import '../widgets/play/item_strip.dart';
+import '../widgets/play/mortar_panel.dart';
 import '../widgets/play/play_hud.dart';
+import '../widgets/play/pulse_glow.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
@@ -115,6 +117,9 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   late final AnimationController _glide;
   late final AnimationController _breathe; // Baba Yaga breathes, slowly
   late final AnimationController _swayClock; // seconds for the swaying bundles
+  late final AnimationController _pulseClock; // one clock for every glow
+  AnimationController? _mortarGlide; // the camera glides to the table
+  bool _mortarBegun = false;
   final ValueNotifier<double> _swaySeconds = ValueNotifier<double>(0);
   late final math.Random _random = widget.random ?? math.Random();
   final GlobalKey _rootKey = GlobalKey();
@@ -172,6 +177,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
           ..addListener(() => _swaySeconds.value =
               _swayClock.value * _swayClock.duration!.inMilliseconds / 1000)
           ..forward();
+    _pulseClock = makePulseClock(this);
     _config = widget.config ?? YagaRoadConfig.lastGood;
     _kitchen = widget.kitchen ?? YagaKitchenConfig.lastGood;
     _steps = widget.steps;
@@ -226,6 +232,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _flowBegun = true;
     if (steps.step != HutStep.herbHunt || steps.introSeen) {
       _huntStarted = true;
+      _beginMortar();
       return;
     }
     _say('intro', 'yaga', 'yaga_hut', kc.text('hut_intro'),
@@ -268,6 +275,43 @@ class _YagaHutScreenState extends State<YagaHutScreen>
         _hoverZone = null;
       }
     });
+    _beginMortar();
+  }
+
+  /// The third herb is found: the camera glides to the table, the mortar
+  /// opens and Baba Yaga says how to grind. Once per visit.
+  void _beginMortar() {
+    final steps = _steps;
+    final kc = _kitchen;
+    if (!mounted || _mortarBegun || steps == null || kc == null) return;
+    if (steps.step != HutStep.mortar) return;
+    _mortarBegun = true;
+    _glideToTable(kc);
+    _say('mortar', 'yaga', 'yaga_hut', kc.text('mortar_start'));
+  }
+
+  void _glideToTable(YagaKitchenConfig kc) {
+    // The player does not need the first look-around any more.
+    _started = true;
+    _glide.stop();
+    _hintTimer?.cancel();
+    final from = _pos.value, to = kc.hunt.tableViewX;
+    _mortarGlide?.dispose();
+    final c = AnimationController(
+        vsync: this, duration: Duration(milliseconds: kc.hunt.mortarGlideMs));
+    final curve = CurvedAnimation(parent: c, curve: Curves.easeInOut);
+    c.addListener(() => _pos.value = from + (to - from) * curve.value);
+    _mortarGlide = c;
+    c.forward();
+    if (_hintOn) setState(() => _hintOn = false);
+  }
+
+  /// One grind step from the panel (a circle or a tap).
+  void _grindStep() {
+    final steps = _steps;
+    if (steps == null || steps.step != HutStep.mortar) return;
+    _playSound('grind');
+    steps.grind();
   }
 
   @override
@@ -278,6 +322,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _glide.dispose();
     _breathe.dispose();
     _swayClock.dispose();
+    _pulseClock.dispose();
+    _mortarGlide?.dispose();
     _swaySeconds.dispose();
     _pos.dispose();
     super.dispose();
@@ -520,7 +566,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
         }
         return null;
       case HutStep.mortar:
-        return null;
+        return MortarPanel.mortarRect(size);
       case HutStep.done:
         return map.rectToScreen(kc.door);
     }
@@ -591,6 +637,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     return [
       if (_hunting())
         for (final z in kc.hunt.zones) map.rectToScreen(z.rect).inflate(4),
+      // The mortar is what the player works on: bubbles keep off it.
+      if (_steps?.mortarOpen ?? false) MortarPanel.mortarRect(size).inflate(8),
     ];
   }
 
@@ -692,6 +740,16 @@ class _YagaHutScreenState extends State<YagaHutScreen>
               ),
             ),
           if (cfg != null && kitchenOn) _guideFigure(size, kc, steps),
+          if (kitchenOn && steps.mortarOpen)
+            Positioned.fill(
+              child: MortarPanel(
+                progress: steps.grindSteps,
+                cfg: kc.hunt,
+                pulseClock: _pulseClock,
+                play: _play,
+                onGrindStep: _grindStep,
+              ),
+            ),
           if (cfg != null && kitchenOn) _hud(kc, steps, cfg),
           for (final f in _flights)
             FlyToBook(

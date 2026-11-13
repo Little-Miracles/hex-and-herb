@@ -304,7 +304,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add MortarPanel`
     - _Requirements: 14.1, 14.3, 14.4, 14.5, 14.6, 14.7, 14.9, 14.10, 14.11, 14.13, 25.2, 26.8_
 
-  - [ ] 9.2 Wire the mortar step into the hut
+  - [x] 9.2 Wire the mortar step into the hut
     - At `mortar`: camera glides to `hunt.tableViewX` within 1 s, `MortarPanel` opens, goal line `goal_mortar`, Baba Yaga bubble `mortar_start` once, grind sound through the sound service, `HutSteps.grind()` per step; the panel opens only at `mortar`
     - Pulse on the mortar while it waits; idle hint targets the mortar; a drag and a tap give the same result
     - Widget test: opens exactly at the third herb, goal line text, bubble text, a tap and a drag both reach `done` after ten steps
