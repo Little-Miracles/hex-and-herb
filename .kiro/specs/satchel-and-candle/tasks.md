@@ -12,4 +12,5 @@
 - [x] 8. Plaques in the lower half, banner that fades after 4 s (req 6, 7)
 - [x] 9. Property tests: timer, Continue, no duplicates (req 9)
 - [x] 10. `flutter analyze`, `flutter test`, `flutter build web --release` (req 10)
-- [ ] 11. Manual playthrough in Chrome (laptop and phone portrait) by the author
+- [x] 11. Manual playthrough in Chrome (laptop and phone portrait) by the author
+  - Done by the author in her test plays (recorded); issues found there went into later specs and the build log.

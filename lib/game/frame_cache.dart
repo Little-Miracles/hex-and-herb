@@ -18,6 +18,8 @@ final List<String> kTableclothFrames =
 final List<String> kYagaFlyFrames =
     numberedFrames(kCrossroadsDir, 'yaga_fly', 42);
 final List<String> kPartyFrames = numberedFrames(kIntroDir, 'party', 30);
+/// Frame rate of the party (jump up and wave) animation in the intro.
+const double kPartyFps = 6;
 final List<String> kGhostFrames = numberedFrames(kIntroDir, 'ghost_fly', 30);
 const String kHandsBook = '$kCrossroadsDir/hands_book.webp';
 const String kHandsCandle = '$kCrossroadsDir/hands_candle.webp';

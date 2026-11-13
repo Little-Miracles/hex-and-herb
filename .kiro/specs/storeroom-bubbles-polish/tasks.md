@@ -13,7 +13,8 @@
 - [x] 11. Points overlay (req 7)
 - [x] 12. Tests (req 8)
 - [x] 13. `flutter analyze`, `flutter test`, `flutter build web --release --base-href /hex-and-herb/` (req 8.3)
-- [ ] 14. Manual playthrough in Chrome (laptop and phone portrait) by the author
+- [x] 14. Manual playthrough in Chrome (laptop and phone portrait) by the author
+  - Done by the author in her test plays (recorded); issues found there went into later specs and the build log.
 - [x] 15. Second playthrough fixes: flame and picture in one `AspectRatio` box (`WickFlame`, `ImageWithFlame`), wick placed by fraction; hands candle and timer candle use it; widget test (flame within 3 px of the wick on several screen sizes)
 - [x] 16. Spell plaques as frosted glass (silver rim, gold glow and fly-up when right, red flash and shake when wrong)
 - [x] 17. Winnable spell: candle 60 s, wrong tap costs 3 s; reminder is a thin glass strip at the top; phone portrait puts the candle and scroll button above the plaque area

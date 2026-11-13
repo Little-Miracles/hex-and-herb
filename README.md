@@ -216,6 +216,12 @@ Property-based test files (one line each; each runs 100 seeded iterations):
 
 - `test/game/yaga_kitchen_prop_test.dart` — for any order of taps a wrong item is paid once and the gathered set only grows; save and restore give the same kitchen; the smaller overlapping hit area wins; the picture map round-trips on any screen.
 - `test/game/journal_record_test.dart` — for any events the score never goes below zero and equals the sum of the entries; life pauses and skeleton peeks stay in their limits.
+**Game start (the first spec)**
+- `test/data/dialogue_service_test.dart` — a stored text is always returned; a missing key gives the fallback and never the key; broken or missing `dialogue.json` leaves the game in English.
+- `test/game/audio_state_test.dart` — toggling twice leaves the sound setting unchanged; the setting survives a restart; sound is on by default.
+- `test/game/audio_service_test.dart` — nothing plays before Play is tapped or while sound is off (20 iterations); a playback error is caught and does not crash.
+- `test/screens/intro_screen_test.dart` — Skip is present and tappable in every step the intro reaches and leads to the crossroads; the party animation lasts at least 3500 ms.
+- `test/widgets/sound_toggle_test.dart` — the sound toggle is present on every screen with the top bar: title, intro, Academy, crossroads, Yaga road, Yaga hut, Wizard road and lab.
 
 ## License
 

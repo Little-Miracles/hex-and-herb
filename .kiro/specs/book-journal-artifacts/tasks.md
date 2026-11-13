@@ -11,4 +11,5 @@
 - [x] 9. Debug-only reset of saved progress (req 9)
 - [x] 10. Property tests: score, entries once, 30/20/10, containers (req 10)
 - [x] 11. `flutter analyze`, `flutter test`, `flutter build web --release` (req 11)
-- [ ] 12. Manual playthrough in Chrome (laptop and phone portrait) by the author
+- [x] 12. Manual playthrough in Chrome (laptop and phone portrait) by the author
+  - Done by the author in her test plays (recorded); issues found there went into later specs and the build log.

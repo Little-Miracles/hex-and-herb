@@ -1078,7 +1078,7 @@ class _IntroScreenState extends State<IntroScreen>
         return CoverFrames(
           key: const ValueKey('party'),
           frames: kPartyFrames,
-          fps: 6,
+          fps: kPartyFps,
           onComplete: () {
             if (!(_partyDone?.isCompleted ?? true)) _partyDone!.complete();
           },

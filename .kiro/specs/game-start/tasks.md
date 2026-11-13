@@ -232,8 +232,10 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
   - Manually verify (or via integration test) that the app launches, the title screen shows, Play navigates to intro, Skip navigates to crossroads, both path signs open placeholder screens, and Back returns to crossroads.
   - Ask the user if questions arise.
 
-- [ ] 7. Tests — custom propTest helper, property-based tests, and unit/widget tests
-  - [ ] 7.1 Write `test/helpers/prop_test.dart`
+- [x] 7. Tests — custom propTest helper, property-based tests, and unit/widget tests
+  - Done 13 Nov (spec-closing task): each sub-task below was checked against today's code. Where the code still exists the test was written; where it was replaced the sub-task says so and points to the test that covers the new behaviour.
+  - [x] 7.1 Write `test/helpers/prop_test.dart`
+    - Done earlier: `test/helpers/prop_test.dart` exists (`propTest` and the `Gen` generators) and every property test in the project uses it.
     - Implement the `propTest` helper function exactly as specified in the design:
       ```dart
       void propTest(
@@ -248,7 +250,9 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
     - Run `flutter analyze`; fix any errors.
     - _Requirements: (test infrastructure for Properties 1–8)_
 
-  - [ ] 7.2 Write `test/data/dialogue_service_test.dart`
+  - [x] 7.2 Write `test/data/dialogue_service_test.dart`
+    - Done 13 Nov: `test/data/dialogue_service_test.dart` (Property 1; malformed JSON, a root that is not an object, and a missing file all leave an empty cache).
+    - Changed since: Property 2 no longer returns the key. Spec `recipe-and-path-choice` (Property 8) made a miss return the caller's English fallback, or an empty string. The new test checks that (a missing key never comes back as the key); see also `test/data/dialogue_fallback_prop_test.dart`.
     - **Property 1** (dialogue lookup correctness): use `propTest` to generate arbitrary `(key, value)` string pairs, load them into `DialogueService` via a test-only setter or by injecting a mock cache, assert `get(key) == value`.
       - Tag: `// Feature: game-start, Property 1: Dialogue lookup correctness`
       - Validates: Requirements 1.3, 5.3, 6.2, 6.3, 6.5, 7.3, 7.4, 8.2, 10.1
@@ -259,7 +263,8 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 10.1, 10.2_
 
-  - [ ] 7.3 Write `test/game/audio_state_test.dart`
+  - [x] 7.3 Write `test/game/audio_state_test.dart`
+    - Done 13 Nov: Property 3 (toggle twice), Property 4 (restart with `SharedPreferences.setMockInitialValues`), default is sound on, listeners are told.
     - **Property 3** (toggle idempotence): use `propTest` with arbitrary `bool` seed to set initial state, call `toggle()` twice, assert final value equals initial.
       - Tag: `// Feature: game-start, Property 3: Sound toggle idempotence`
       - Validates: Requirement 8.3
@@ -271,7 +276,9 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 8.3, 8.4_
 
-  - [ ] 7.4 Write `test/game/audio_service_test.dart`
+  - [x] 7.4 Write `test/game/audio_service_test.dart`
+    - Done 13 Nov: Property 5 (nothing plays before `allowPlayback()` and nothing plays with sound off), and "sound on and allowed reaches the backend", checked by recording the `audioplayers` platform channel; a playback error is caught and logged (`MissingPluginException` in the test environment) and does not crash.
+    - Note: `PlatformException` itself is not thrown by the test environment; the service catches every `Exception` the same way.
     - **Property 5** (audio blocked unless allowed and sound on): use `propTest` to generate `(playbackAllowed: bool, isSoundOn: bool)` combinations where at least one is `false`; verify that `AudioService.play(...)` does **not** reach the `audioplayers` backend (mock `AudioPlayer` or check `_playbackAllowed` gate via subclass).
       - Tag: `// Feature: game-start, Property 5: Audio blocked unless explicitly allowed and sound on`
       - Validates: Requirements 8.5, 8.6
@@ -280,7 +287,13 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 8.5, 8.6_
 
-  - [ ] 7.5 Write `test/screens/intro_screen_test.dart`
+  - [x] 7.5 Write `test/screens/intro_screen_test.dart`
+    - Done 13 Nov: `test/screens/intro_screen_test.dart`.
+    - Property 6: the real story runs for about 20 s of test time (dark walk, ghost, ripples, first speech bubble) and Skip is present, not behind `IgnorePointer` and not transparent after every frame; tapping Skip opens the crossroads. Later steps wait for the player's taps, but Skip sits in the screen's build method outside any step branch.
+    - Property 8: the party animation (30 frames at `kPartyFps` = 6) takes 5000 ms; the widget the intro uses does not complete at 3499 ms.
+    - Unit test "starts in the dark": still valid and written (no ghost, no frames at the start).
+    - Superseded by spec `crossroads-intro-and-spell` (the intro was rewritten: footprints, ghost, ripples, spell game, veil, card players, party, tablecloth; the steps `partyLoop`, `dragonFlyUp` and `dragonGesture` and the exit fade no longer exist); covered by `test/screens/intro_screen_test.dart` and `test/widgets/recipe_scene_test.dart` (the story after the intro, played on the real crossroads screen).
+    - Superseded by spec `crossroads-intro-and-spell` (ghost flight is 2200 ms and the ripples 3000 ms, so the old "ghost fade ≤ 1000 ms" and "scene fade = 2000 ms" rows no longer describe the intro; the crossroads picture is a black-error `CoverImage`, not an orange `PlaceholderWidget`; the crowd laughter and the dragon placeholder are gone); covered by `test/screens/intro_screen_test.dart`.
     - **Property 6** (Skip always present): enumerate all 7 `IntroStep` values; for each, pump `IntroScreen` in that step and assert the Skip `TextButton` is in the widget tree and NOT behind an `IgnorePointer` or `Opacity(opacity: 0)`.
       - Tag: `// Feature: game-start, Property 6: Skip button always present during intro`
       - Validates: Requirements 5.1, 5.4
@@ -301,14 +314,20 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 2.2, 2.3, 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.4_
 
-  - [ ] 7.6 Write `test/widgets/sound_toggle_test.dart` (partial Property 7)
+  - [x] 7.6 Write `test/widgets/sound_toggle_test.dart` (partial Property 7)
+    - Done 13 Nov: Property 7 on every screen that has the top bar today: title, intro, Academy, crossroads, Yaga road, Yaga hut, Wizard road, laboratory; plus a test that the toggle flips the icon and the stored setting.
+    - Superseded by specs `wizard-road` and `yaga-road` (the real roads replaced `WizardPlaceholderScreen` and `YagaPlaceholderScreen`); covered by `test/widgets/sound_toggle_test.dart` (road and lab) and `test/widgets/wizard_no_placeholder_test.dart`, `test/widgets/yaga_no_placeholder_test.dart`.
     - **Property 7** (Sound toggle on every screen): pump each of the five screens — `TitleScreen`, `IntroScreen`, `CrossroadsScreen`, `WizardPlaceholderScreen`, `YagaPlaceholderScreen` — and assert `SoundToggleWidget` is present in the widget tree.
       - Tag: `// Feature: game-start, Property 7: Sound toggle present on every game-start screen`
       - Validates: Requirement 8.1
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 8.1_
 
-  - [ ] 7.7 Write remaining unit and widget tests
+  - [x] 7.7 Write remaining unit and widget tests
+    - Done 13 Nov, for what still exists: `test/screens/title_screen_test.dart` (progress indicator while loading; "Cover Art" placeholder when the cover is missing; Play button and sound toggle), `test/screens/crossroads_screen_test.dart` (both signs and the pumpkin are there; the pumpkin, the wrong path, returns to the title), `test/widgets/frame_animation_test.dart` (placeholder for missing frames; `onComplete` fires once when `loop` is false), `test/widgets/placeholder_widget_test.dart` (colour and label).
+    - Superseded by spec `academy-and-translator` (Play now opens the Academy, not the intro); covered by `test/screens/title_screen_test.dart` ("tapping Play opens the Academy").
+    - Superseded by specs `wizard-road` and `yaga-road` (the Wizard and Yaga placeholder screens and their Back buttons were replaced by the real roads); covered by `test/widgets/wizard_no_placeholder_test.dart` and `test/widgets/yaga_no_placeholder_test.dart`.
+    - Superseded by spec `recipe-and-path-choice` (the signs are drawn in code, so there is no "missing sign" placeholder; tapping a sign plays its clip first and then opens its route); covered by `test/widgets/path_choice_test.dart` and `test/widgets/signpost_label_test.dart`.
     - `test/screens/title_screen_test.dart`:
       - TitleScreen shows `CircularProgressIndicator` while assets load.
       - TitleScreen shows `PlaceholderWidget` (dark-purple, "Cover Art") when cover image missing.
@@ -330,34 +349,40 @@ Tasks are ordered so each step builds on the previous one and the app compiles a
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 1.2, 1.3, 1.4, 2.1, 6.1, 6.4, 6.6, 7.1, 7.2, 7.5_
 
-- [ ] 8. Checkpoint — all tests pass
+- [x] 8. Checkpoint — all tests pass
+  - Done 13 Nov: full `flutter analyze` — no issues; full `flutter test` — 502 tests, all passed.
   - Run `flutter test` and confirm all tests pass with no failures.
   - Ensure `flutter analyze` still passes with no errors.
   - Ask the user if questions arise.
 
-- [ ] 9. Final integration and release build
+- [x] 9. Final integration and release build
+  - Done: 9.1 and 9.2 below.
   - [x] 9.1 Wire real screens into `main.dart`
     - Replace all route stubs with imports of the real screen classes created in tasks 4.1–4.4.
     - Confirm `Routes` constants match the screen constructors.
     - Run `flutter analyze`; fix any errors.
     - _Requirements: 2.1, 6.1, 7.1, 7.2_
 
-  - [ ] 9.2 Release build and smoke-test checklist
-    - Run `flutter build web --release --base-href /hex-and-herb/`.
-    - Confirm build succeeds with zero errors and zero `flutter analyze` warnings.
-    - Perform the manual smoke-test checklist:
-      - App loads at `/`; Title Screen visible with Play button.
-      - Sound toggle is visible and toggles icon on click; preference persists on reload.
-      - Play navigates to Intro Screen with no blank frame.
-      - Intro plays full sequence: darkness → ghost → scene → party ≥ 3.5 s → dragon fly-up → dragon gesture → crossroads.
-      - Skip button visible at all times during intro; tapping it jumps to crossroads.
-      - Crossroads Screen shows three path affordances; the pumpkin (middle, wrong path) returns to the title screen.
-      - Left sign navigates to Wizard Placeholder; Back returns to crossroads.
-      - Right sign navigates to Yaga Placeholder; Back returns to crossroads.
-      - All text loaded from `dialogue.json`; no hard-coded labels visible.
-      - No Russian text visible anywhere.
-      - Layout usable at 320 px wide (portrait phone) and 1280 px wide (laptop).
-      - No audio before Play is tapped; footsteps.mp3 plays at intro start (when sound on).
+  - [x] 9.2 Release build and smoke-test checklist
+    - Done 13 Nov: `flutter build web --release --base-href /hex-and-herb/` finished with no errors (the built `index.html` has `<base href="/hex-and-herb/">`); `build/` is ignored by git and not committed; `flutter analyze` shows no issues.
+    - The checklist below was rewritten for today's game. `[x]` = checked from the build and the tests; the last item needs a person at a keyboard and is done by the author.
+    - Manual smoke test: done by the author in her daily test plays (recorded; videos of 11 and 12 November). Issues found there went into later specs and the build log.
+    - [x] Run `flutter build web --release --base-href /hex-and-herb/` — built, zero errors.
+    - [x] Confirm build succeeds with zero errors and zero `flutter analyze` warnings.
+    - Smoke-test checklist (today's game):
+      - [x] App loads at `/`: the title screen has the cover and the Play button (`title_screen_test.dart`).
+      - [x] Sound toggle is on every screen with the top bar and flips the icon; the setting survives a restart (`sound_toggle_test.dart`, `audio_state_test.dart`).
+      - [x] Title → Play opens the Academy (`title_screen_test.dart`).
+      - [x] Academy → book → storeroom: the satchel, the book and Continue (`storeroom_state_prop_test.dart`, `artifacts_state_prop_test.dart`, `storeroom_window_test.dart`).
+      - [x] Intro: darkness → ghost → ripples → candle and the crossroads spell; Skip is always there and leads to the crossroads; the party lasts at least 3.5 s (`intro_screen_test.dart`, `spell_game_prop_test.dart`).
+      - [x] Crossroads: the rules, the first guest (Vodyanoy), then the two signs; the pumpkin returns to the title (`recipe_scene_test.dart`, `first_guest_test.dart`, `path_choice_test.dart`, `crossroads_screen_test.dart`).
+      - [x] Yaga road: ropes, fog, hand prints and the spell cards; the hut door (`yaga_road_*_test.dart`, `yaga_spell_cards_test.dart`).
+      - [x] Wizard road: the three gates, the star space, the castle and the spell cards, the lab (`wizard_road_*_test.dart`, `round_logic_prop_test.dart`).
+      - [x] Yaga hut and Wizard lab open and have an exit back to the crossroads (`yaga_hut_test.dart`, `hut_exit_flow_test.dart`, `wizard_lab_test.dart`).
+      - [x] All texts come from the data files; no key is ever shown (`dialogue_fallback_prop_test.dart`, `signpost_label_test.dart`, `kitchen_guide_prop_test.dart`).
+      - [x] No audio before Play is tapped (`audio_service_test.dart`).
+      - [x] No Russian text in the app: a search for Cyrillic letters in `lib/`, `assets/data/`, `test/`, `web/`, `.kiro/`, `devpost/` and the README finds nothing.
+      - By the author, in her daily test plays (videos of 11 and 12 November): the feel of the whole run in Chrome, the layout on a phone and a laptop, and the sound on a real device.
     - _Requirements: all_
 
 ---
