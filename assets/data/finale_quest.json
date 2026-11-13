@@ -11,8 +11,11 @@
       "lab": "finale_lab.json",
       "give": { "first": "flaxseed_oil_spoon", "then": "elixir" },
       "texts": {
-        "need_magician": "You have Baba Yaga's herbs. The Magician still owes you his part.",
+        "need_magician": "You have Baba Yaga's herbs. The Wizard still owes you his starlight.",
         "need_herbs": "Starlight, yes — but the herbs are still at Baba Yaga's.",
+        "need_both": "The recipe needs two halves: herbs from Baba Yaga and starlight from the Wizard.",
+        "goal_ticks": "Bring ☐ Baba Yaga's herbs and ☐ the Wizard's starlight.",
+        "idle_brew": "TODO: text from author",
         "back_with_essence": "Starlight in a bottle! Now let us see what the old book says."
       }
     }

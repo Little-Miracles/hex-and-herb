@@ -22,6 +22,11 @@
       "glass": { "x": 0.75, "y": 0.92, "size": 0.20 }
     },
     "texts": {
+      "goal_warm": "Hold the Dragon to warm the water — warm, not boiling.",
+      "goal_herbs": "Put Baba Yaga's herbs into the cauldron.",
+      "goal_stir": "Stir: draw three circles.",
+      "goal_starlight": "Add the Wizard's starlight.",
+      "goal_give": "Give Vodyanoy the spoon of oil first, then the elixir.",
       "start_keeper": "Back with both hands full! Herbs from the hut and starlight from the tower.",
       "start_dragon": "And the warm water is mine. Warm, not boiling — this is a morning drink, not a soup!",
       "too_hot": "Too hot! Aloe does not like boiling.",

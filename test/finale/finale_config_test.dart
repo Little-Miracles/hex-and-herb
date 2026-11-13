@@ -89,9 +89,21 @@ void main() {
         'Warm again! I feel the river in me. Thank you, student — your book has earned its page.');
     expect(brew.giveText('dawn'), 'Dawn is coming, student. Open your book.');
     expect(quest.text('need_magician'),
-        "You have Baba Yaga's herbs. The Magician still owes you his part.");
+        "You have Baba Yaga's herbs. The Wizard still owes you his starlight.");
     expect(quest.text('need_herbs'),
         "Starlight, yes — but the herbs are still at Baba Yaga's.");
+    expect(quest.text('need_both'),
+        'The recipe needs two halves: herbs from Baba Yaga and starlight from the Wizard.');
+    expect(quest.text('goal_ticks'),
+        "Bring ☐ Baba Yaga's herbs and ☐ the Wizard's starlight.");
+    expect(quest.text('idle_brew'), 'TODO: text from author');
+    expect(brew.text('goal_warm'),
+        'Hold the Dragon to warm the water — warm, not boiling.');
+    expect(brew.text('goal_herbs'), "Put Baba Yaga's herbs into the cauldron.");
+    expect(brew.text('goal_stir'), 'Stir: draw three circles.');
+    expect(brew.text('goal_starlight'), "Add the Wizard's starlight.");
+    expect(brew.text('goal_give'),
+        'Give Vodyanoy the spoon of oil first, then the elixir.');
     expect(quest.text('back_with_essence'),
         'Starlight in a bottle! Now let us see what the old book says.');
   });

@@ -136,7 +136,7 @@ void main() {
       final b = await _nextBubble(tester);
       expect(b.speaker, 'keeper_road');
       expect(b.text,
-          "You have Baba Yaga's herbs. The Magician still owes you his part.");
+          "You have Baba Yaga's herbs. The Wizard still owes you his starlight.");
       await _dismissBubbles(tester);
       expect(find.byKey(BrewLayer.cauldronKey), findsNothing,
           reason: 'the brew does not start');
