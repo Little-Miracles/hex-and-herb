@@ -10,6 +10,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/finale_config.dart';
 import '../data/guest_data.dart';
 import '../data/guest_layout.dart';
+import '../data/play_clear_config.dart';
 import '../data/progress_reset.dart';
 import '../data/recipe_data.dart';
 import '../data/scene_data.dart';
@@ -23,6 +24,7 @@ import '../game/artifacts_state.dart';
 import '../game/audio_state.dart';
 import '../game/exit_relay.dart';
 import '../game/finale/brew_game.dart';
+import '../game/finale/crossroads_ticks.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/finale/give_game.dart';
 import '../game/finale/lab_exit.dart';
@@ -52,6 +54,7 @@ import '../widgets/finale/give_layer.dart';
 import '../widgets/guest_effects.dart';
 import '../widgets/guest_stage.dart';
 import '../widgets/light_path_painter.dart';
+import '../widgets/play/play_hud.dart';
 import '../widgets/path_clip_player.dart';
 import '../widgets/recipe_page.dart';
 import '../widgets/smoke_ring.dart';
@@ -91,7 +94,8 @@ class CrossroadsScreen extends StatefulWidget {
       @visibleForTesting this.brewConfig,
       @visibleForTesting this.journal,
       @visibleForTesting this.satchel,
-      @visibleForTesting this.finaleProgress});
+      @visibleForTesting this.finaleProgress,
+      @visibleForTesting this.play});
 
   final bool zoomOut;
   final bool playStory;
@@ -120,6 +124,9 @@ class CrossroadsScreen extends StatefulWidget {
   final JournalState? journal;
   final ArtifactsState? satchel;
   final FinaleProgress? finaleProgress;
+
+  /// Tests pass the shared play rules; the app reads the file.
+  final PlayClearConfig? play;
 
   @override
   State<CrossroadsScreen> createState() => _CrossroadsScreenState();
@@ -195,6 +202,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   late final Animation<double> _dawnButton; // the button shows in 0.6 s
   int _hintSerial = 0;
 
+  // The play rules: the goal line.
+  PlayClearConfig _play = PlayClearConfig.lastGood ?? const PlayClearConfig();
+
   JournalState get _journal => widget.journal ?? JournalState.instance;
   ArtifactsState get _satchel => widget.satchel ?? ArtifactsState.instance;
   FinaleProgress get _finale =>
@@ -235,6 +245,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _mistClock = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 2500))
       ..repeat();
+    _satchel.addListener(_rebuild);
+    _loadPlay();
     if (widget.startUnlocked) _paths.unlock();
     final given = widget.scene;
     if (given != null) {
@@ -247,6 +259,17 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         _start(def);
       });
     }
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadPlay() async {
+    try {
+      final play = widget.play ?? await PlayClearConfig.load();
+      if (mounted && play != null) setState(() => _play = play);
+    } catch (_) {/* the defaults stay; a missing text shows the marker */}
   }
 
   Future<void> _start(SceneDef def) async {
@@ -266,6 +289,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       await _runStory();
     } else if (_go) {
       _unlock();
+    }
+    // The goal line needs the quest texts.
+    if (_go) {
+      await _ensureFinale();
+      if (mounted) setState(() {});
     }
     // Resume the brew or the give step after a reload (nothing happens when
     // the player carries nothing of it).
@@ -503,6 +531,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     for (final c in [_recipeWritten, _flyDone]) {
       if (c != null && !c.isCompleted) c.complete();
     }
+    _satchel.removeListener(_rebuild);
     _warm?.dispose();
     _brew?.dispose();
     _give?.dispose();
@@ -1322,6 +1351,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                       ],
                       avoid: _avoidRects,
                     ),
+                  // The goal line sits above the bubbles, under the top bar.
+                  ..._goalHud(),
                   if (_fly != null)
                     BookFlyAnimation(
                       stackSize: size,
@@ -1351,6 +1382,32 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
               );
             }),
     );
+  }
+
+  /// The one sentence under the top bar: what to bring to the crossroads,
+  /// with a box for each part. Null while the story plays, a clip runs, the
+  /// elixir is made or it is dawn.
+  String? _goalText() {
+    final quest = _quest;
+    if (quest == null || _storyActive || _dawn || _hideOverlays) return null;
+    if (_give != null || _finale.phase.index >= FinalePhase.mixed.index) {
+      return null;
+    }
+    return quest.text('goal_ticks');
+  }
+
+  List<Widget> _goalHud() {
+    final text = _goalText();
+    if (text == null) return const [];
+    final t = crossroadsTicks(_satchel);
+    return [
+      PlayHud(
+        key: const Key('crossroads_goal'),
+        stepText: text,
+        ticks: [t.herbs, t.star],
+        config: _play,
+      ),
+    ];
   }
 
   /// Backdrop + (while arriving) the tablecloth close-up it pulls back from.

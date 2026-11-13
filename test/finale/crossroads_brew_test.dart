@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:hex_and_herb/data/finale_config.dart';
 import 'package:hex_and_herb/data/scene_data.dart';
 import 'package:hex_and_herb/data/slot_config.dart';
@@ -25,6 +26,7 @@ import 'package:hex_and_herb/widgets/finale/cauldron.dart';
 import 'package:hex_and_herb/widgets/finale/stir_pad.dart';
 
 import '../helpers/kitchen_rig.dart';
+import '../helpers/quiet_fonts.dart';
 import '../helpers/wizard_rig.dart';
 
 const Size _laptop = Size(1280, 800);
@@ -125,11 +127,17 @@ Future<void> _dismissBubbles(WidgetTester tester) =>
 Finder _card(String id) => find.byKey(BrewLayer.cardKey(id));
 
 
+/// A widget test whose body ignores the failed font downloads of the test
+/// environment (the goal line and the bubbles use web fonts).
+void testQ(String name, Future<void> Function(WidgetTester tester) body) =>
+    testWidgets(name, (tester) => quietFonts(() => body(tester)));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   group('hints', () {
-    testWidgets('herbs only: the Keeper says the Magician still owes his part',
+    testQ('herbs only: the Keeper says the Magician still owes his part',
         (tester) async {
       final w = await _world(tester, carried: ['herbal_base']);
       await _pump(tester, w);
@@ -144,7 +152,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets("the part only: the herbs are still at Baba Yaga's",
+    testQ("the part only: the herbs are still at Baba Yaga's",
         (tester) async {
       final w = await _world(tester, carried: ['magician_part']);
       await _pump(tester, w);
@@ -157,7 +165,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('nothing carried: nothing is said and no brew starts',
+    testQ('nothing carried: nothing is said and no brew starts',
         (tester) async {
       final w = await _world(tester);
       await _pump(tester, w);
@@ -222,7 +230,7 @@ void main() {
       await pumpFor(tester, 800);
     }
 
-    testWidgets(
+    testQ(
         'with the part only: a helper says the starlight line, then the '
         'Keeper asks for the herbs', (tester) async {
       final w = await _world(tester);
@@ -243,7 +251,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('with both parts: the line, then the brew starts by itself',
+    testQ('with both parts: the line, then the brew starts by itself',
         (tester) async {
       final w = await _world(tester);
       await _pump(tester, w,
@@ -261,7 +269,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('leaving the lab without the part says no starlight line',
+    testQ('leaving the lab without the part says no starlight line',
         (tester) async {
       final w = await _world(tester);
       await _pump(tester, w, routes: routes(w, LabExit.left, const []));
@@ -273,7 +281,7 @@ void main() {
   });
 
   group('the brew starts by itself', () {
-    testWidgets('both parts: the Keeper, then the Dragon, then the gauge',
+    testQ('both parts: the Keeper, then the Dragon, then the gauge',
         (tester) async {
       final w = await _world(tester, carried: ['herbal_base', 'magician_part']);
       await _pump(tester, w);
@@ -302,7 +310,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('re-entering after the start: no start lines, the gauge is there',
+    testQ('re-entering after the start: no start lines, the gauge is there',
         (tester) async {
       final w = await _world(tester,
           carried: ['herbal_base', 'magician_part'],
@@ -316,7 +324,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('too hot: the Keeper says it once, bubbles never stack',
+    testQ('too hot: the Keeper says it once, bubbles never stack',
         (tester) async {
       final w = await _world(tester,
           carried: ['herbal_base', 'magician_part'],
@@ -343,7 +351,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('the cauldron fits on every layout', (tester) async {
+    testQ('the cauldron fits on every layout', (tester) async {
       for (final size in const [
         Size(1280, 800),
         Size(768, 1024),
@@ -404,7 +412,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    testWidgets('both cards show; resuming after the warmth says nothing',
+    testQ('both cards show; resuming after the warmth says nothing',
         (tester) async {
       final w = await mixing(tester);
       expect(_card('herbal_base'), findsOneWidget);
@@ -415,7 +423,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('a part dropped early returns to the strip and changes nothing',
+    testQ('a part dropped early returns to the strip and changes nothing',
         (tester) async {
       final w = await mixing(tester);
       final home = tester.getCenter(_card('magician_part'));
@@ -441,7 +449,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets('a base dropped outside the cauldron goes back', (tester) async {
+    testQ('a base dropped outside the cauldron goes back', (tester) async {
       final w = await mixing(tester);
       final home = tester.getCenter(_card('herbal_base'));
       await drag(tester, _card('herbal_base'), const Offset(100, 200));
@@ -451,7 +459,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testWidgets(
+    testQ(
         'base, three stirs, the part in the middle: elixir and spoon are '
         'collected, the items are used up, +10 once', (tester) async {
       final w = await mixing(tester);
@@ -528,7 +536,7 @@ void main() {
       return (warm: warm, ledger: ledger, done: done);
     }
 
-    testWidgets('press raises the needle at 25 per second, release lowers it',
+    testQ('press raises the needle at 25 per second, release lowers it',
         (tester) async {
       final r = await pumpLayer(tester);
       final dragon = tester.getCenter(find.byKey(BrewLayer.dragonKey));
@@ -550,7 +558,7 @@ void main() {
       expect(r.warm.needle, lessThan(high));
     });
 
-    testWidgets('three seconds of green end the step: +10 once, presses ignored',
+    testQ('three seconds of green end the step: +10 once, presses ignored',
         (tester) async {
       final r = await pumpLayer(tester);
       final dragon = tester.getCenter(find.byKey(BrewLayer.dragonKey));
@@ -579,7 +587,7 @@ void main() {
       expect(r.ledger.events, hasLength(1));
     });
 
-    testWidgets('too hot: steam, the needle goes back to 50, no points',
+    testQ('too hot: steam, the needle goes back to 50, no points',
         (tester) async {
       final r = await pumpLayer(tester);
       final dragon = tester.getCenter(find.byKey(BrewLayer.dragonKey));
@@ -623,7 +631,7 @@ void main() {
           ),
         );
 
-    testWidgets('with the picture: drawn as a picture, water still in code',
+    testQ('with the picture: drawn as a picture, water still in code',
         (tester) async {
       await tester.pumpWidget(host({'assets/images/crossroads/cauldron.webp'}));
       await tester.pump();
@@ -633,7 +641,7 @@ void main() {
       expect(find.byKey(CauldronArt.liquidKey), findsOneWidget);
     });
 
-    testWidgets('without the picture: the code drawing fills the same box',
+    testQ('without the picture: the code drawing fills the same box',
         (tester) async {
       await tester.pumpWidget(host(<String>{}));
       await tester.pump();
