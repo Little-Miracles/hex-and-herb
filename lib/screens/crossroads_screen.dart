@@ -734,6 +734,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     await GuestData.instance.load();
     if (!_go) return;
     final give = _give = GiveGame(_journal, _satchel);
+    give.addListener(_rebuild);
     if (_finale.oilGiven) give.restore(oilGiven: true);
     // The signs wait for the rest of the story.
     _paths.holdForHelpers();
@@ -1458,7 +1459,14 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final quest = _quest;
     final cfg = _brewCfg;
     if (quest == null || _storyActive || _dawn || _hideOverlays) return null;
-    if (_giveShown) return cfg?.text('goal_give');
+    if (_giveShown) {
+      // The step is over once the elixir is given, before the thanks end.
+      return (_give?.elixirGiven ?? false) ? null : cfg?.text('goal_give');
+    }
+    // The elixir is made (or being given): no line until it is said.
+    if (_give != null || _finale.phase.index >= FinalePhase.mixed.index) {
+      return null;
+    }
     if (_brewShown && cfg != null) {
       if (_gaugeShown) return cfg.text('goal_warm');
       final brew = _brew;
@@ -1476,9 +1484,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       }
       // The Keeper and the Dragon are still speaking: the ticks stay.
       return quest.text('goal_ticks');
-    }
-    if (_give != null || _finale.phase.index >= FinalePhase.mixed.index) {
-      return null;
     }
     return quest.text('goal_ticks');
   }

@@ -357,26 +357,26 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Test laboratory play flow`
     - _Requirements: 17.3, 17.5, 17.6, 18.4, 19.2, 19.5, 19.11, 19.12, 21.2, 26.6, 26.8_
 
-- [ ] 11. Crossroads
-  - [ ] 11.1 Add the goal line and ticks to `CrossroadsScreen`
+- [x] 11. Crossroads
+  - [x] 11.1 Add the goal line and ticks to `CrossroadsScreen`
     - Show `GoalLineBar` with `goal_ticks` and two painted boxes when `!_storyActive && !_brewStarted && !_dawn && !_hideOverlays`; ticks from `crossroadsTicks(satchel)` fill within 300 ms and stay filled after a part is consumed; no goal line and no ticks while the opening story plays; when the story ends the ticks match the satchel; at brew start the ticks keep their state
     - Commit message: `Add crossroads goal line and ticks`
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.6, 22.7, 22.8, 1.1_
 
-  - [ ] 11.2 Add the Keeper missing-part lines and sign pulse
+  - [x] 11.2 Add the Keeper missing-part lines and sign pulse
     - `_finaleStep` handles `hintNeedBoth`; the Keeper says the line for the held parts on every arrival from the hut, the laboratory or a road (not directly after the opening story in the same visit); both parts held starts the brew with no line and no pulse
     - Start the sign pulse (`PulseGlow` stack item at the `sign_wizard` / `sign_yaga` anchors, under the signpost so the signs stay tappable) with the line; stop on bubble close (finish, tap or ✕), on a sign tap, or after `signPulseMaxMs` (10 s); the `Timer` is cancelled in `dispose`
     - Commit message: `Add Keeper missing part lines`
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 2.1_
 
-  - [ ] 11.3 Add brew goal lines, tap fallback and brew idle hint
+  - [x] 11.3 Add brew goal lines, tap fallback and brew idle hint
     - Show the five brew goal lines word for word during the warm, herbs, stir, starlight and give steps and remove each within 500 ms after its step ends; the order and success and failure conditions of finale-vodyanoy stay unchanged
     - Add a `TapCarry` to `BrewLayer` and `GiveLayer` (herbs, starlight, spoon, elixir); a tap on the cauldron during stirring counts as one stir step; a step finished by taps gives the same result and next step as by drag
     - Pulse and idle hint on the current step target (satchel card, cauldron, spoon or glass) with the Keeper or the Dragon as helper; `idle_brew` shows the marker unchanged
     - Commit message: `Add brew goal lines and tap fallback`
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-  - [ ] 11.4 Write crossroads widget tests in `test/screens/crossroads_play_test.dart`
+  - [x] 11.4 Write crossroads widget tests in `test/screens/crossroads_play_test.dart`
     - Goal line text for ticks and for each brew step against the data word for word at both sizes
     - The three Keeper lines for the matching missing part word for word, shown on every arrival, none when both parts are held
     - Sign pulse: starts with the line, only the right sign(s), stops on bubble close, on sign tap and at 10 s
