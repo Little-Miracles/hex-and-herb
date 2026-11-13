@@ -5,6 +5,7 @@ import '../data/recipe_data.dart';
 import '../game/journal_state.dart';
 import '../game/recipe_store.dart';
 import '../theme.dart';
+import 'finale/gold_seal.dart';
 import 'recipe_section.dart';
 import 'tr_text.dart';
 
@@ -16,6 +17,12 @@ class JournalPage extends StatelessWidget {
   const JournalPage({super.key, required this.greeting});
 
   final String greeting;
+
+  static const Key scoreRowKey = Key('journal_score_row');
+  static const Key scoreValueKey = Key('journal_score_value');
+
+  /// The marker keys of one entry: a gold seal, a red minus or an empty ring.
+  static Key markerKey(String id) => Key('journal_marker_$id');
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +40,14 @@ class JournalPage extends StatelessWidget {
                 Row(children: [
                   Text(
                     journal.scoreLabel,
-                    style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                    style: HexColors.inkText(
+                        fontSize: 22, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(width: 10),
                   w.Text(
                     '${journal.score}',
-                    style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                    style: HexColors.inkText(
+                        fontSize: 22, fontWeight: FontWeight.w800),
                   ),
                 ]),
                 const SizedBox(height: 8),
@@ -56,6 +65,22 @@ class JournalPage extends StatelessWidget {
                   const SizedBox(height: 8),
                   RecipeSection(recipe: recipe, store: store),
                 ],
+                const SizedBox(height: 12),
+                // The total again as the last row, for the printed page too.
+                Row(key: scoreRowKey, children: [
+                  Text(
+                    '${journal.scoreLabel}:',
+                    style: HexColors.inkText(
+                        fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(width: 10),
+                  w.Text(
+                    '${journal.score}',
+                    key: scoreValueKey,
+                    style: HexColors.inkText(
+                        fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                ]),
               ],
             ),
           ),
@@ -70,6 +95,30 @@ class _EntryRow extends StatelessWidget {
 
   final JournalEntry entry;
 
+  Widget _marker() {
+    if (entry.penalty) {
+      return const SizedBox(
+        width: 28,
+        height: 28,
+        child: Icon(Icons.remove_circle, size: 26, color: Color(0xFFB3261E)),
+      );
+    }
+    if (entry.done) return const GoldSeal(size: 28);
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      child: Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: HexColors.ink, width: 2),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -77,25 +126,12 @@ class _EntryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // A check mark for a done entry, an empty ring for an open task.
-          entry.done
-              ? Container(
-                  width: 24,
-                  height: 24,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFF2E7D32),
-                  ),
-                  child: const Icon(Icons.check, size: 18, color: Colors.white),
-                )
-              : Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: HexColors.ink, width: 2),
-                  ),
-                ),
+          // Exactly one marker: a gold seal for a done entry, a red minus
+          // for points taken away, an empty ring for an open task.
+          KeyedSubtree(
+            key: JournalPage.markerKey(entry.def.id),
+            child: _marker(),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
