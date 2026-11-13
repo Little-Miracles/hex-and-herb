@@ -1,0 +1,762 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+
+import '../../data/play_clear_config.dart';
+import '../../data/slot_config.dart';
+import '../../game/hut_steps.dart' show HuntConfig;
+import '../../game/mortar_game.dart';
+import '../../theme.dart';
+import '../finale/draw_kit.dart';
+import '../finale/slot_art.dart';
+import 'pulse_glow.dart';
+
+/// The grinding close-up: a big stone mortar and a pestle, a circular arrow,
+/// and a progress ring around the mortar. Drawing a circle with a finger or
+/// the pointer, in either direction, grinds one step; a tap on the mortar is
+/// the same step (the tap fallback). Leaf bits and a little green smoke come
+/// out of the bowl, at most [HuntConfig.maxLeafBits] at a time.
+///
+/// The panel only reports steps through [onGrindStep]; the 0 to 10 progress
+/// belongs to the game rules and comes back in [progress].
+class MortarPanel extends StatefulWidget {
+  const MortarPanel({
+    super.key,
+    required this.progress,
+    required this.onGrindStep,
+    required this.pulseClock,
+    required this.cfg,
+    this.slots,
+    this.play = const PlayClearConfig(),
+  });
+
+  /// Grind steps done so far (0 to `cfg.grindSteps`).
+  final int progress;
+  final VoidCallback onGrindStep;
+
+  /// The shared pulse clock of the screen (see `makePulseClock`).
+  final Animation<double> pulseClock;
+  final HuntConfig cfg;
+
+  /// Tests pass a slot config; the app reads the shared file.
+  final SlotConfig? slots;
+  final PlayClearConfig play;
+
+  /// The mortar takes this part of the shorter screen side (at least 30%).
+  static const double mortarWidthOfShortSide = 0.55;
+
+  /// The mortar box: 5 wide for 4 high.
+  static const double mortarAspect = 0.8;
+
+  /// Where the bowl opening is in the mortar box (fraction of its height).
+  static const double cavityY = 0.31;
+
+  /// Where the mortar box is, in the coordinates of the panel.
+  static Rect mortarRect(Size panel) {
+    final w = math.min(panel.width, panel.height) * mortarWidthOfShortSide;
+    final h = w * mortarAspect;
+    return Rect.fromCenter(
+        center: Offset(panel.width / 2, panel.height * 0.54),
+        width: w,
+        height: h);
+  }
+
+  @override
+  State<MortarPanel> createState() => _MortarPanelState();
+}
+
+class _MortarPanelState extends State<MortarPanel>
+    with SingleTickerProviderStateMixin {
+  late final MortarGame _game = MortarGame(maxSteps: widget.cfg.grindSteps);
+  final math.Random _random = math.Random(7);
+
+  // Leaf bits and smoke.
+  final List<MortarBit> _bits = <MortarBit>[];
+  final ValueNotifier<int> _nowMs = ValueNotifier<int>(0);
+  late final Ticker _ticker;
+
+  // The one pointer that grinds.
+  int? _pointer;
+  Offset _downAt = Offset.zero;
+  Duration _downTime = Duration.zero;
+  double _maxMove = 0;
+  double? _lastAngle;
+  Offset? _pestleTip;
+
+  bool get _frozen =>
+      widget.progress >= widget.cfg.grindSteps || _game.frozen;
+
+  int get _lifeMs => math.min(widget.cfg.leafLifeMs, 2000);
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _nowMs.dispose();
+    super.dispose();
+  }
+
+  void _onTick(Duration elapsed) {
+    final now = elapsed.inMilliseconds;
+    _bits.removeWhere((b) => now - b.bornMs >= _lifeMs);
+    _nowMs.value = now;
+    if (_bits.isEmpty) _ticker.stop();
+  }
+
+  // -- Geometry -------------------------------------------------------------
+
+  Rect _box(Size s) => MortarPanel.mortarRect(s);
+  Offset _spinCenter(Rect box) =>
+      Offset(box.center.dx, box.top + box.height * MortarPanel.cavityY);
+  double _hitRadius(Rect box) => box.width * 0.5;
+
+  /// Angle of [p] around the bowl opening; null too close to the middle.
+  double? _angleOf(Offset p, Rect box) {
+    final d = p - _spinCenter(box);
+    if (d.distance < box.width * 0.05) return null;
+    return math.atan2(d.dy, d.dx);
+  }
+
+  Offset _clampTip(Offset p, Rect box) {
+    final c = _spinCenter(box);
+    final d = p - c;
+    final max = box.width * 0.4;
+    if (d.distance <= max) return p;
+    return c + d / d.distance * max;
+  }
+
+  // -- Pointer ----------------------------------------------------------------
+
+  void _down(PointerDownEvent e, Size size) {
+    if (_pointer != null || _frozen) return;
+    final box = _box(size);
+    if ((e.localPosition - box.center).distance > _hitRadius(box)) return;
+    _pointer = e.pointer;
+    _game.pointerDown();
+    _downAt = e.localPosition;
+    _downTime = e.timeStamp;
+    _maxMove = 0;
+    _lastAngle = _angleOf(e.localPosition, box);
+    setState(() => _pestleTip = _clampTip(e.localPosition, box));
+  }
+
+  void _move(PointerMoveEvent e, Size size) {
+    if (e.pointer != _pointer) return;
+    final box = _box(size);
+    _maxMove = math.max(_maxMove, (e.localPosition - _downAt).distance);
+    final inside = (e.localPosition - box.center).distance <= _hitRadius(box);
+    if (inside) {
+      final a = _angleOf(e.localPosition, box);
+      final last = _lastAngle;
+      if (a != null && last != null) {
+        var delta = a - last;
+        while (delta > math.pi) {
+          delta -= 2 * math.pi;
+        }
+        while (delta < -math.pi) {
+          delta += 2 * math.pi;
+        }
+        if (_game.addAngle(delta * 180 / math.pi)) _step(box);
+      }
+      _lastAngle = a;
+    } else {
+      // Outside the mortar nothing counts; coming back starts fresh.
+      _lastAngle = null;
+    }
+    setState(() => _pestleTip = _clampTip(e.localPosition, box));
+  }
+
+  void _up(PointerEvent e, Size size, {required bool cancelled}) {
+    if (e.pointer != _pointer) return;
+    _pointer = null;
+    final ms = (e.timeStamp - _downTime).inMilliseconds;
+    final wasTap = !cancelled &&
+        ms < widget.cfg.tapMaxMs &&
+        _maxMove < widget.cfg.tapMaxMovePx;
+    if (_game.pointerUp(wasTap: wasTap)) _step(_box(size));
+    _lastAngle = null;
+    setState(() => _pestleTip = null);
+  }
+
+  void _step(Rect box) {
+    _spawn();
+    widget.onGrindStep();
+  }
+
+  /// Leaf bits fly out of the bowl, smoke rises. The oldest go first when
+  /// the limit is reached.
+  void _spawn() {
+    final now = _ticker.isActive ? _nowMs.value : 0;
+    const leaves = 6, puffs = 2;
+    final add = <MortarBit>[];
+    for (var i = 0; i < leaves; i++) {
+      final a = -math.pi / 2 + (_random.nextDouble() - 0.5) * 1.8;
+      final speed = 150 + _random.nextDouble() * 150;
+      add.add(MortarBit(
+        leaf: true,
+        bornMs: now,
+        dx: (_random.nextDouble() - 0.5) * 0.3,
+        vx: math.cos(a) * speed,
+        vy: math.sin(a) * speed,
+        rot: _random.nextDouble() * math.pi,
+        size: 0.6 + _random.nextDouble() * 0.6,
+      ));
+    }
+    for (var i = 0; i < puffs; i++) {
+      add.add(MortarBit(
+        leaf: false,
+        bornMs: now,
+        dx: (_random.nextDouble() - 0.5) * 0.4,
+        vx: (_random.nextDouble() - 0.5) * 20,
+        vy: -40 - _random.nextDouble() * 30,
+        rot: 0,
+        size: 0.8 + _random.nextDouble() * 0.5,
+      ));
+    }
+    _bits.addAll(add);
+    final max = widget.cfg.maxLeafBits;
+    while (_bits.length > max) {
+      _bits.removeAt(0);
+    }
+    if (!_ticker.isActive) {
+      _ticker.start();
+      // A restarted ticker counts from zero, and the list was empty.
+    }
+  }
+
+  // -- Build ------------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final size = Size(c.maxWidth, c.maxHeight);
+      final box = _box(size);
+      final fraction =
+          (widget.progress / widget.cfg.grindSteps).clamp(0.0, 1.0).toDouble();
+      final spin = _spinCenter(box);
+      final ringR = box.width * 0.62;
+      final pw = box.width * 0.2, ph = box.width * 0.62;
+      final tip = _pestleTip ?? (spin + Offset(box.width * 0.2, box.width * 0.12));
+      return Listener(
+        key: const Key('mortar_panel'),
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _down(e, size),
+        onPointerMove: (e) => _move(e, size),
+        onPointerUp: (e) => _up(e, size, cancelled: false),
+        onPointerCancel: (e) => _up(e, size, cancelled: true),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 400),
+          builder: (context, t, child) => Opacity(opacity: t, child: child),
+          child: Stack(fit: StackFit.expand, children: [
+            const ColoredBox(color: Color(0x59000000)),
+            // Progress ring around the mortar.
+            Positioned(
+              left: box.center.dx - ringR,
+              top: box.center.dy - ringR,
+              width: ringR * 2,
+              height: ringR * 2,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  key: const Key('mortar_ring'),
+                  painter: MortarRingPainter(fraction),
+                ),
+              ),
+            ),
+            // Pulse on the mortar while it waits for the player.
+            Positioned(
+              left: box.left,
+              top: box.top,
+              child: PulseGlow(
+                clock: widget.pulseClock,
+                active: _pointer == null && !_frozen,
+                size: box.size,
+                config: widget.play,
+              ),
+            ),
+            Positioned(
+              left: box.left,
+              top: box.top,
+              child: IgnorePointer(
+                child: SlotArt(
+                  slot: 'mortar',
+                  width: box.width,
+                  height: box.height,
+                  config: widget.slots,
+                  fallback: CustomPaint(
+                    key: const Key('mortar_box'),
+                    painter: MortarPainter(progress: fraction),
+                  ),
+                ),
+              ),
+            ),
+            // The circular arrow shows the way to draw.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  key: const Key('mortar_arrow'),
+                  painter: MortarArrowPainter(
+                      center: spin, radius: box.width * 0.3),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  key: const Key('mortar_fx'),
+                  painter: MortarFxPainter(
+                    bits: _bits,
+                    now: _nowMs,
+                    origin: spin,
+                    unit: box.width,
+                    lifeMs: _lifeMs,
+                  ),
+                ),
+              ),
+            ),
+            // The pestle follows the pointer, a little behind.
+            AnimatedPositioned(
+              key: const Key('mortar_pestle'),
+              duration: Duration(milliseconds: _pestleTip == null ? 350 : 60),
+              curve: Curves.easeOut,
+              left: tip.dx - pw / 2,
+              top: tip.dy - ph,
+              width: pw,
+              height: ph,
+              child: IgnorePointer(
+                child: Transform.rotate(
+                  angle: 0.3,
+                  alignment: Alignment.bottomCenter,
+                  child: SlotArt(
+                    slot: 'pestle',
+                    width: pw,
+                    height: ph,
+                    config: widget.slots,
+                    fallback: const CustomPaint(painter: PestlePainter()),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+    });
+  }
+}
+
+// -- Drawing --------------------------------------------------------------------
+
+const Color _stone = Color(0xFF8C877F);
+const Color _herbBright = Color(0xFF63B24A);
+const Color _herbDark = Color(0xFF2F6B2B);
+
+/// The stone mortar, lit from the top-left: a radial body, a lighter rim
+/// ring with a thin bright edge on the lit side, a dark cavity with green
+/// herbs, a dark rim on the shadow side and a contact shadow under the foot.
+/// [progress] 0..1 turns the herbs from fresh leaves to a darker paste.
+class MortarPainter extends CustomPainter {
+  const MortarPainter({this.progress = 0});
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // Rule 5: a soft ellipse and a dark strip where it touches the table.
+    contactShadow(canvas, Rect.fromLTRB(w * 0.24, h * 0.88, w * 0.76, h * 0.97));
+
+    // The foot.
+    final foot = RRect.fromLTRBR(
+        w * 0.24, h * 0.88, w * 0.76, h * 0.97, Radius.circular(h * 0.03));
+    final footBounds = foot.outerRect;
+    canvas.drawRRect(
+      foot,
+      Paint()
+        ..shader = bodyGradient(footBounds, const Color(0xFF6E6A63))
+            .createShader(footBounds),
+    );
+
+    // The round bowl body (rules 1 and 2: radial, lit top-left).
+    final body = Path()
+      ..moveTo(w * 0.04, h * 0.30)
+      ..cubicTo(w * 0.04, h * 0.64, w * 0.14, h * 0.82, w * 0.27, h * 0.91)
+      ..lineTo(w * 0.73, h * 0.91)
+      ..cubicTo(w * 0.86, h * 0.82, w * 0.96, h * 0.64, w * 0.96, h * 0.30)
+      ..close();
+    final bounds = body.getBounds();
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = bodyGradient(bounds, _stone, round: true)
+            .createShader(bounds),
+    );
+    // Rule 4: a thin dark rim on the shadow side.
+    rim(canvas, body, _stone);
+    // Rule 3: stone is matte, so a weak highlight.
+    specular(canvas, bounds, 0.2);
+
+    // The lip: an oval ring, lighter than the body.
+    final lip = Rect.fromLTRB(w * 0.04, h * 0.17, w * 0.96, h * 0.45);
+    canvas.drawOval(
+      lip,
+      Paint()
+        ..shader = bodyGradient(lip, const Color(0xFFA29D94), round: true)
+            .createShader(lip),
+    );
+    rim(canvas, Path()..addOval(lip), const Color(0xFFA29D94));
+    // A thin bright edge on the lit side of the lip.
+    canvas.drawArc(
+      lip.deflate(1.5),
+      math.pi * 0.85,
+      math.pi * 0.65,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.5, w * 0.006)
+        ..color = Colors.white.withOpacity(0.3),
+    );
+
+    // The cavity: the far wall on the lit side is lighter, the near
+    // top-left wall lies in shadow.
+    final cavity = Rect.fromLTRB(w * 0.10, h * 0.205, w * 0.90, h * 0.415);
+    canvas.drawOval(
+      cavity,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF24211E), Color(0xFF4A453F), Color(0xFF625C54)],
+          stops: [0.0, 0.6, 1.0],
+        ).createShader(cavity),
+    );
+
+    // The herbs in the bowl.
+    final herb = Color.lerp(_herbBright, _herbDark, progress)!;
+    final mound = Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.335), width: w * 0.5, height: h * 0.1);
+    canvas.drawOval(
+      mound,
+      Paint()
+        ..shader = bodyGradient(mound, herb, round: true).createShader(mound),
+    );
+    final leafCount = (7 * (1 - progress * 0.8)).round().clamp(2, 7);
+    for (var i = 0; i < leafCount; i++) {
+      final f = i / 7;
+      canvas.save();
+      canvas.translate(w * (0.34 + 0.32 * ((i * 37) % 7) / 6),
+          h * (0.31 + 0.04 * math.sin(f * 9)));
+      canvas.rotate(-0.8 + f * 2.2);
+      final leaf = Rect.fromCenter(
+          center: Offset.zero, width: w * 0.09, height: h * 0.035);
+      canvas.drawOval(
+        leaf,
+        Paint()
+          ..shader = bodyGradient(leaf, Color.lerp(herb, Colors.white, 0.1)!)
+              .createShader(leaf),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(MortarPainter oldDelegate) => oldDelegate.progress != progress;
+}
+
+/// The wooden pestle (head at the bottom). It leans a little; the screen
+/// rotates it around its head.
+class PestlePainter extends CustomPainter {
+  const PestlePainter();
+  static const Color _wood = Color(0xFF8A6A47);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // A soft shadow where the head touches the herbs.
+    contactShadow(canvas, Rect.fromLTRB(w * 0.1, h * 0.93, w * 0.9, h));
+    final handle = RRect.fromLTRBR(
+        w * 0.3, 0, w * 0.7, h * 0.78, Radius.circular(w * 0.2));
+    final head = RRect.fromLTRBR(
+        w * 0.08, h * 0.62, w * 0.92, h, Radius.circular(w * 0.38));
+    final path = Path.combine(ui.PathOperation.union,
+        Path()..addRRect(handle), Path()..addRRect(head));
+    final bounds = path.getBounds();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = bodyGradient(bounds, _wood).createShader(bounds),
+    );
+    rim(canvas, path, _wood);
+    // Wood: a weak highlight, kept on the handle (clipped to the shape).
+    canvas.save();
+    canvas.clipPath(path);
+    specular(canvas, Rect.fromLTWH(w * 0.28, 0, w * 0.44, h * 0.8), 0.22);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(PestlePainter oldDelegate) => false;
+}
+
+/// The cloth pouch the ground herbs go into. [grounded] draws the contact
+/// shadow (it stands on something); a flying pouch has none.
+class PouchPainter extends CustomPainter {
+  const PouchPainter({this.grounded = true});
+  final bool grounded;
+  static const Color _cloth = Color(0xFFCDB78F);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    if (grounded) {
+      contactShadow(canvas, Rect.fromLTRB(w * 0.2, h * 0.9, w * 0.8, h * 0.97));
+    }
+    final sack = Path()
+      ..moveTo(w * 0.40, h * 0.30)
+      ..cubicTo(w * 0.05, h * 0.50, w * 0.06, h * 0.92, w * 0.5, h * 0.95)
+      ..cubicTo(w * 0.94, h * 0.92, w * 0.95, h * 0.50, w * 0.60, h * 0.30)
+      ..close();
+    final bounds = sack.getBounds();
+    canvas.drawPath(
+      sack,
+      Paint()
+        ..shader = bodyGradient(bounds, _cloth, round: true)
+            .createShader(bounds),
+    );
+    rim(canvas, sack, _cloth);
+    specular(canvas, bounds, 0.2);
+    // The gathered neck above the string.
+    final neck = Path()
+      ..moveTo(w * 0.40, h * 0.30)
+      ..quadraticBezierTo(w * 0.28, h * 0.08, w * 0.36, h * 0.04)
+      ..quadraticBezierTo(w * 0.5, h * 0.12, w * 0.64, h * 0.04)
+      ..quadraticBezierTo(w * 0.72, h * 0.08, w * 0.60, h * 0.30)
+      ..close();
+    final nb = neck.getBounds();
+    canvas.drawPath(
+      neck,
+      Paint()..shader = bodyGradient(nb, _cloth).createShader(nb),
+    );
+    rim(canvas, neck, _cloth);
+    // The string.
+    canvas.drawLine(
+      Offset(w * 0.38, h * 0.30),
+      Offset(w * 0.62, h * 0.30),
+      Paint()
+        ..color = const Color(0xFF5A3E26)
+        ..strokeWidth = math.max(2, w * 0.04)
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(PouchPainter oldDelegate) => oldDelegate.grounded != grounded;
+}
+
+/// The cloth pouch as a widget: picture slot `pouch`, else the drawing.
+class MortarPouch extends StatelessWidget {
+  const MortarPouch({
+    super.key,
+    required this.size,
+    this.grounded = true,
+    this.slots,
+  });
+  final double size;
+  final bool grounded;
+  final SlotConfig? slots;
+
+  @override
+  Widget build(BuildContext context) => SlotArt(
+        slot: 'pouch',
+        width: size,
+        height: size,
+        config: slots,
+        fallback: CustomPaint(painter: PouchPainter(grounded: grounded)),
+      );
+}
+
+/// The gold progress ring: a faint track and a gold arc from the top,
+/// clockwise, with a soft glow at its head.
+class MortarRingPainter extends CustomPainter {
+  const MortarRingPainter(this.fraction);
+
+  /// 0..1 of the ring that is filled.
+  final double fraction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width / 2 - 6;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: r);
+    canvas.drawArc(
+      rect,
+      0,
+      2 * math.pi,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..color = Colors.white.withOpacity(0.14),
+    );
+    if (fraction <= 0) return;
+    final sweep = 2 * math.pi * fraction;
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..strokeCap = StrokeCap.round
+        ..shader = SweepGradient(
+          startAngle: -math.pi / 2,
+          endAngle: -math.pi / 2 + math.max(sweep, 0.01),
+          colors: const [Color(0xFFE0A93A), HexColors.goldenGlow],
+        ).createShader(rect),
+    );
+    final head = size.center(Offset.zero) +
+        Offset(math.cos(-math.pi / 2 + sweep), math.sin(-math.pi / 2 + sweep)) *
+            r;
+    softGlow(canvas, head, 16, HexColors.goldenGlow);
+  }
+
+  @override
+  bool shouldRepaint(MortarRingPainter oldDelegate) => oldDelegate.fraction != fraction;
+}
+
+/// A circular arrow over the bowl opening, flattened to the bowl's
+/// perspective, clockwise, with an arrow head at its end.
+class MortarArrowPainter extends CustomPainter {
+  const MortarArrowPainter({required this.center, required this.radius});
+  final Offset center;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rx = radius, ry = radius * 0.3;
+    final rect = Rect.fromCenter(center: center, width: rx * 2, height: ry * 2);
+    const start = math.pi * 0.2, sweep = math.pi * 1.5;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..color = HexColors.silverBright.withOpacity(0.8);
+    // A dark under-stroke keeps it readable on the pale stone.
+    canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.black.withOpacity(0.25));
+    canvas.drawArc(rect, start, sweep, false, paint);
+    const end = start + sweep;
+    final tip = center + Offset(math.cos(end) * rx, math.sin(end) * ry);
+    // The way of travel at the end of the arc (clockwise on screen).
+    final dir = Offset(-math.sin(end) * rx, math.cos(end) * ry);
+    final d = dir / dir.distance;
+    final n = Offset(-d.dy, d.dx);
+    final head = Path()
+      ..moveTo(tip.dx + d.dx * 10, tip.dy + d.dy * 10)
+      ..lineTo(tip.dx - d.dx * 4 + n.dx * 8, tip.dy - d.dy * 4 + n.dy * 8)
+      ..lineTo(tip.dx - d.dx * 4 - n.dx * 8, tip.dy - d.dy * 4 - n.dy * 8)
+      ..close();
+    canvas.drawPath(head, Paint()..color = paint.color);
+  }
+
+  @override
+  bool shouldRepaint(MortarArrowPainter oldDelegate) =>
+      oldDelegate.center != center || oldDelegate.radius != radius;
+}
+
+/// One leaf bit or smoke puff.
+class MortarBit {
+  MortarBit({
+    required this.leaf,
+    required this.bornMs,
+    required this.dx,
+    required this.vx,
+    required this.vy,
+    required this.rot,
+    required this.size,
+  });
+  final bool leaf;
+  final int bornMs;
+
+  /// Start offset from the bowl opening, in mortar widths.
+  final double dx;
+
+  /// Speed in pixels per second.
+  final double vx, vy;
+  final double rot, size;
+}
+
+/// Paints the leaf bits and smoke. Items older than [lifeMs] are not drawn
+/// (and the panel removes them), so at most the configured number ever show.
+class MortarFxPainter extends CustomPainter {
+  MortarFxPainter({
+    required this.bits,
+    required this.now,
+    required this.origin,
+    required this.unit,
+    required this.lifeMs,
+  }) : super(repaint: now);
+
+  final List<MortarBit> bits;
+  final ValueListenable<int> now;
+  final Offset origin;
+
+  /// The mortar width in pixels; sizes scale with it.
+  final double unit;
+  final int lifeMs;
+
+  /// How many items are on screen right now.
+  int get liveCount =>
+      bits.where((b) => now.value - b.bornMs < lifeMs).length;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final b in bits) {
+      final age = now.value - b.bornMs;
+      if (age < 0 || age >= lifeMs) continue;
+      final t = age / lifeMs;
+      final s = age / 1000.0;
+      final start = origin + Offset(b.dx * unit, 0);
+      if (b.leaf) {
+        // Thrown up, then pulled down by gravity.
+        final p = start + Offset(b.vx * s, b.vy * s + 0.5 * 420 * s * s);
+        final r = unit * 0.03 * b.size;
+        canvas.save();
+        canvas.translate(p.dx, p.dy);
+        canvas.rotate(b.rot + s * 4);
+        final leaf = Rect.fromCenter(
+            center: Offset.zero, width: r * 2.4, height: r * 1.2);
+        // The layer paint fades the whole leaf out.
+        canvas.saveLayer(leaf.inflate(2),
+            Paint()..color = Colors.white.withOpacity(1 - t));
+        canvas.drawOval(
+          leaf,
+          Paint()..shader = bodyGradient(leaf, _herbBright).createShader(leaf),
+        );
+        canvas.restore();
+        canvas.restore();
+      } else {
+        final p = start + Offset(b.vx * s, b.vy * s);
+        final r = unit * (0.05 + 0.07 * t) * b.size;
+        softGlow(canvas, p, r, _herbBright.withOpacity(0.55 * (1 - t)));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(MortarFxPainter oldDelegate) => true;
+}

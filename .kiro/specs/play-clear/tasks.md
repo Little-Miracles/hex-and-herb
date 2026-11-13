@@ -296,7 +296,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - _Requirements: 1.1, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 9.5, 9.7, 11.1, 11.2, 11.5, 11.6, 11.7, 11.8, 12.1, 12.2, 12.5, 12.6, 13.5, 13.9, 26.6_
 
 - [ ] 9. Mortar and hut done
-  - [ ] 9.1 Create `MortarPanel` (`lib/widgets/play/mortar_panel.dart`)
+  - [x] 9.1 Create `MortarPanel` (`lib/widgets/play/mortar_panel.dart`)
     - Code-drawn stone mortar, pestle and cloth pouch following `.kiro/steering/drawing.md`, each wrapped in `SlotArt` (`mortar`, `pestle`, `pouch`); mortar at least 30% of the shorter screen side; circular arrow; progress ring; pestle follows the pointer inside the mortar bounds with at most 100 ms lag
     - Pointer path turns into `atan2` angle steps for `MortarGame`; a tap (press and release under 300 ms, under 10 px) is the Tap_Fallback; callback `onGrindStep`; green leaf bits and a little green smoke, at most 30 items at a time, each gone within 2 s
     - Check the drawing at 1280 px width against drawing rules 1 to 6
