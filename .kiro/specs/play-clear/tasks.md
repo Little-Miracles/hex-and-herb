@@ -121,7 +121,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 14.4, 14.5, 14.9, 14.10, 14.11**
     - Commit message: `Test mortar progress property`
 
-  - [ ] 2.8 Create `HuntZones` in `lib/game/hunt_zones.dart`
+  - [x] 2.8 Create `HuntZones` in `lib/game/hunt_zones.dart`
     - `HuntZone {id, right, rect}`, `pick(screenPoint, PictureMap)` (a core-rect hit wins; otherwise the nearest enlarged zone; at most one result), `enlarged(zone, map)` (at least 44 x 44 px on screen, grown around the bundle centre)
     - Uses the existing `PictureMap` cover transform
     - Commit message: `Add HuntZones picking`
