@@ -72,9 +72,9 @@ void main() {
       def = recipes.firstWhere((r) => r.id == 'vodyanoy_elixir');
     });
 
-    test('title and empty card', () {
+    test('title and filled card', () {
       expect(def.title, "Vodyanoy's Morning Elixir");
-      expect(def.card, isEmpty);
+      expect(def.card, startsWith("Vodyanoy's Morning Elixir\n"));
     });
 
     test('two groups in order with headings and sources', () {
