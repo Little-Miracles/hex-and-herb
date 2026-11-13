@@ -11,8 +11,21 @@ enum HutStep { herbHunt, mortar, done }
 /// What a tap on a bundle did.
 enum BundleTap { found, alreadyFound, decoyFirst, decoyAgain, ignored }
 
-/// Numbers and texts of the herb hunt. Loading it from the data file comes
-/// with the data task; tests build it with [HuntConfig.forTesting].
+/// Where the cat's eyes are in the hut picture (picture pixels).
+class CatEyesCfg {
+  const CatEyesCfg({
+    this.x = 1079,
+    this.y = 160,
+    this.gap = 10,
+    this.radius = 3,
+    this.imageW = 1536,
+    this.imageH = 719,
+  });
+  final double x, y, gap, radius, imageW, imageH;
+}
+
+/// Numbers and texts of the herb hunt. The data file builds it (see
+/// `huntFromJson`); tests build it with [HuntConfig.forTesting].
 class HuntConfig {
   const HuntConfig({
     required this.zones,
@@ -23,6 +36,17 @@ class HuntConfig {
     this.pointsBase = 20,
     this.doneItems = const ['ginger', 'turmeric', 'aloe'],
     this.texts = const {},
+    this.swayHerbIds = const {},
+    this.catEyes = const CatEyesCfg(),
+    this.tableViewX = 0.5,
+    this.mortarGlideMs = 900,
+    this.circleDeg = 330,
+    this.tapMaxMs = 300,
+    this.tapMaxMovePx = 10,
+    this.maxLeafBits = 30,
+    this.leafLifeMs = 2000,
+    this.minHitPx = 44,
+    this.decoyBubbleMs = 2000,
   });
 
   /// The seven zones of the design (3 right, 4 decoys), same numbers as the
@@ -46,6 +70,20 @@ class HuntConfig {
 
   /// Journal texts by key (`herb_found_<id>`, `decoy_<id>`, `base_ready`).
   final Map<String, String> texts;
+
+  /// Zone id -> id of the swaying bundle in `herbs` (same picture region).
+  final Map<String, String> swayHerbIds;
+  final CatEyesCfg catEyes;
+
+  /// Where the camera looks at the table (0 = left edge, 1 = right edge).
+  final double tableViewX;
+  final int mortarGlideMs;
+  final double circleDeg;
+  final int tapMaxMs;
+  final double tapMaxMovePx;
+  final int maxLeafBits, leafLifeMs;
+  final double minHitPx;
+  final int decoyBubbleMs;
 
   HuntZone? zone(String id) {
     for (final z in zones) {

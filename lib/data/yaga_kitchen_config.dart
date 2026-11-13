@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
+import '../game/hunt_zones.dart' show HuntZone;
+import '../game/hut_steps.dart' show CatEyesCfg, HuntConfig;
+
 /// Thrown by [YagaKitchenConfig.fromJson]; names the offending field.
 class KitchenConfigError implements Exception {
   const KitchenConfigError(this.field);
@@ -63,6 +66,54 @@ Rect _rect(dynamic v, String f, Size picture) {
   );
   if (r.width <= 0 || r.height <= 0) _bad(f);
   return r;
+}
+
+/// Builds the herb hunt rules from the `hunt` block; [texts] is the file's
+/// `texts` map (the ledger texts come from it).
+HuntConfig huntFromJson(
+    Map<String, dynamic> json, Size picture, Map<String, String> texts) {
+  final zoneRows = _list(json['zones'], 'hunt.zones', min: 1);
+  final zones = <HuntZone>[];
+  for (var i = 0; i < zoneRows.length; i++) {
+    final f = 'hunt.zones[$i]';
+    final z = _map(zoneRows[i], f);
+    zones.add(HuntZone(_str(z['id'], '$f.id'), _bool(z['right'], '$f.right'),
+        _rect(z['rect'], '$f.rect', picture)));
+  }
+  if (zones.map((z) => z.id).toSet().length != zones.length) {
+    _bad('hunt.zones');
+  }
+  final sway = _map(json['swayHerbIds'], 'hunt.swayHerbIds');
+  final eyes = _map(json['catEyes'], 'hunt.catEyes');
+  return HuntConfig(
+    zones: zones,
+    grindSteps: _int(json['grindSteps'], 'hunt.grindSteps', lo: 1, hi: 100),
+    pointsHerb: _int(json['pointsHerb'], 'hunt.pointsHerb'),
+    pointsDecoy: _int(json['pointsDecoy'], 'hunt.pointsDecoy'),
+    pointsDone: _int(json['pointsDone'], 'hunt.pointsDone'),
+    pointsBase: _int(json['pointsBase'], 'hunt.pointsBase'),
+    texts: texts,
+    swayHerbIds: {
+      for (final e in sway.entries) e.key: _str(e.value, 'hunt.swayHerbIds.${e.key}'),
+    },
+    catEyes: CatEyesCfg(
+      x: _num(eyes['x'], 'hunt.catEyes.x', hi: picture.width),
+      y: _num(eyes['y'], 'hunt.catEyes.y', hi: picture.height),
+      gap: _num(eyes['gap'], 'hunt.catEyes.gap', hi: 100),
+      radius: _num(eyes['radius'], 'hunt.catEyes.radius', lo: 0.5, hi: 50),
+      imageW: _num(eyes['imageW'], 'hunt.catEyes.imageW', lo: 1),
+      imageH: _num(eyes['imageH'], 'hunt.catEyes.imageH', lo: 1),
+    ),
+    tableViewX: _num(json['tableViewX'], 'hunt.tableViewX', hi: 1),
+    mortarGlideMs: _int(json['mortarGlideMs'], 'hunt.mortarGlideMs', lo: 1),
+    circleDeg: _num(json['circleDeg'], 'hunt.circleDeg', lo: 1, hi: 360),
+    tapMaxMs: _int(json['tapMaxMs'], 'hunt.tapMaxMs', lo: 1),
+    tapMaxMovePx: _num(json['tapMaxMovePx'], 'hunt.tapMaxMovePx', lo: 1),
+    maxLeafBits: _int(json['maxLeafBits'], 'hunt.maxLeafBits', lo: 1, hi: 30),
+    leafLifeMs: _int(json['leafLifeMs'], 'hunt.leafLifeMs', lo: 1),
+    minHitPx: _num(json['minHitPx'], 'hunt.minHitPx', lo: 1),
+    decoyBubbleMs: _int(json['decoyBubbleMs'], 'hunt.decoyBubbleMs', lo: 1),
+  );
 }
 
 /// A hanging herb bundle in the picture.
@@ -335,6 +386,7 @@ class YagaKitchenConfig {
     required this.sounds,
     required this.timings,
     required this.texts,
+    required this.hunt,
   });
 
   static const String assetPath = 'assets/data/yaga_kitchen.json';
@@ -389,6 +441,9 @@ class YagaKitchenConfig {
   final Map<String, String> sounds;
   final KitchenTimings timings;
   final Map<String, String> texts;
+
+  /// The herb hunt rules, with the journal texts from [texts].
+  final HuntConfig hunt;
 
   String text(String key) {
     final t = texts[key];
@@ -582,6 +637,10 @@ class YagaKitchenConfig {
         _str(r, 'required'),
     ];
 
+    final textsMap = <String, String>{
+      for (final e in _map(json['texts'], 'texts').entries)
+        e.key: _str(e.value, 'texts.${e.key}'),
+    };
     final cfg = YagaKitchenConfig(
       picture: picture,
       required: required,
@@ -638,10 +697,8 @@ class YagaKitchenConfig {
           e.key: _str(e.value, 'sounds.${e.key}'),
       },
       timings: KitchenTimings(timings),
-      texts: {
-        for (final e in _map(json['texts'], 'texts').entries)
-          e.key: _str(e.value, 'texts.${e.key}'),
-      },
+      texts: textsMap,
+      hunt: huntFromJson(_map(json['hunt'], 'hunt'), picture, textsMap),
     );
     for (final k in kKitchenTextKeys) {
       if (!cfg.texts.containsKey(k)) _bad('texts.$k');
