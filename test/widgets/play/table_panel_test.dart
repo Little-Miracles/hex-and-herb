@@ -89,6 +89,19 @@ void main() {
     });
   }
 
+  for (final size in [_laptop, _phone]) {
+    testWidgets('itemRect gives the boxes the build uses at ${size.width.toInt()}',
+        (tester) async {
+      await _pump(tester, size);
+      for (var i = 0; i < ids.length; i++) {
+        final real = tester.getRect(find.byKey(TablePanel.itemKey(ids[i])));
+        final calc = TablePanel.itemRect(size, ids.length, i);
+        expect((real.center - calc.center).distance, lessThan(1), reason: ids[i]);
+        expect(real.width, closeTo(calc.width, 0.5));
+      }
+    });
+  }
+
   testWidgets('a tap reports the item; a found item takes no tap',
       (tester) async {
     final taps = <String>[];

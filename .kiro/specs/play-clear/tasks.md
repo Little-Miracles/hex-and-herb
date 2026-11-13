@@ -329,7 +329,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add TablePanel`
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.10, 2.1, 2.2, 25.3_
 
-  - [ ] 10.2 Wire the table step into `WizardLabScreen`
+  - [x] 10.2 Wire the table step into `WizardLabScreen`
     - Replace `LabItemsLayer` and `ProgressChip` by `LabSteps`, `PlayHud` with `ItemStrip` (lemon, flaxseed oil, honey) and `TablePanel`; replace the 20 s hint timer by `IdleHintLayer`; move `labRectOnScreen` and `kMinHit` to `lab_geometry.dart` and delete `lab_items_layer.dart` with the tests that cover only it
     - After the greeting ends (typed out or skipped) show the Wizard bubble `table_ask` within 500 ms; when it starts typing glide the camera to the table in 1 to 2 s; an interrupted glide stops and the step and goal line stay; a saved `table` step skips the greeting and the bubble
     - Goal line `goal_table` in the same place on every layout; needed item: fly to its strip slot within 1 s, counter update, existing scoring; found item tapped again does nothing; decoy: existing Wizard line as a bubble with no close button, 1 point only the first time

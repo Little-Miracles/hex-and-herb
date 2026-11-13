@@ -46,15 +46,12 @@ class LabItemDef {
     required this.name,
     required this.correct,
     required this.draw,
-    required this.rect,
     this.lineKey,
   });
   final String id, name, draw;
   final bool correct;
   final String? lineKey;
 
-  /// Picture pixels of the lab picture.
-  final Rect rect;
 
   factory LabItemDef.fromJson(Map<String, dynamic> j) => LabItemDef(
         id: _s(j['id']),
@@ -62,7 +59,6 @@ class LabItemDef {
         correct: j['correct'] == true,
         draw: _s(j['draw'], 'picture'),
         lineKey: j['line_key'] is String ? j['line_key'] as String : null,
-        rect: _r(j['rect']),
       );
 }
 
@@ -73,12 +69,19 @@ class LabTableCfg {
     this.glideMs = 1500,
     this.toTelescopeMs = 1500,
     this.minItemPx = 44,
+    this.flyMs = 800,
+    this.tableX = 0.35,
+    this.telescopeX = 0.28,
   });
 
   /// Item ids in the order they stand in the row.
   final List<String> order;
-  final int glideMs, toTelescopeMs;
+  final int glideMs, toTelescopeMs, flyMs;
   final double minItemPx;
+
+  /// Where the view centres for the table and the telescope, as fractions of
+  /// the width of the lab picture.
+  final double tableX, telescopeX;
 
   factory LabTableCfg.fromJson(Object? v) {
     final j = _m(v);
@@ -87,6 +90,9 @@ class LabTableCfg {
       glideMs: _i(j['glideMs'], 1500),
       toTelescopeMs: _i(j['toTelescopeMs'], 1500),
       minItemPx: _d(j['minItemPx'], 44),
+      flyMs: _i(j['flyMs'], 800),
+      tableX: _d(j['tableX'], 0.35),
+      telescopeX: _d(j['telescopeX'], 0.28),
     );
   }
 }
@@ -95,13 +101,10 @@ class LabConfig {
   const LabConfig({
     this.table = const LabTableCfg(),
     required this.guest,
-    required this.chipLabel,
     required this.foundPrefix,
     required this.wrongPrefix,
     required this.pointsRight,
     required this.pointsWrong,
-    required this.hintAfterSec,
-    required this.tagMs,
     required this.wrongBubbleMs,
     required this.required,
     required this.items,
@@ -118,8 +121,8 @@ class LabConfig {
   static const String assetPath = 'assets/data/finale_lab.json';
 
   final LabTableCfg table;
-  final String guest, chipLabel, foundPrefix, wrongPrefix;
-  final int pointsRight, pointsWrong, hintAfterSec, tagMs, wrongBubbleMs;
+  final String guest, foundPrefix, wrongPrefix;
+  final int pointsRight, pointsWrong, wrongBubbleMs;
   final List<String> required;
   final List<LabItemDef> items;
 
@@ -157,13 +160,10 @@ class LabConfig {
     return LabConfig(
       table: LabTableCfg.fromJson(j['table']),
       guest: _s(j['guest'], 'vodyanoy'),
-      chipLabel: _s(j['chip_label'], kMissingText),
       foundPrefix: _s(j['found_prefix'], 'Found: '),
       wrongPrefix: _s(j['wrong_prefix'], 'Not this one: '),
       pointsRight: _i(j['points_right'], 5),
       pointsWrong: _i(j['points_wrong'], 1),
-      hintAfterSec: _i(j['hint_after_sec'], 20),
-      tagMs: _i(j['tag_ms'], 2000),
       wrongBubbleMs: _i(j['wrong_bubble_ms'], 2000),
       required: _strings(j['required']),
       items: j['items'] is List

@@ -1,23 +1,20 @@
 {
-  "note": "Rectangles are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). First guesses: the author tunes them here.",
+  "note": "Rectangles are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). The table row order and the view targets (tableX, telescopeX: fractions of the picture width) are in table.",
   "guest": "vodyanoy",
-  "chip_label": "The Magician's part",
   "found_prefix": "Found: ",
   "wrong_prefix": "Not this one: ",
   "points_right": 5,
   "points_wrong": 1,
-  "hint_after_sec": 20,
-  "tag_ms": 2000,
   "wrong_bubble_ms": 2000,
   "required": ["lemon", "flaxseed_oil", "honey"],
   "picture": { "width": 1694, "height": 719 },
   "items": [
-    { "id": "lemon", "name": "Lemon", "correct": true, "draw": "picture", "rect": [300, 450, 362, 512] },
-    { "id": "flaxseed_oil", "name": "Flaxseed oil", "correct": true, "draw": "flaxseed_oil_bottle", "rect": [1445, 190, 1505, 248] },
-    { "id": "honey", "name": "Honey", "correct": true, "draw": "picture", "rect": [1210, 100, 1268, 150] },
-    { "id": "olive_oil", "name": "Olive oil", "correct": false, "draw": "picture", "line_key": "wrong_olive_oil", "rect": [8, 470, 66, 530] },
-    { "id": "lime", "name": "Lime", "correct": false, "draw": "picture", "line_key": "wrong_lime", "rect": [700, 500, 760, 560] },
-    { "id": "maple_syrup", "name": "Maple syrup", "correct": false, "draw": "maple_syrup_jar", "line_key": "wrong_maple_syrup", "rect": [1140, 590, 1200, 650] }
+    { "id": "lemon", "name": "Lemon", "correct": true, "draw": "picture" },
+    { "id": "flaxseed_oil", "name": "Flaxseed oil", "correct": true, "draw": "flaxseed_oil_bottle" },
+    { "id": "honey", "name": "Honey", "correct": true, "draw": "picture" },
+    { "id": "olive_oil", "name": "Olive oil", "correct": false, "draw": "picture", "line_key": "wrong_olive_oil" },
+    { "id": "lime", "name": "Lime", "correct": false, "draw": "picture", "line_key": "wrong_lime" },
+    { "id": "maple_syrup", "name": "Maple syrup", "correct": false, "draw": "maple_syrup_jar", "line_key": "wrong_maple_syrup" }
   ],
   "telescope": {
     "rect": [405, 355, 540, 590],
@@ -31,21 +28,22 @@
     "order": ["lemon", "honey", "olive_oil", "lime", "flaxseed_oil", "maple_syrup"],
     "glideMs": 1500,
     "toTelescopeMs": 1500,
-    "minItemPx": 44
+    "minItemPx": 44,
+    "flyMs": 800,
+    "tableX": 0.35,
+    "telescopeX": 0.28
   },
   "texts": {
     "table_ask": "Lemon, flaxseed oil and honey wait on my table. Bring them, then we catch some starlight.",
+    "table_counter": "{n}/3",
     "goal_table": "Take lemon, flaxseed oil and honey from the Wizard's table.",
     "goal_telescope": "Catch the starlight: turn the telescope rings.",
     "idle_table": "TODO: text from author",
     "idle_telescope": "TODO: text from author",
     "idle_done": "TODO: text from author",
-    "ask": "Lemon, flaxseed oil and honey — they are somewhere on my shelves. Bring them to the table.",
-    "hint": "Look where the light is warm. My shelves keep the honest things.",
     "wrong_olive_oil": "Olive oil? Good for a salad, not for this elixir.",
     "wrong_lime": "A lime is not a lemon, apprentice. Look again.",
     "wrong_maple_syrup": "Sweet, but the recipe asks for honey.",
-    "found_all": "Good. Now they need starlight. Come to the telescope.",
     "starlight": "Starlight caught. Go — the Water Spirit is waiting.",
     "vial_label": "Starlight vial"
   }

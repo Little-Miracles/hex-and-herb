@@ -61,13 +61,47 @@ class TablePanel extends StatelessWidget {
     return math.max(min, math.min(max, inner / math.max(1, count)));
   }
 
+  /// The panel box for a screen [area], the same place the build puts it.
+  static Rect panelRect(Size area, int count,
+      {double min = 44, double max = 132}) {
+    final side = itemSide(area.width, count, min: min, max: max);
+    final w = count * side + (count - 1) * _gap + 2 * _pad;
+    final h = side + 2 * _pad;
+    return Rect.fromLTWH(
+        (area.width - w) / 2, (area.height - h) * (1 + _alignY) / 2, w, h);
+  }
+
+  /// The box of item [index] for a screen [area].
+  static Rect itemRect(Size area, int count, int index,
+      {double min = 44, double max = 132}) {
+    final side = itemSide(area.width, count, min: min, max: max);
+    final p = panelRect(area, count, min: min, max: max);
+    return Rect.fromLTWH(
+        p.left + _pad + index * (side + _gap), p.top + _pad, side, side);
+  }
+
+  static const double _alignY = 0.12;
+
+  /// The picture of one item in a square of [side]; the same drawing is used
+  /// in the row, in the strip and while an item flies.
+  static Widget itemArt(LabItemDef item, double side, {SlotConfig? slots}) {
+    switch (item.draw) {
+      case 'flaxseed_oil_bottle':
+        return FlaxseedOilBottleArt(side: side, slots: slots);
+      case 'maple_syrup_jar':
+        return MapleSyrupJarArt(side: side, slots: slots);
+      default:
+        return IngredientImage(item.id, size: side, glow: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final side = itemSide(box.maxWidth, items.length,
           min: minItemPx, max: maxItemPx);
       return Align(
-        alignment: const Alignment(0, 0.12),
+        alignment: const Alignment(0, _alignY),
         child: Container(
           key: panelKey,
           padding: const EdgeInsets.all(_pad),
@@ -126,24 +160,13 @@ class TablePanel extends StatelessWidget {
                 if (taken)
                   _EmptyPlace(side: side)
                 else
-                  _art(item, side),
+                  itemArt(item, side, slots: slots),
               ],
             ),
           ),
         ),
       );
     });
-  }
-
-  Widget _art(LabItemDef item, double side) {
-    switch (item.draw) {
-      case 'flaxseed_oil_bottle':
-        return FlaxseedOilBottleArt(side: side, slots: slots);
-      case 'maple_syrup_jar':
-        return MapleSyrupJarArt(side: side, slots: slots);
-      default:
-        return IngredientImage(item.id, size: side, glow: true);
-    }
   }
 }
 

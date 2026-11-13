@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 
 import '../data/finale_config.dart';
+import '../data/play_clear_config.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
@@ -16,6 +17,7 @@ import '../game/artifacts_state.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/finale/lab_exit.dart';
 import '../game/finale/lab_game.dart';
+import '../game/finale/lab_steps.dart';
 import '../game/finale/telescope_game.dart';
 import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
@@ -26,14 +28,19 @@ import '../game/yaga_kitchen.dart' show GatherResult;
 import '../game/yaga_trip.dart';
 import '../widgets/book_button.dart';
 import '../widgets/finale/draw_kit.dart' show softGlow;
-import '../widgets/finale/lab_items_layer.dart';
-import '../widgets/finale/progress_chip.dart';
+import '../widgets/finale/lab_geometry.dart';
 import '../widgets/finale/starlight_vial.dart';
 import '../widgets/finale/telescope_view.dart';
+import '../widgets/fly_to_book.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/hut_inside_effects.dart' show coverPoint;
 import '../widgets/lab_life.dart';
 import '../widgets/placeholder_asset.dart';
+import '../widgets/play/idle_hint_layer.dart';
+import '../widgets/play/item_strip.dart';
+import '../widgets/play/play_hud.dart';
+import '../widgets/play/pulse_glow.dart';
+import '../widgets/play/table_panel.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/exit_question.dart';
 import '../widgets/top_bar.dart';
@@ -65,6 +72,16 @@ const double _headAt = 0.89;
 const double _faceShiftX = 0.06;
 const double _faceW = 0.10;
 const double _faceH = 0.13;
+
+/// A thing of the table on its way to its slot in the strip.
+class _Flight {
+  _Flight(this.id, this.itemId, this.from, this.to, this.size, this.child);
+  final int id;
+  final String itemId;
+  final Offset from, to;
+  final Size size;
+  final Widget child;
+}
 
 class _LabBubble {
   _LabBubble(this.id, this.text, this.done,
@@ -110,6 +127,7 @@ class WizardLabScreen extends StatefulWidget {
     @visibleForTesting this.artifacts,
     @visibleForTesting this.progress,
     @visibleForTesting this.journal,
+    @visibleForTesting this.play,
   });
 
   /// Skip the mist and the greeting; the gathering starts at once.
@@ -131,6 +149,9 @@ class WizardLabScreen extends StatefulWidget {
   /// Tests pass a journal for `magician_essence`; the app uses the shared one.
   final JournalState? journal;
 
+  /// Tests pass the shared play rules; the app reads the file.
+  final PlayClearConfig? play;
+
   @override
   State<WizardLabScreen> createState() => _WizardLabScreenState();
 }
@@ -138,6 +159,9 @@ class WizardLabScreen extends StatefulWidget {
 class _WizardLabScreenState extends State<WizardLabScreen>
     with TickerProviderStateMixin {
   static const Color _dark = Color(0xFF0B0907);
+
+  /// The three things the recipe needs, in the order of the strip.
+  static const List<String> _stripIds = ['lemon', 'flaxseed_oil', 'honey'];
 
   /// Below this many pixels of hidden picture there is nothing to look at.
   static const double _minRange = 8;
@@ -173,10 +197,20 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   // The gathering of the Magician's part (the finale).
   LabConfig? _lab;
-  LabGame? _game;
-  bool _gathering = false; // the six items are on the shelves
-  bool _askedOnce = false;
-  Timer? _hintTimer;
+  LabSteps? _steps;
+  late final AnimationController _pulseClock; // one clock for every glow
+  PlayClearConfig _play = PlayClearConfig.lastGood ?? const PlayClearConfig();
+  bool _tableOpen = false; // the close-up table is on screen
+  bool _goalOn = false; // the goal line shows (after the greeting)
+  bool _greeted = false; // saved: the greeting was played once
+  AnimationController? _viewGlide; // the camera glides to table or telescope
+  final GlobalKey _rootKey = GlobalKey();
+  final Map<String, GlobalKey> _slotKeys = {
+    for (final id in _stripIds) id: GlobalKey(),
+  };
+  final List<_Flight> _flights = [];
+  final Set<String> _flying = <String>{};
+  int _serial = 0;
 
   // The telescope and the starlight vial.
   TelescopeGame? _telescope;
@@ -203,6 +237,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _glowPulse = AnimationController(
         vsync: this, duration: const Duration(seconds: 2));
+    _pulseClock = makePulseClock(this);
     _panClock = AnimationController(
         vsync: this, duration: const Duration(milliseconds: _panTotalMs))
       ..addListener(_panTick);
@@ -220,6 +255,12 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     } catch (_) {
       // Without the config the screen stays a dark room with the top bar.
     }
+    try {
+      final play = widget.play ?? await PlayClearConfig.load();
+      if (_go && play != null) setState(() => _play = play);
+    } catch (_) {
+      // The defaults stay; a missing text shows the author marker.
+    }
   }
 
   @override
@@ -229,8 +270,10 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       t.cancel();
     }
     _timers.clear();
-    _hintTimer?.cancel();
-    _game?.removeListener(_gameChanged);
+    _steps?.removeListener(_gameChanged);
+    _steps?.dispose();
+    _viewGlide?.dispose();
+    _pulseClock.dispose();
     _intro.dispose();
     _swirl.dispose();
     _panClock.dispose();
@@ -322,6 +365,16 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       unawaited(_startFinale());
       return;
     }
+    // A saved table step: the greeting was played, the room shows at once.
+    if (await _savedAtTable()) {
+      if (!_go) return;
+      _intro.value = 1.0;
+      _swirl.repeat();
+      if (cfg.lab.pan.startAfterGreeting) _startPan(cfg);
+      unawaited(_startFinale(silent: true));
+      return;
+    }
+    if (!_go) return;
     _intro.forward(from: 0);
     _swirl.repeat();
     await _wait(tl.bubbleStartMs);
@@ -366,9 +419,23 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   // ── The finale: gathering the Magician's part ────────────────────────────
 
-  /// After the greeting: the Wizard asks once and the six items are on the
-  /// shelves. Nothing starts when the part is already in the satchel.
-  Future<void> _startFinale() async {
+  /// True when the saved laboratory is at the table and was greeted before.
+  Future<bool> _savedAtTable() async {
+    try {
+      final p = _progress;
+      if (!p.loaded) await p.load();
+      final m = p.lab;
+      return m != null && m['greeted'] == true && m['step'] == 'table';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// After the greeting: the Wizard names the three things, the camera glides
+  /// to the table and the close-up row opens. [silent] skips his line (the
+  /// player was greeted before). Nothing starts when the part is already in
+  /// the satchel.
+  Future<void> _startFinale({bool silent = false}) async {
     try {
       final lab = _lab ?? widget.labConfig ?? await LabConfig.load();
       if (lab == null || !_go) return;
@@ -380,8 +447,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       final game = widget.labGame ??
           (LabGame(lab, JournalState.instance, RecipeStore.instance)
             ..restore(progress.lab));
-      game.addListener(_gameChanged);
-      _game = game;
+      final steps = LabSteps(game)..addListener(_gameChanged);
+      _steps = steps;
       _telescope ??= TelescopeGame(start: lab.telescopeStart);
       final collected = _satchel.isCollected(_partId) ||
           progress.labDone ||
@@ -389,69 +456,117 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       if (collected) {
         // The finished state: the vial stands full, nothing to gather.
         _solvedHandled = true;
-        setState(() => _vialFull = true);
+        setState(() {
+          _vialFull = true;
+          _goalOn = true;
+        });
         return;
       }
-      if (game.stage == LabStage.telescope) {
-        // Back after the gathering: the telescope is waiting.
+      setState(() => _goalOn = true);
+      if (steps.step == LabStepId.telescope) {
+        // Back after the table: the telescope is waiting.
         _setTelescopeReady(true);
         return;
       }
-      if (game.stage != LabStage.gathering) return;
-      setState(() => _gathering = true);
-      _armHint(lab);
-      if (!_askedOnce) {
-        _askedOnce = true;
+      if (steps.step != LabStepId.table) return;
+      _greeted = true;
+      _gameChanged();
+      setState(() => _tableOpen = true);
+      _glideTo(lab.table.tableX, lab.table.glideMs);
+      if (!silent) {
         await _say('', _Key.wizardSpeaker,
-            wizard: true, text: lab.text('ask'));
+            wizard: true, text: lab.text('table_ask'));
       }
     } catch (e) {
-      debugPrint('[WizardLabScreen] gathering could not start: $e');
+      debugPrint('[WizardLabScreen] table could not start: $e');
     }
   }
 
   static const String _partId = 'magician_part';
 
-  void _gameChanged() => _progress.saveLab(_game!.toJson());
-
-  /// 20 seconds after the step started or after the last right item, the
-  /// Wizard hints once; the count starts again with the next right item.
-  void _armHint(LabConfig lab) {
-    _hintTimer?.cancel();
-    _hintTimer = null;
-    final game = _game;
-    if (game == null || game.stage != LabStage.gathering) return;
-    _hintTimer = Timer(Duration(seconds: lab.hintAfterSec), () {
-      _hintTimer = null;
-      if (!_go || _game?.stage != LabStage.gathering) return;
-      unawaited(_say('', _Key.wizardSpeaker,
-          wizard: true, text: lab.text('hint')));
-    });
+  void _gameChanged() {
+    final steps = _steps;
+    if (steps == null) return;
+    _progress.saveLab({...steps.toJson(), 'greeted': _greeted});
   }
 
-  /// The layer reports what a taken item meant.
-  void _taken(LabItemDef item, GatherResult result) {
+  /// Glides the camera so [pictureX] (a fraction of the picture width) is in
+  /// the middle of the screen. A drag or leaving stops it; nothing else
+  /// changes then.
+  void _glideTo(double pictureX, int ms) {
+    final cfg = _cfg;
+    if (!_go || cfg == null) return;
+    final size = _screen;
+    final range = _rangeFor(size, cfg);
+    if (range <= _minRange) return;
+    final imgW = size.height * cfg.lab.imageAspect;
+    final to = ((pictureX * imgW - size.width / 2) / range).clamp(0.0, 1.0);
+    // The look-around is over: the glide takes the camera.
+    _dragged = true;
+    _panClock.stop();
+    final from = _pos.value;
+    _viewGlide?.dispose();
+    final c = AnimationController(
+        vsync: this, duration: Duration(milliseconds: math.max(1, ms)));
+    final curve = CurvedAnimation(parent: c, curve: Curves.easeInOut);
+    c.addListener(() => _pos.value = from + (to - from) * curve.value);
+    _viewGlide = c;
+    c.forward();
+  }
+
+  /// A thing of the table was tapped: one tap takes it.
+  void _tableTap(LabItemDef item, Rect globalRect) {
     final lab = _lab;
-    final game = _game;
-    if (lab == null || game == null || !_go) return;
+    final steps = _steps;
+    if (lab == null || steps == null || !_go || _askExit) return;
+    final result = steps.tapItem(item.id);
     switch (result) {
       case GatherResult.right:
-        if (game.stage == LabStage.gathering) {
-          _armHint(lab);
-        } else {
-          _hintTimer?.cancel();
-          _hintTimer = null;
-          // The telescope glows only once the line is over.
-          unawaited(_say('', _Key.wizardSpeaker,
-                  wizard: true, text: lab.text('found_all'))
-              .then((_) => _setTelescopeReady(true)));
+        _flyItem(item, globalRect);
+        if (steps.step != LabStepId.table) {
+          // The third thing: the table closes and the telescope is next.
+          setState(() => _tableOpen = false);
+          _setTelescopeReady(true);
         }
       case GatherResult.wrong:
-        _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
       case GatherResult.wrongAgain:
+        // Every decoy tap gets the remark; only the first one costs a point.
+        _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
       case GatherResult.ignored:
         break;
     }
+  }
+
+  /// The taken thing flies to its slot in the strip.
+  void _flyItem(LabItemDef item, Rect globalRect) {
+    final root = _rootKey.currentContext?.findRenderObject();
+    if (root is! RenderBox) return;
+    final from = root.globalToLocal(globalRect.center);
+    final to = _slotCenter(item.id) ??
+        Offset(_screen.width / 2,
+            MediaQuery.of(context).padding.top + TopBar.barHeight + 60);
+    setState(() {
+      _flying.add(item.id);
+      _flights.add(_Flight(++_serial, item.id, from, to, globalRect.size,
+          TablePanel.itemArt(item, globalRect.shortestSide)));
+    });
+  }
+
+  /// Centre of a strip slot in the coordinates of the screen stack.
+  Offset? _slotCenter(String id) {
+    final root = _rootKey.currentContext?.findRenderObject();
+    final slot = _slotKeys[id]?.currentContext?.findRenderObject();
+    if (root is! RenderBox || slot is! RenderBox) return null;
+    if (!slot.hasSize || !slot.attached) return null;
+    return root.globalToLocal(slot.localToGlobal(slot.size.center(Offset.zero)));
+  }
+
+  void _flightDone(_Flight f) {
+    if (!mounted) return;
+    setState(() {
+      _flights.removeWhere((e) => e.id == f.id);
+      _flying.remove(f.itemId);
+    });
   }
 
   void _setTelescopeReady(bool on) {
@@ -480,7 +595,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   void _starlightCaught() {
     if (!_go || _solvedHandled) return;
     _solvedHandled = true;
-    _game?.fillVial();
+    _steps?.starlightCaught();
     _glowPulse.stop();
     setState(() {
       _viewOpen = false;
@@ -550,6 +665,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     // The player takes over: the pan stops for good and the hint goes.
     _dragged = true;
     _panClock.stop();
+    // A glide to the table or the telescope stops too; the step stays.
+    _viewGlide?.stop();
     if (_hintOn) setState(() => _hintOn = false);
   }
 
@@ -589,17 +706,33 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       backgroundColor: _dark,
       body: LayoutBuilder(builder: (context, box) {
         final size = Size(box.maxWidth, box.maxHeight);
+        // A resize stops a glide that was planned for the old size.
+        if (size != _screen) _viewGlide?.stop();
         _screen = size;
         if (cfg != null && !_started) {
           WidgetsBinding.instance.addPostFrameCallback((_) => _begin(cfg));
         }
         final started = cfg != null && _started;
-        return Stack(fit: StackFit.expand, children: [
+        final steps = _steps;
+        final lab = _lab;
+        final content = Stack(key: _rootKey, fit: StackFit.expand, children: [
           const ColoredBox(color: _dark),
           if (cfg != null) _scene(cfg, size, started),
           if (cfg != null) _hint(cfg),
-          if (started && _gathering && _game != null && _lab != null)
-            _progressChip(_lab!, _game!),
+          if (started && _tableOpen && steps != null && lab != null)
+            Positioned.fill(child: _table(lab, steps)),
+          if (started && _goalOn && steps != null && lab != null)
+            _hud(lab, steps),
+          for (final f in _flights)
+            FlyToBook(
+              key: ValueKey('lab_flight_${f.id}'),
+              from: f.from,
+              to: f.to,
+              size: f.size,
+              duration: Duration(milliseconds: lab?.table.flyMs ?? 800),
+              onDone: () => _flightDone(f),
+              child: f.child,
+            ),
           if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
           if (_viewOpen && _telescope != null && _lab != null)
             TelescopeView(
@@ -625,8 +758,125 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 ExitDoorButton(onTap: () => setState(() => _askExit = true)),
           ),
         ]);
+        // After 6 s without input the hand shows the next thing to tap.
+        return ValueListenableBuilder<double>(
+          valueListenable: _pos,
+          child: content,
+          builder: (_, __, child) => IdleHintLayer(
+            targetRect: _idleTarget(size),
+            onSpeak: _idleSpeak,
+            helperBubbleOpen: _bubbles.any((b) => b.wizard),
+            active: _goalOn && !_askExit && !_viewOpen,
+            config: _play,
+            child: child!,
+          ),
+        );
       }),
     );
+  }
+
+  // ── The table step ────────────────────────────────────────────────────────
+
+  List<LabItemDef> _rowItems(LabConfig lab) => [
+        for (final id in lab.table.order)
+          if (lab.item(id) != null) lab.item(id)!,
+      ];
+
+  Widget _table(LabConfig lab, LabSteps steps) => AnimatedBuilder(
+        animation: steps,
+        builder: (_, __) => TablePanel(
+          key: const Key('lab_table'),
+          items: _rowItems(lab),
+          found: steps.game.found,
+          pulseClock: _pulseClock,
+          play: _play,
+          minItemPx: lab.table.minItemPx,
+          onItemTap: _tableTap,
+        ),
+      );
+
+  String _goalText(LabConfig lab, LabSteps steps) {
+    if (_vialFull) return _play.text('goal_done');
+    switch (steps.step) {
+      case LabStepId.table:
+        return lab.text('goal_table');
+      case LabStepId.telescope:
+        return lab.text('goal_telescope');
+      case LabStepId.done:
+        return _play.text('goal_done');
+    }
+  }
+
+  /// The goal line, and under it the three things while the table is open.
+  Widget _hud(LabConfig lab, LabSteps steps) => AnimatedBuilder(
+        animation: steps,
+        builder: (_, __) {
+          final showStrip =
+              (steps.step == LabStepId.table && !_vialFull) || _flying.isNotEmpty;
+          return PlayHud(
+            stepText: _goalText(lab, steps),
+            config: _play,
+            strip: showStrip ? Center(child: _strip(lab, steps)) : null,
+          );
+        },
+      );
+
+  Widget _strip(LabConfig lab, LabSteps steps) => ItemStrip(
+        key: const Key('lab_strip'),
+        counterTemplate: lab.text('table_counter'),
+        slots: [
+          for (final id in _stripIds)
+            ItemStripSlot(
+              id: id,
+              // A thing lights up when it has landed in its slot.
+              found: steps.game.found.contains(id) && !_flying.contains(id),
+              landingKey: _slotKeys[id],
+            ),
+        ],
+        slotBuilder: (context, id, size) {
+          final item = lab.item(id);
+          if (item == null) return const SizedBox.shrink();
+          return TablePanel.itemArt(item, size - 6);
+        },
+      );
+
+  // ── The idle hint ─────────────────────────────────────────────────────────
+
+  /// What the hand points at: the next needed thing on the table, then the
+  /// telescope, then the door.
+  Rect? _idleTarget(Size size) {
+    final cfg = _cfg;
+    final lab = _lab;
+    final steps = _steps;
+    if (cfg == null || lab == null || steps == null) return null;
+    final a = _alignment(_pos.value, _rangeFor(size, cfg));
+    if (_vialFull || steps.step == LabStepId.done) {
+      return labRectOnScreen(
+          size, cfg.lab.imageAspect, a, lab.doorRect, lab.picture);
+    }
+    if (steps.step == LabStepId.telescope) {
+      if (!_telescopeReady) return null;
+      return labRectOnScreen(
+          size, cfg.lab.imageAspect, a, lab.telescopeRect, lab.picture);
+    }
+    if (!_tableOpen) return null;
+    final row = _rowItems(lab);
+    for (var i = 0; i < row.length; i++) {
+      if (row[i].correct && !steps.game.found.contains(row[i].id)) {
+        return TablePanel.itemRect(size, row.length, i,
+            min: lab.table.minItemPx);
+      }
+    }
+    return null;
+  }
+
+  void _idleSpeak() {
+    final lab = _lab;
+    final steps = _steps;
+    if (lab == null || steps == null || _askExit || _viewOpen) return;
+    final step = _vialFull ? LabStepId.done : steps.step;
+    unawaited(_say('', _Key.wizardSpeaker,
+        wizard: true, text: lab.text('idle_${step.name}')));
   }
 
   Widget _scene(WizardRoadConfig cfg, Size size, bool started) {
@@ -663,18 +913,6 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               ),
             if (started) _mist(cfg, size, a),
             if (started) _wizard(cfg, size, pos),
-            if (started && _gathering && _game != null && _lab != null)
-              LabItemsLayer(
-                key: const Key('lab_items'),
-                config: _lab!,
-                game: _game!,
-                screen: size,
-                alignment: a,
-                imageAspect: lab.imageAspect,
-                bookTarget: Offset(
-                    size.width - 30, MediaQuery.of(context).padding.top + 27),
-                onResult: _taken,
-              ),
             if (started && _lab != null) _vial(_lab!, lab, size, a),
             if (started && _lab != null) _telescopeZone(_lab!, lab, size, a),
             if (started && _lab != null) _doorZone(_lab!, lab, size, a),
@@ -684,32 +922,15 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     );
   }
 
-  /// Screen rectangles of the items still on the shelves, so bubbles keep
-  /// off them when there is room elsewhere.
-  List<Rect> _itemRects(WizardRoadConfig cfg, Size size, double pos) {
+  /// The table row, so bubbles keep off it when there is room elsewhere.
+  List<Rect> _tableRects(Size size) {
     final lab = _lab;
-    final game = _game;
-    if (!_gathering || lab == null || game == null) return const [];
-    if (game.stage != LabStage.gathering) return const [];
-    final a = _alignment(pos, _rangeFor(size, cfg));
+    if (!_tableOpen || lab == null) return const [];
     return [
-      for (final i in lab.items)
-        if (!game.found.contains(i.id))
-          labRectOnScreen(size, cfg.lab.imageAspect, a, i.rect, lab.picture),
+      TablePanel.panelRect(size, _rowItems(lab).length,
+              min: lab.table.minItemPx)
+          .inflate(6),
     ];
-  }
-
-  /// `The Magician's part n/3` under the top bar while the items are gathered.
-  Widget _progressChip(LabConfig lab, LabGame game) {
-    return AnimatedBuilder(
-      animation: game,
-      builder: (_, __) => ProgressChip(
-        label: lab.chipLabel,
-        found: game.found.length,
-        total: lab.required.length,
-        visible: game.stage == LabStage.gathering,
-      ),
-    );
   }
 
   /// The starlight vial on the table: empty until the telescope is solved.
@@ -912,7 +1133,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 onDone: () => _bubbleClosed(b),
               ),
           ],
-          avoid: (_) => [box.rect, ..._itemRects(cfg, size, pos)],
+          avoid: (_) => [box.rect, ..._tableRects(size)],
         );
       },
     );

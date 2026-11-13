@@ -14,9 +14,9 @@ import 'package:hex_and_herb/game/finale/lab_game.dart';
 import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/game/recipe_store.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
-import 'package:hex_and_herb/widgets/finale/lab_items_layer.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_painters.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_view.dart';
+import 'package:hex_and_herb/widgets/play/table_panel.dart';
 
 import '../helpers/kitchen_rig.dart';
 import '../helpers/wizard_rig.dart';
@@ -86,10 +86,8 @@ Future<void> _clearBubbles(WidgetTester tester) =>
     tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
 
 Future<void> _take(WidgetTester tester, String id) async {
-  for (var i = 0; i < 2; i++) {
-    await tester.tap(find.byKey(LabItemsLayer.itemKey(id)), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 50));
-  }
+  await tester.tap(find.byKey(TablePanel.itemKey(id)), warnIfMissed: false);
+  await tester.pump(const Duration(milliseconds: 50));
 }
 
 Future<void> _openView(WidgetTester tester) async {
@@ -123,33 +121,26 @@ TelescopeRingsPainter _rings(WidgetTester tester) => tester
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the telescope glows only after the line; an early tap is ignored',
+  testWidgets('the telescope glows only after the table; an early tap is ignored',
       (tester) async {
     final lab = await _pump(tester);
     await tapThroughUntil(tester,
-        () => find.byKey(const Key('lab_items')).evaluate().isNotEmpty);
+        () => find.byKey(const Key('lab_table')).evaluate().isNotEmpty);
     await _clearBubbles(tester);
-    expect(_glow(), findsNothing);
-    await _take(tester, 'lemon');
-    await _take(tester, 'honey');
-    await tester.drag(find.byKey(const Key('lab_picture')), const Offset(-5000, 0),
-        warnIfMissed: false);
-    await tester.pump();
-    await _take(tester, 'flaxseed_oil');
-    expect(lab.game.stage, LabStage.telescope);
-    await tester.drag(find.byKey(const Key('lab_picture')), const Offset(5000, 0),
-        warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(bubbleEntries(tester).map((e) => e.text),
-        contains(lab.cfg.text('found_all')));
-    // While the line is on screen: no glow, and a tap opens nothing.
+    // While the table is open: no glow, and a tap on the telescope opens
+    // nothing.
     expect(_glow(), findsNothing);
     await tester.tap(_zone(), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 300));
     expect(_view(), findsNothing);
-    // The line ends: the glow comes within a second and pulses.
-    await _clearBubbles(tester);
+    await _take(tester, 'lemon');
+    await _take(tester, 'honey');
+    await _take(tester, 'flaxseed_oil');
+    expect(lab.game.stage, LabStage.telescope);
+    // The third thing closes the table; the glow comes within a second.
     await tester.pump(const Duration(milliseconds: 1000));
+    expect(find.byKey(const Key('lab_table')), findsNothing);
+    await _clearBubbles(tester);
     expect(_glow(), findsOneWidget);
     // A tap opens the close-up within 500 ms.
     await tester.tap(_zone(), warnIfMissed: false);
@@ -249,7 +240,7 @@ void main() {
         .painter! as VialFillPainter;
     expect(fill.fill, 1);
     expect(_glow(), findsNothing);
-    expect(find.byKey(const Key('lab_items')), findsNothing);
+    expect(find.byKey(const Key('lab_table')), findsNothing);
     await leaveWizard(tester);
   });
 }
