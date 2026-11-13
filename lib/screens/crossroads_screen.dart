@@ -28,6 +28,7 @@ import '../game/finale/crossroads_ticks.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/finale/give_game.dart';
 import '../game/finale/lab_exit.dart';
+import '../game/finale/missing_part.dart';
 import '../game/finale/quest_plan.dart';
 import '../game/finale/warmth_game.dart';
 import '../game/frame_cache.dart';
@@ -55,6 +56,7 @@ import '../widgets/guest_effects.dart';
 import '../widgets/guest_stage.dart';
 import '../widgets/light_path_painter.dart';
 import '../widgets/play/play_hud.dart';
+import '../widgets/play/pulse_glow.dart';
 import '../widgets/path_clip_player.dart';
 import '../widgets/recipe_page.dart';
 import '../widgets/smoke_ring.dart';
@@ -181,6 +183,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   // The finale: the brew and the give step (spec finale-vodyanoy).
   static const String _guestId = 'vodyanoy';
+  static const String _guestTaskId = 'guest_vodyanoy';
   QuestDef? _quest;
   BrewConfig? _brewCfg;
   WarmthGame? _warm;
@@ -204,6 +207,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   // The play rules: the goal line.
   PlayClearConfig _play = PlayClearConfig.lastGood ?? const PlayClearConfig();
+  late final AnimationController _pulseClock; // one clock for every glow
+  Set<String> _pulseSigns = const <String>{}; // signs that glow (Keeper line)
+  Timer? _signTimer;
 
   JournalState get _journal => widget.journal ?? JournalState.instance;
   ArtifactsState get _satchel => widget.satchel ?? ArtifactsState.instance;
@@ -245,6 +251,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _mistClock = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 2500))
       ..repeat();
+    _pulseClock = makePulseClock(this);
     _satchel.addListener(_rebuild);
     _loadPlay();
     if (widget.startUnlocked) _paths.unlock();
@@ -285,8 +292,10 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         return;
       }
     }
+    var storyPlayed = false;
     if (widget.playStory && _go) {
       await _runStory();
+      storyPlayed = true;
     } else if (_go) {
       _unlock();
     }
@@ -301,7 +310,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       await _ensureFinale();
       if (_go) _openFinaleBook();
     } else if (_go) {
-      await _finaleStep();
+      // The opening story just explained the quest: no missing-part line
+      // after it in the same visit.
+      await _finaleStep(afterStory: storyPlayed);
     }
   }
 
@@ -326,6 +337,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   /// A tap on a sign or on the centre pumpkin.
   void _onSignTap(String? id) {
     if (id == null || _leaving) return;
+    _stopSignPulse();
     switch (_paths.tap(id)) {
       case PathTapResult.ignored:
         return;
@@ -417,7 +429,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       await _runLabReturn(labExit);
     } else {
       _unlock();
-      if (hutExit != null) await _finaleStep();
+      await _finaleStep();
     }
   }
 
@@ -446,6 +458,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     // The glow is not reversed: it stays until the tap or leaving.
     setState(() => _glowId = 'glow_yaga');
     _glow.forward(from: 0);
+    await _finaleStep();
   }
 
   /// The player left Baba Yaga's hut with the herbal base made: the Dragon or
@@ -514,6 +527,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     // The glow is not reversed: it stays until the tap or leaving.
     setState(() => _glowId = 'glow_wizard');
     _glow.forward(from: 0);
+    await _finaleStep();
   }
 
   @override
@@ -531,7 +545,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     for (final c in [_recipeWritten, _flyDone]) {
       if (c != null && !c.isCompleted) c.complete();
     }
+    _signTimer?.cancel();
     _satchel.removeListener(_rebuild);
+    _pulseClock.dispose();
     _warm?.dispose();
     _brew?.dispose();
     _give?.dispose();
@@ -550,6 +566,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   /// Is there anything of the finale to do? (Cheap: no file is read.)
   bool get _mayHaveFinale =>
       _finale.phase != FinalePhase.none ||
+      _journal.has(_guestTaskId) ||
       _satchel.carried.any((i) => const {
             BrewGame.baseId,
             BrewGame.partId,
@@ -572,7 +589,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   }
 
   /// Asks the quest what comes next and does it.
-  Future<void> _finaleStep() async {
+  Future<void> _finaleStep({bool afterStory = false}) async {
     if (!_go || _finaleBusy || !_mayHaveFinale) return;
     _finaleBusy = true;
     try {
@@ -584,11 +601,17 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         case CrossroadsAction.none:
           return;
         case CrossroadsAction.hintNeedMagician:
-          await _sayText('keeper_road', quest.text('need_magician'));
+          if (!afterStory) {
+            await _missingLine(MissingPart.herbsOnly, quest.text('need_magician'));
+          }
         case CrossroadsAction.hintNeedHerbs:
-          await _sayText('keeper_road', quest.text('need_herbs'));
+          if (!afterStory) {
+            await _missingLine(MissingPart.starOnly, quest.text('need_herbs'));
+          }
         case CrossroadsAction.hintNeedBoth:
-          return; // the Keeper line comes in a later task (data not ready)
+          if (!afterStory) {
+            await _missingLine(MissingPart.neither, quest.text('need_both'));
+          }
         case CrossroadsAction.startBrew:
           await _startBrew(resume: false);
         case CrossroadsAction.resumeBrew:
@@ -600,6 +623,30 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       }
     } finally {
       _finaleBusy = false;
+    }
+  }
+
+  /// The Keeper names what is missing; the signs to visit glow with the line
+  /// and stop when its bubble closes, on a sign tap, or after the time limit.
+  Future<void> _missingLine(MissingPart part, String text) async {
+    await _sayText('keeper_road', text,
+        onStart: () => _startSignPulse(signsToPulse(part)));
+    _stopSignPulse();
+  }
+
+  void _startSignPulse(Set<String> signs) {
+    _signTimer?.cancel();
+    if (!mounted || signs.isEmpty) return;
+    setState(() => _pulseSigns = signs);
+    _signTimer =
+        Timer(Duration(milliseconds: _play.signPulseMaxMs), _stopSignPulse);
+  }
+
+  void _stopSignPulse() {
+    _signTimer?.cancel();
+    _signTimer = null;
+    if (mounted && _pulseSigns.isNotEmpty) {
+      setState(() => _pulseSigns = const <String>{});
     }
   }
 
@@ -1198,6 +1245,12 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                                 for (final item in scene.itemsFor(layout))
                                   if (item.draw == 'pathglow')
                                     _prop(item, mapper),
+                                // Missing-part pulse: under the signposts, so the
+                                // signs stay tappable.
+                                for (final item in scene.itemsFor(layout))
+                                  if (item.draw == 'signpost' &&
+                                      _pulseSigns.contains(item.id))
+                                    _signGlow(item, mapper),
                                 for (final item in scene.itemsFor(layout))
                                   if (item.draw != 'pathglow')
                                     _prop(item, mapper),
@@ -1408,6 +1461,27 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         config: _play,
       ),
     ];
+  }
+
+  /// A soft glow behind a sign, in the box the signpost fills.
+  Widget _signGlow(SceneItem item, CoverMapper mapper) {
+    final p = mapper.toScreen(item.x, item.y);
+    final h = item.size * mapper.side;
+    final w = (h < 70 ? 70.0 : h) * 1.6;
+    final hh = h < 70 ? 70.0 : h;
+    return Positioned(
+      left: p.dx - w / 2,
+      top: p.dy - hh,
+      width: w,
+      height: hh,
+      child: PulseGlow(
+        key: Key('pulse_${item.id}'),
+        clock: _pulseClock,
+        active: true,
+        size: Size(w, hh),
+        config: _play,
+      ),
+    );
   }
 
   /// Backdrop + (while arriving) the tablecloth close-up it pulls back from.
