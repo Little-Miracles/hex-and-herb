@@ -1,0 +1,59 @@
+{
+  "vodyanoy": {
+    "note": "Anchors are fractions of the crossroads backdrop (first guesses, the author tunes them). Zones and liquid are fractions of the slot box.",
+    "gauge": {
+      "max": 100,
+      "green": [40, 60],
+      "red": [85, 100],
+      "rise_per_sec": 25,
+      "fall_per_sec": 10,
+      "reset_to": 50,
+      "hold_sec": 3.0,
+      "steam_ms": 1000
+    },
+    "stir": { "needed": 3, "min_degrees": 330 },
+    "drop": { "centre_fraction": 0.5 },
+    "points": { "warm": 10, "elixir": 10 },
+    "cauldron_liquid": { "x": 0.18, "y": 0.26, "w": 0.64, "h": 0.14 },
+    "gauge_zones": { "x": 0.30, "y": 0.06, "w": 0.40, "h": 0.88 },
+    "texts": {
+      "start_keeper": "Back with both hands full! Herbs from the hut and starlight from the tower.",
+      "start_dragon": "And the warm water is mine. Warm, not boiling — this is a morning drink, not a soup!",
+      "too_hot": "Too hot! Aloe does not like boiling.",
+      "warm_done": "Just warm. Like a summer morning.",
+      "elixir_ready": "By root, warm breath and starlight — the elixir is ready.",
+      "warm_text": "The water is warm",
+      "elixir_text": "The elixir is ready",
+      "print_button": "Print / Save as PDF",
+      "print_unavailable": "Printing is not available here. Open the game in a web browser to save your book.",
+      "play_again": "Play again"
+    },
+    "give": {
+      "elixir_first": "Brrr… the old book says — a spoon of oil first. Turmeric loves a little fat.",
+      "thanks": "Warm again! I feel the river in me. Thank you, student — your book has earned its page.",
+      "dawn": "Dawn is coming, student. Open your book."
+    },
+    "layouts": {
+      "landscape": {
+        "cauldron": { "x": 0.50, "y": 0.66, "size": 0.22 },
+        "gauge": { "x": 0.66, "y": 0.66, "size": 0.30 },
+        "strip": { "side": "bottom" }
+      },
+      "tabletPortrait": {
+        "cauldron": { "x": 0.50, "y": 0.66, "size": 0.20 },
+        "gauge": { "x": 0.68, "y": 0.66, "size": 0.28 },
+        "strip": { "side": "bottom" }
+      },
+      "phonePortrait": {
+        "cauldron": { "x": 0.50, "y": 0.66, "size": 0.18 },
+        "gauge": { "x": 0.70, "y": 0.66, "size": 0.26 },
+        "strip": { "side": "bottom" }
+      },
+      "phoneLandscape": {
+        "cauldron": { "x": 0.50, "y": 0.66, "size": 0.24 },
+        "gauge": { "x": 0.64, "y": 0.66, "size": 0.32 },
+        "strip": { "side": "left" }
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "note": "Rectangles are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). First guesses: the author tunes them here.",
+  "guest": "vodyanoy",
+  "chip_label": "The Magician's part",
+  "found_prefix": "Found: ",
+  "wrong_prefix": "Not this one: ",
+  "points_right": 5,
+  "points_wrong": 1,
+  "hint_after_sec": 20,
+  "tag_ms": 2000,
+  "wrong_bubble_ms": 2000,
+  "required": ["lemon", "flaxseed_oil", "honey"],
+  "picture": { "width": 1694, "height": 719 },
+  "items": [
+    { "id": "lemon", "name": "Lemon", "correct": true, "draw": "picture", "rect": [300, 450, 362, 512] },
+    { "id": "flaxseed_oil", "name": "Flaxseed oil", "correct": true, "draw": "flaxseed_oil_bottle", "rect": [1445, 190, 1505, 248] },
+    { "id": "honey", "name": "Honey", "correct": true, "draw": "picture", "rect": [1210, 100, 1268, 150] },
+    { "id": "olive_oil", "name": "Olive oil", "correct": false, "draw": "picture", "line_key": "wrong_olive_oil", "rect": [8, 470, 66, 530] },
+    { "id": "lime", "name": "Lime", "correct": false, "draw": "picture", "line_key": "wrong_lime", "rect": [700, 500, 760, 560] },
+    { "id": "maple_syrup", "name": "Maple syrup", "correct": false, "draw": "maple_syrup_jar", "line_key": "wrong_maple_syrup", "rect": [1140, 590, 1200, 650] }
+  ],
+  "telescope": {
+    "rect": [405, 355, 540, 590],
+    "glow": [395, 345, 550, 600],
+    "start": [70, -110],
+    "stars": [[0.30, 0.28], [0.42, 0.36], [0.55, 0.30], [0.63, 0.46], [0.52, 0.60], [0.38, 0.66]]
+  },
+  "vial": { "rect": [562, 425, 610, 485] },
+  "door": { "rect": [1620, 300, 1694, 390] },
+  "texts": {
+    "ask": "Lemon, flaxseed oil and honey — they are somewhere on my shelves. Bring them to the table.",
+    "hint": "Look where the light is warm. My shelves keep the honest things.",
+    "wrong_olive_oil": "Olive oil? Good for a salad, not for this elixir.",
+    "wrong_lime": "A lime is not a lemon, apprentice. Look again.",
+    "wrong_maple_syrup": "Sweet, but the recipe asks for honey.",
+    "found_all": "Good. Now they need starlight. Come to the telescope.",
+    "starlight": "Starlight caught. The essence is yours — the Water Spirit is waiting.",
+    "vial_label": "Starlight vial"
+  }
+}

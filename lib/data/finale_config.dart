@@ -1,0 +1,353 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'scene_data.dart';
+import 'yaga_kitchen_config.dart' show kMissingText;
+
+// Tolerant parsing: a missing or wrong value falls back to a safe default.
+// Loaders return null when a whole file cannot be read.
+
+Map<String, dynamic> _m(Object? v) =>
+    v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+double _d(Object? v, double dflt) => v is num && v.isFinite ? v.toDouble() : dflt;
+
+int _i(Object? v, int dflt) => v is num && v.isFinite ? v.toInt() : dflt;
+
+String _s(Object? v, [String dflt = '']) => v is String ? v : dflt;
+
+List<String> _strings(Object? v) =>
+    v is List ? v.whereType<String>().toList() : <String>[];
+
+Rect _r(Object? v) {
+  if (v is List && v.length == 4 && v.every((e) => e is num)) {
+    final n = v.map((e) => (e as num).toDouble()).toList();
+    return Rect.fromLTRB(n[0], n[1], n[2], n[3]);
+  }
+  return Rect.zero;
+}
+
+Future<Map<String, dynamic>?> _loadJson(String path, String? source) async {
+  try {
+    final text = source ?? await rootBundle.loadString(path);
+    final raw = jsonDecode(text);
+    return raw is Map ? Map<String, dynamic>.from(raw) : null;
+  } catch (e) {
+    debugPrint('$path could not be read: $e');
+    return null;
+  }
+}
+
+// ── Laboratory ──────────────────────────────────────────────────────────────
+
+class LabItemDef {
+  const LabItemDef({
+    required this.id,
+    required this.name,
+    required this.correct,
+    required this.draw,
+    required this.rect,
+    this.lineKey,
+  });
+  final String id, name, draw;
+  final bool correct;
+  final String? lineKey;
+
+  /// Picture pixels of the lab picture.
+  final Rect rect;
+
+  factory LabItemDef.fromJson(Map<String, dynamic> j) => LabItemDef(
+        id: _s(j['id']),
+        name: _s(j['name']),
+        correct: j['correct'] == true,
+        draw: _s(j['draw'], 'picture'),
+        lineKey: j['line_key'] is String ? j['line_key'] as String : null,
+        rect: _r(j['rect']),
+      );
+}
+
+class LabConfig {
+  const LabConfig({
+    required this.guest,
+    required this.chipLabel,
+    required this.foundPrefix,
+    required this.wrongPrefix,
+    required this.pointsRight,
+    required this.pointsWrong,
+    required this.hintAfterSec,
+    required this.tagMs,
+    required this.wrongBubbleMs,
+    required this.required,
+    required this.items,
+    required this.picture,
+    required this.telescopeRect,
+    required this.telescopeGlow,
+    required this.telescopeStart,
+    required this.stars,
+    required this.vialRect,
+    required this.doorRect,
+    required this.texts,
+  });
+
+  static const String assetPath = 'assets/data/finale_lab.json';
+
+  final String guest, chipLabel, foundPrefix, wrongPrefix;
+  final int pointsRight, pointsWrong, hintAfterSec, tagMs, wrongBubbleMs;
+  final List<String> required;
+  final List<LabItemDef> items;
+
+  /// Pixel size of the lab picture the rectangles refer to.
+  final Size picture;
+  final Rect telescopeRect, telescopeGlow, vialRect, doorRect;
+  final List<double> telescopeStart;
+  final List<Offset> stars;
+  final Map<String, String> texts;
+
+  /// A text by key; a missing key shows the author placeholder.
+  String text(String key) => texts[key] ?? kMissingText;
+
+  LabItemDef? item(String id) {
+    for (final i in items) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
+  factory LabConfig.fromJson(Map<String, dynamic> j) {
+    final pic = _m(j['picture']);
+    final tel = _m(j['telescope']);
+    final start = tel['start'] is List
+        ? (tel['start'] as List).whereType<num>().map((e) => e.toDouble()).toList()
+        : <double>[];
+    final stars = <Offset>[];
+    if (tel['stars'] is List) {
+      for (final p in tel['stars'] as List) {
+        if (p is List && p.length == 2 && p.every((e) => e is num)) {
+          stars.add(Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()));
+        }
+      }
+    }
+    return LabConfig(
+      guest: _s(j['guest'], 'vodyanoy'),
+      chipLabel: _s(j['chip_label'], kMissingText),
+      foundPrefix: _s(j['found_prefix'], 'Found: '),
+      wrongPrefix: _s(j['wrong_prefix'], 'Not this one: '),
+      pointsRight: _i(j['points_right'], 5),
+      pointsWrong: _i(j['points_wrong'], 1),
+      hintAfterSec: _i(j['hint_after_sec'], 20),
+      tagMs: _i(j['tag_ms'], 2000),
+      wrongBubbleMs: _i(j['wrong_bubble_ms'], 2000),
+      required: _strings(j['required']),
+      items: j['items'] is List
+          ? (j['items'] as List)
+              .whereType<Map>()
+              .map((e) => LabItemDef.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : <LabItemDef>[],
+      picture: Size(_d(pic['width'], 1694), _d(pic['height'], 719)),
+      telescopeRect: _r(tel['rect']),
+      telescopeGlow: _r(tel['glow']),
+      telescopeStart: start.length == 2 ? start : const [70.0, -110.0],
+      stars: stars,
+      vialRect: _r(_m(j['vial'])['rect']),
+      doorRect: _r(_m(j['door'])['rect']),
+      texts: _m(j['texts']).map((k, v) => MapEntry(k, _s(v))),
+    );
+  }
+
+  static Future<LabConfig?> load({String? source}) async {
+    final j = await _loadJson(assetPath, source);
+    return j == null ? null : LabConfig.fromJson(j);
+  }
+}
+
+// ── Brew ────────────────────────────────────────────────────────────────────
+
+class GaugeCfg {
+  const GaugeCfg({
+    required this.max,
+    required this.greenLo,
+    required this.greenHi,
+    required this.redLo,
+    required this.redHi,
+    required this.risePerSec,
+    required this.fallPerSec,
+    required this.resetTo,
+    required this.holdSec,
+    required this.steamMs,
+  });
+  final double max, greenLo, greenHi, redLo, redHi;
+  final double risePerSec, fallPerSec, resetTo, holdSec;
+  final int steamMs;
+
+  factory GaugeCfg.fromJson(Map<String, dynamic> j) {
+    List<double> pair(Object? v, double a, double b) {
+      if (v is List && v.length == 2 && v.every((e) => e is num)) {
+        return [(v[0] as num).toDouble(), (v[1] as num).toDouble()];
+      }
+      return [a, b];
+    }
+
+    final g = pair(j['green'], 40, 60);
+    final r = pair(j['red'], 85, 100);
+    return GaugeCfg(
+      max: _d(j['max'], 100),
+      greenLo: g[0],
+      greenHi: g[1],
+      redLo: r[0],
+      redHi: r[1],
+      risePerSec: _d(j['rise_per_sec'], 25),
+      fallPerSec: _d(j['fall_per_sec'], 10),
+      resetTo: _d(j['reset_to'], 50),
+      holdSec: _d(j['hold_sec'], 3.0),
+      steamMs: _i(j['steam_ms'], 1000),
+    );
+  }
+}
+
+/// Anchor (fractions of the backdrop) and size of one brew object.
+class BrewSpot {
+  const BrewSpot(this.x, this.y, this.size);
+  final double x, y, size;
+  factory BrewSpot.fromJson(Object? v) {
+    final j = _m(v);
+    return BrewSpot(_d(j['x'], 0.5), _d(j['y'], 0.66), _d(j['size'], 0.2));
+  }
+}
+
+class BrewLayout {
+  const BrewLayout(this.cauldron, this.gauge, this.stripSide);
+  final BrewSpot cauldron, gauge;
+  final String stripSide;
+}
+
+class BrewConfig {
+  const BrewConfig({
+    required this.gauge,
+    required this.stirsNeeded,
+    required this.minStirDegrees,
+    required this.centreFraction,
+    required this.pointsWarm,
+    required this.pointsElixir,
+    required this.liquid,
+    required this.gaugeZones,
+    required this.layouts,
+    required this.texts,
+    required this.give,
+  });
+
+  static const String assetPath = 'assets/data/finale_brew.json';
+
+  final GaugeCfg gauge;
+  final int stirsNeeded, pointsWarm, pointsElixir;
+  final double minStirDegrees, centreFraction;
+
+  /// Fractions of the slot box: x, y, w, h.
+  final Rect liquid, gaugeZones;
+  final Map<SceneLayout, BrewLayout> layouts;
+  final Map<String, String> texts, give;
+
+  String text(String key) => texts[key] ?? kMissingText;
+  String giveText(String key) => give[key] ?? kMissingText;
+
+  static Rect _box(Object? v, Rect dflt) {
+    final j = _m(v);
+    if (j.isEmpty) return dflt;
+    return Rect.fromLTWH(
+        _d(j['x'], 0), _d(j['y'], 0), _d(j['w'], 1), _d(j['h'], 1));
+  }
+
+  factory BrewConfig.fromJson(Map<String, dynamic> j) {
+    final stir = _m(j['stir']);
+    final pts = _m(j['points']);
+    final layouts = <SceneLayout, BrewLayout>{};
+    final raw = _m(j['layouts']);
+    for (final l in SceneLayout.values) {
+      final e = _m(raw[l.name]);
+      layouts[l] = BrewLayout(
+        BrewSpot.fromJson(e['cauldron']),
+        BrewSpot.fromJson(e['gauge']),
+        _s(_m(e['strip'])['side'], 'bottom'),
+      );
+    }
+    Map<String, String> strings(Object? v) =>
+        _m(v).map((k, x) => MapEntry(k, _s(x)));
+    return BrewConfig(
+      gauge: GaugeCfg.fromJson(_m(j['gauge'])),
+      stirsNeeded: _i(stir['needed'], 3),
+      minStirDegrees: _d(stir['min_degrees'], 330),
+      centreFraction: _d(_m(j['drop'])['centre_fraction'], 0.5),
+      pointsWarm: _i(pts['warm'], 10),
+      pointsElixir: _i(pts['elixir'], 10),
+      liquid: _box(j['cauldron_liquid'], const Rect.fromLTWH(0.18, 0.26, 0.64, 0.14)),
+      gaugeZones: _box(j['gauge_zones'], const Rect.fromLTWH(0.3, 0.06, 0.4, 0.88)),
+      layouts: layouts,
+      texts: strings(j['texts']),
+      give: strings(j['give']),
+    );
+  }
+
+  /// Reads the block of one guest (`vodyanoy`) from `finale_brew.json`.
+  static Future<BrewConfig?> load(String guest, {String? source}) async {
+    final j = await _loadJson(assetPath, source);
+    if (j == null || j[guest] is! Map) return null;
+    return BrewConfig.fromJson(_m(j[guest]));
+  }
+}
+
+// ── Quest chain ─────────────────────────────────────────────────────────────
+
+class QuestNeed {
+  const QuestNeed(this.id, this.task, this.from);
+  final String id, task, from;
+}
+
+class QuestDef {
+  const QuestDef({
+    required this.id,
+    required this.recipe,
+    required this.task,
+    required this.needs,
+    required this.brew,
+    required this.lab,
+    required this.firstGive,
+    required this.thenGive,
+    required this.texts,
+  });
+
+  static const String assetPath = 'assets/data/finale_quest.json';
+
+  final String id, recipe, task, brew, lab, firstGive, thenGive;
+  final List<QuestNeed> needs;
+  final Map<String, String> texts;
+
+  String text(String key) => texts[key] ?? kMissingText;
+
+  factory QuestDef.fromJson(String id, Map<String, dynamic> j) {
+    final give = _m(j['give']);
+    return QuestDef(
+      id: id,
+      recipe: _s(j['recipe']),
+      task: _s(j['task']),
+      brew: _s(j['brew']),
+      lab: _s(j['lab']),
+      firstGive: _s(give['first']),
+      thenGive: _s(give['then']),
+      needs: j['needs'] is List
+          ? (j['needs'] as List).whereType<Map>().map((e) {
+              final n = Map<String, dynamic>.from(e);
+              return QuestNeed(_s(n['id']), _s(n['task']), _s(n['from']));
+            }).toList()
+          : <QuestNeed>[],
+      texts: _m(j['texts']).map((k, v) => MapEntry(k, _s(v))),
+    );
+  }
+
+  /// The quest of one guest id, or null when the file or entry is missing.
+  static Future<QuestDef?> load(String guest, {String? source}) async {
+    final j = await _loadJson(assetPath, source);
+    final quests = _m(j?['quests']);
+    if (quests[guest] is! Map) return null;
+    return QuestDef.fromJson(guest, _m(quests[guest]));
+  }
+}

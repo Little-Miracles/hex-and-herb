@@ -1,0 +1,20 @@
+{
+  "quests": {
+    "vodyanoy": {
+      "recipe": "vodyanoy_elixir",
+      "task": "guest_vodyanoy",
+      "needs": [
+        { "id": "herbal_base", "task": "yaga_base", "from": "yaga" },
+        { "id": "magician_part", "task": "magician_essence", "from": "lab" }
+      ],
+      "brew": "finale_brew.json#vodyanoy",
+      "lab": "finale_lab.json",
+      "give": { "first": "flaxseed_oil_spoon", "then": "elixir" },
+      "texts": {
+        "need_magician": "You have Baba Yaga's herbs. The Magician still owes you his part.",
+        "need_herbs": "Starlight, yes — but the herbs are still at Baba Yaga's.",
+        "back_with_essence": "Starlight in a bottle! Now let us see what the old book says."
+      }
+    }
+  }
+}

@@ -1,0 +1,242 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show Rect, Offset;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hex_and_herb/data/finale_config.dart';
+import 'package:hex_and_herb/data/scene_data.dart';
+import 'package:hex_and_herb/data/slot_config.dart';
+
+String _read(String path) => File(path).readAsStringSync();
+Map<String, dynamic> _json(String path) =>
+    jsonDecode(_read(path)) as Map<String, dynamic>;
+
+const _newFiles = [
+  'assets/data/finale_lab.json',
+  'assets/data/finale_brew.json',
+  'assets/data/finale_quest.json',
+  'assets/data/finale_slots.json',
+  'assets/data/recipes.json',
+];
+
+void main() {
+  late LabConfig lab;
+  late BrewConfig brew;
+  late QuestDef quest;
+
+  setUpAll(() {
+    lab = LabConfig.fromJson(_json('assets/data/finale_lab.json'));
+    brew = BrewConfig.fromJson(
+        _json('assets/data/finale_brew.json')['vodyanoy'] as Map<String, dynamic>);
+    quest = QuestDef.fromJson(
+        'vodyanoy',
+        (_json('assets/data/finale_quest.json')['quests'] as Map)['vodyanoy']
+            as Map<String, dynamic>);
+  });
+
+  test('lab texts are the author texts, word for word', () {
+    expect(lab.text('ask'),
+        'Lemon, flaxseed oil and honey — they are somewhere on my shelves. Bring them to the table.');
+    expect(lab.text('hint'),
+        'Look where the light is warm. My shelves keep the honest things.');
+    expect(lab.text('wrong_olive_oil'),
+        'Olive oil? Good for a salad, not for this elixir.');
+    expect(lab.text('wrong_lime'),
+        'A lime is not a lemon, apprentice. Look again.');
+    expect(lab.text('wrong_maple_syrup'),
+        'Sweet, but the recipe asks for honey.');
+    expect(lab.text('found_all'),
+        'Good. Now they need starlight. Come to the telescope.');
+    expect(lab.text('starlight'),
+        'Starlight caught. The essence is yours — the Water Spirit is waiting.');
+    expect(lab.text('vial_label'), 'Starlight vial');
+    expect(lab.chipLabel, "The Magician's part");
+  });
+
+  test('item names are the author names', () {
+    expect(lab.items.map((i) => i.name).toList(), [
+      'Lemon',
+      'Flaxseed oil',
+      'Honey',
+      'Olive oil',
+      'Lime',
+      'Maple syrup',
+    ]);
+    expect(lab.required, ['lemon', 'flaxseed_oil', 'honey']);
+    for (final i in lab.items.where((i) => !i.correct)) {
+      expect(lab.texts.containsKey(i.lineKey), isTrue, reason: i.id);
+    }
+  });
+
+  test('brew, give and quest texts are the author texts', () {
+    expect(brew.text('start_keeper'),
+        'Back with both hands full! Herbs from the hut and starlight from the tower.');
+    expect(brew.text('start_dragon'),
+        'And the warm water is mine. Warm, not boiling — this is a morning drink, not a soup!');
+    expect(brew.text('too_hot'), 'Too hot! Aloe does not like boiling.');
+    expect(brew.text('warm_done'), 'Just warm. Like a summer morning.');
+    expect(brew.text('elixir_ready'),
+        'By root, warm breath and starlight — the elixir is ready.');
+    expect(brew.text('warm_text'), 'The water is warm');
+    expect(brew.text('elixir_text'), 'The elixir is ready');
+    expect(brew.text('print_button'), 'Print / Save as PDF');
+    expect(brew.text('print_unavailable'),
+        'Printing is not available here. Open the game in a web browser to save your book.');
+    expect(brew.text('play_again'), 'Play again');
+    expect(brew.giveText('elixir_first'),
+        'Brrr… the old book says — a spoon of oil first. Turmeric loves a little fat.');
+    expect(brew.giveText('thanks'),
+        'Warm again! I feel the river in me. Thank you, student — your book has earned its page.');
+    expect(brew.giveText('dawn'), 'Dawn is coming, student. Open your book.');
+    expect(quest.text('need_magician'),
+        "You have Baba Yaga's herbs. The Magician still owes you his part.");
+    expect(quest.text('need_herbs'),
+        "Starlight, yes — but the herbs are still at Baba Yaga's.");
+    expect(quest.text('back_with_essence'),
+        'Starlight in a bottle! Now let us see what the old book says.');
+  });
+
+  test('gauge numbers match the design', () {
+    final g = brew.gauge;
+    expect([g.max, g.greenLo, g.greenHi, g.redLo, g.redHi], [100, 40, 60, 85, 100]);
+    expect([g.risePerSec, g.fallPerSec, g.resetTo, g.holdSec], [25, 10, 50, 3.0]);
+    expect(brew.stirsNeeded, 3);
+    expect(brew.minStirDegrees, 330);
+    expect(brew.pointsWarm, 10);
+    expect(brew.pointsElixir, 10);
+    expect(brew.layouts.length, SceneLayout.values.length);
+  });
+
+  test('no Cyrillic in the new data files', () {
+    final cyrillic = RegExp(r'[\u0400-\u04FF]');
+    for (final f in _newFiles) {
+      expect(cyrillic.hasMatch(_read(f)), isFalse, reason: f);
+    }
+  });
+
+  test('lab picture size matches the real file', () {
+    // The webp header stores width and height at fixed offsets (VP8 lossy).
+    final bytes = File('assets/images/wizard_road/wizard_lab_inside.webp')
+        .readAsBytesSync();
+    expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
+    final w = (bytes[26] | (bytes[27] << 8)) & 0x3FFF;
+    final h = (bytes[28] | (bytes[29] << 8)) & 0x3FFF;
+    expect(lab.picture.width, w.toDouble());
+    expect(lab.picture.height, h.toDouble());
+  });
+
+  test('item rectangles are inside the picture and do not overlap', () {
+    final pic = Offset.zero & lab.picture;
+    bool inside(Rect r) =>
+        r.left >= 0 &&
+        r.top >= 0 &&
+        r.right <= pic.right &&
+        r.bottom <= pic.bottom;
+    expect(lab.items.length, 6);
+    for (final i in lab.items) {
+      expect(inside(i.rect), isTrue, reason: i.id);
+    }
+    final all = <String, dynamic>{
+      for (final i in lab.items) i.id: i.rect,
+      'telescope': lab.telescopeRect,
+      'vial': lab.vialRect,
+    };
+    for (final e in [lab.telescopeRect, lab.telescopeGlow, lab.vialRect, lab.doorRect]) {
+      expect(inside(e), isTrue);
+    }
+    final keys = all.keys.toList();
+    for (var a = 0; a < keys.length; a++) {
+      for (var b = a + 1; b < keys.length; b++) {
+        expect(all[keys[a]].overlaps(all[keys[b]]), isFalse,
+            reason: '${keys[a]} / ${keys[b]}');
+      }
+    }
+  });
+
+  test('each item is at least 44x44 px on a 1280x800 screen', () {
+    // Cover scale of the lab picture on 1280x800.
+    final scale = math.max(1280 / lab.picture.width, 800 / lab.picture.height);
+    for (final i in [
+      ...lab.items.map((i) => MapEntry(i.id, i.rect)),
+      MapEntry('door', lab.doorRect),
+    ]) {
+      expect(i.value.width * scale, greaterThanOrEqualTo(44), reason: i.key);
+      expect(i.value.height * scale, greaterThanOrEqualTo(44), reason: i.key);
+    }
+  });
+
+  test('quest ids exist in journal, recipes and artifacts data', () {
+    final journal = (_json('assets/data/journal.json')['entries'] as List)
+        .map((e) => (e as Map)['id'])
+        .toSet();
+    final recipes = (_json('assets/data/recipes.json')['recipes'] as List)
+        .map((e) => (e as Map)['id'])
+        .toSet();
+    final artifacts = <Object?>{};
+    for (final c in _json('assets/data/artifacts.json')['containers'] as List) {
+      for (final i in (c as Map)['items'] as List) {
+        artifacts.add((i as Map)['id']);
+      }
+    }
+    expect(recipes, contains(quest.recipe));
+    expect(journal, contains(quest.task));
+    for (final n in quest.needs) {
+      expect(journal, contains(n.task));
+    }
+    // Satchel cards are added to artifacts.json by later tasks (6.5 and the
+    // brew); until then they may be missing, but never misspelled.
+    const pending = {
+      'herbal_base',
+      'magician_part',
+      'elixir',
+      'flaxseed_oil_spoon',
+    };
+    for (final id in [
+      ...quest.needs.map((n) => n.id),
+      quest.firstGive,
+      quest.thenGive,
+    ]) {
+      expect(artifacts.contains(id) || pending.contains(id), isTrue, reason: id);
+    }
+  });
+
+  test('recipe ingredients of the lab exist in recipes.json', () {
+    final recipe = (_json('assets/data/recipes.json')['recipes'] as List).first
+        as Map;
+    final ids = <Object?>{};
+    for (final g in recipe['groups'] as List) {
+      for (final i in (g as Map)['ingredients'] as List) {
+        ids.add((i as Map)['id']);
+      }
+    }
+    expect(ids.containsAll(lab.required), isTrue);
+  });
+
+  test('slot config lists the seven slots; tolerant parsing', () {
+    final cfg = SlotConfig.fromJson(_json('assets/data/finale_slots.json'));
+    for (final s in [
+      'cauldron',
+      'vial',
+      'spoon',
+      'elixir_glass',
+      'telescope_view',
+      'gauge',
+      'seal'
+    ]) {
+      expect(cfg.pathOf(s), isNotNull, reason: s);
+    }
+    expect(cfg.pathOf('cauldron'), 'assets/images/crossroads/cauldron.webp');
+    expect(cfg.pathOf('nope'), isNull);
+    expect(SlotConfig.fromJson('garbage').paths, isEmpty);
+    expect(SlotConfig.fromJson({'slots': {'a': {'path': ''}}}).pathOf('a'), isNull);
+  });
+
+  test('broken input falls back to safe defaults', () {
+    final l = LabConfig.fromJson({});
+    expect(l.items, isEmpty);
+    expect(l.text('ask'), 'TODO: text from author');
+    final b = BrewConfig.fromJson({});
+    expect(b.gauge.holdSec, 3.0);
+    expect(b.layouts.length, 4);
+  });
+}

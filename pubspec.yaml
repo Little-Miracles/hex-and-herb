@@ -32,6 +32,7 @@ flutter:
     - assets/images/yaga_road/
     - assets/images/wizard_road/
     - assets/images/ingredients/
+    - assets/images/finale/
     - assets/audio/
     - assets/data/
     - assets/data/scenes/

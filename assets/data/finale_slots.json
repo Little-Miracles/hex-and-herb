@@ -1,0 +1,11 @@
+{
+  "slots": {
+    "cauldron": { "path": "assets/images/crossroads/cauldron.webp" },
+    "vial": { "path": "assets/images/finale/vial.webp" },
+    "spoon": { "path": "assets/images/finale/spoon.webp" },
+    "elixir_glass": { "path": "assets/images/finale/elixir_glass.webp" },
+    "telescope_view": { "path": "assets/images/finale/telescope_view.webp" },
+    "gauge": { "path": "assets/images/finale/gauge.webp" },
+    "seal": { "path": "assets/images/finale/seal.webp" }
+  }
+}
