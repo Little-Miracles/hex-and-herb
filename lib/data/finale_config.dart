@@ -106,6 +106,8 @@ class LabConfig {
     required this.pointsRight,
     required this.pointsWrong,
     required this.wrongBubbleMs,
+    this.ringTapDeg = 30,
+    this.vialFlyMs = 1200,
     required this.required,
     required this.items,
     required this.picture,
@@ -123,6 +125,12 @@ class LabConfig {
   final LabTableCfg table;
   final String guest, foundPrefix, wrongPrefix;
   final int pointsRight, pointsWrong, wrongBubbleMs;
+
+  /// One tap on a telescope ring turns it this far towards the top.
+  final double ringTapDeg;
+
+  /// How long the full vial flies to the satchel (at most 2 s).
+  final int vialFlyMs;
   final List<String> required;
   final List<LabItemDef> items;
 
@@ -165,6 +173,8 @@ class LabConfig {
       pointsRight: _i(j['points_right'], 5),
       pointsWrong: _i(j['points_wrong'], 1),
       wrongBubbleMs: _i(j['wrong_bubble_ms'], 2000),
+      ringTapDeg: _d(tel['ring_tap_deg'], 30),
+      vialFlyMs: _i(_m(j['vial'])['fly_ms'], 1200).clamp(1, 2000),
       required: _strings(j['required']),
       items: j['items'] is List
           ? (j['items'] as List)

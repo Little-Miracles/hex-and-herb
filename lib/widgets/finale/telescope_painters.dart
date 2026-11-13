@@ -368,3 +368,64 @@ class VialFillPainter extends CustomPainter {
   @override
   bool shouldRepaint(VialFillPainter oldDelegate) => oldDelegate.fill != fill;
 }
+
+/// A curved hint arrow on each ring that is not at the top yet: it starts at
+/// the ring's mark and points the short way to the top, so the player sees
+/// which way to drag (or that a tap turns it that way).
+class RingHintPainter extends CustomPainter {
+  const RingHintPainter({required this.inner, required this.outer});
+  final double inner, outer;
+
+  /// The longest arrow, in degrees of the ring.
+  static const double maxSweepDeg = 40;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    final c = size.center(Offset.zero);
+    _arrow(canvas, c, side * (TelescopeGeometry.innerIn + TelescopeGeometry.innerOut) / 2,
+        inner, side);
+    _arrow(canvas, c, side * (TelescopeGeometry.outerIn + TelescopeGeometry.outerOut) / 2,
+        outer, side);
+  }
+
+  void _arrow(Canvas canvas, Offset c, double r, double angleDeg, double side) {
+    if (angleDeg.abs() <= 8) return; // already at the top
+    final sweepDeg = math.min(angleDeg.abs() - 4, maxSweepDeg);
+    if (sweepDeg <= 2) return;
+    final dir = angleDeg > 0 ? -1.0 : 1.0; // towards the top
+    final start = (angleDeg - 90) * math.pi / 180;
+    final sweep = dir * sweepDeg * math.pi / 180;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    final w = math.max(2.0, side * 0.012);
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w * 3
+      ..color = _silverBlue.withOpacity(0.25)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w
+      ..color = _silverBlue.withOpacity(0.9);
+    canvas.drawArc(rect, start, sweep, false, glow);
+    canvas.drawArc(rect, start, sweep, false, line);
+    // The head at the end of the arc, along the direction of travel.
+    final end = start + sweep;
+    final tip = c + Offset(math.cos(end), math.sin(end)) * r;
+    final tangent = Offset(-math.sin(end), math.cos(end)) * dir;
+    final normal = Offset(math.cos(end), math.sin(end));
+    final head = side * 0.03;
+    final path = Path()
+      ..moveTo(tip.dx + tangent.dx * head, tip.dy + tangent.dy * head)
+      ..lineTo(tip.dx + normal.dx * head * 0.7, tip.dy + normal.dy * head * 0.7)
+      ..lineTo(tip.dx - normal.dx * head * 0.7, tip.dy - normal.dy * head * 0.7)
+      ..close();
+    canvas.drawPath(path, Paint()..color = _silverBlue.withOpacity(0.95));
+  }
+
+  @override
+  bool shouldRepaint(RingHintPainter oldDelegate) =>
+      oldDelegate.inner != inner || oldDelegate.outer != outer;
+}

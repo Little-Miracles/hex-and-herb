@@ -164,9 +164,15 @@ void main() {
     expect(_rings(tester).outer.abs(), lessThanOrEqualTo(8));
     // Nothing is paid before the vial is full.
     expect(lab.journal.score, 0);
-    // The beam and the fill are done in under 3 s.
+    // The beam and the fill are done in under 3 s; then the vial flies to
+    // the satchel (at most 2 s) and the close-up closes when it lands.
     await pumpFor(tester, 2900, step: 100);
-    expect(_view(), findsNothing, reason: 'the close-up ends with the fill');
+    expect(find.byKey(const Key('lab_vial_flight')), findsOneWidget);
+    await pumpFor(tester, lab.cfg.vialFlyMs + 200, step: 100);
+    expect(lab.cfg.vialFlyMs, lessThanOrEqualTo(2000));
+    expect(find.byKey(const Key('lab_vial_flight')), findsNothing);
+    expect(_view(), findsNothing, reason: 'the close-up ends with the flight');
+    expect(find.byKey(const Key('lab_door_pulse')), findsOneWidget);
     expect(lab.journal.score, 20);
     expect(lab.journal.entry('magician_essence')!.done, isTrue);
     expect(lab.satchel.carried.map((i) => i.id), ['magician_part']);

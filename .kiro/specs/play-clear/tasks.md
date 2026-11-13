@@ -338,7 +338,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Wire laboratory table step`
     - _Requirements: 17.1, 17.3, 17.4, 17.5, 17.6, 17.7, 18.5, 18.6, 18.7, 18.8, 18.9, 18.10, 18.11, 3.1, 3.2_
 
-  - [ ] 10.3 Add the telescope step, arrows, tap fallback and lab done
+  - [x] 10.3 Add the telescope step, arrows, tap fallback and lab done
     - At `telescope`: close the table panel and glide to the telescope within 1.5 s, goal line `goal_telescope`, Pulse on the telescope (reuse `_TelescopeGlow` inside `PulseGlow`), tap opens `TelescopeView` within 0.5 s; each ring shows a hint arrow for the drag direction; tap fallback turns each ring one step with the same result as a drag (`TapCarry` where an item is carried)
     - Starlight caught: fill the vial, fly it to the satchel within 2 s, complete `magician_essence` once, Wizard bubble `starlight`, close the view after the vial arrives, set `done`, goal line `goal_done`, exit door pulse; closing the view early keeps `telescope`, keeps the pulse, task stays incomplete
     - `_leave()` returns `LabExit.leftWithEssence` only at `done`; repeat of `done` gives one essence vial and one award

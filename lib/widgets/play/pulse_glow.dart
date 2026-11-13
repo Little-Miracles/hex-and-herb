@@ -32,6 +32,7 @@ class PulseGlow extends StatefulWidget {
     required this.size,
     this.color = HexColors.goldenGlow,
     this.config = const PlayClearConfig(),
+    this.painterBuilder,
   });
 
   /// The shared clock from [makePulseClock].
@@ -40,6 +41,10 @@ class PulseGlow extends StatefulWidget {
   final Size size;
   final Color color;
   final PlayClearConfig config;
+
+  /// A glow with its own look (fade and pulse are 0..1); the default is
+  /// [PulseGlowPainter] in [color].
+  final CustomPainter Function(double fade, double pulse)? painterBuilder;
 
   @override
   State<PulseGlow> createState() => _PulseGlowState();
@@ -81,13 +86,14 @@ class _PulseGlowState extends State<PulseGlow>
           if (!widget.active && _fade.value == 0) {
             return SizedBox.fromSize(size: widget.size);
           }
+          final pulse = 0.5 + 0.5 * math.sin(widget.clock.value * 2 * math.pi);
+          final custom = widget.painterBuilder;
           return CustomPaint(
             size: widget.size,
-            painter: PulseGlowPainter(
-              fade: _fade.value,
-              pulse: 0.5 + 0.5 * math.sin(widget.clock.value * 2 * math.pi),
-              color: widget.color,
-            ),
+            painter: custom != null
+                ? custom(_fade.value, pulse)
+                : PulseGlowPainter(
+                    fade: _fade.value, pulse: pulse, color: widget.color),
           );
         },
       ),

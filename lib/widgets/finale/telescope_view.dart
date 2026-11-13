@@ -27,6 +27,7 @@ class TelescopeView extends StatefulWidget {
     required this.onClose,
     required this.onSolved,
     this.degPerPx = 0.5,
+    this.ringTapDeg = 30,
   });
 
   final TelescopeGame game;
@@ -38,10 +39,48 @@ class TelescopeView extends StatefulWidget {
   final VoidCallback onSolved;
   final double degPerPx;
 
+  /// How far one tap on a ring turns it towards the top (the tap fallback of
+  /// the drag; a tap is the same as a drag by this angle).
+  final double ringTapDeg;
+
+  /// The turn one tap gives ring [ring]: towards the top by [stepDeg], or
+  /// exactly onto the top when it is closer than that.
+  static double tapTurn(double angle, double stepDeg) {
+    if (angle == 0) return 0;
+    final step = math.min(angle.abs(), stepDeg.abs());
+    return angle > 0 ? -step : step;
+  }
+
+  /// The square stage and the label below it, for a screen of [box] with
+  /// [safeTop] of status bar. The view lays itself out the same way.
+  static ({Rect stage, double labelH}) layoutFor(Size box, double safeTop) {
+    final top = safeTop + TopBar.barHeight + 4;
+    const labelH = 34.0;
+    final side = math.max(
+        120.0,
+        [
+          box.width * 0.9,
+          box.height * 0.78,
+          box.height - top - labelH - 8,
+        ].reduce(math.min));
+    final left = (box.width - side) / 2;
+    final stageTop = top + math.max(0.0, (box.height - top - labelH - side) / 2);
+    return (stage: Rect.fromLTWH(left, stageTop, side, side), labelH: labelH);
+  }
+
+  /// Where the little vial stands on screen, for the same [box].
+  static Rect vialOnScreen(Size box, double safeTop) {
+    final st = layoutFor(box, safeTop).stage;
+    const v = vialBox;
+    return Rect.fromLTWH(st.left + v.left * st.width, st.top + v.top * st.width,
+        v.width * st.width, v.height * st.width);
+  }
+
   static const Key stageKey = Key('telescope_stage');
   static const Key closeKey = Key('telescope_close');
   static const Key ringsKey = Key('telescope_rings');
   static const Key vialLabelKey = Key('telescope_vial_label');
+  static const Key arrowsKey = Key('telescope_ring_arrows');
 
   /// Reveal timings in ms: stars, beam, fill (all over by [revealMs]).
   static const int starsMs = 600, beamEndMs = 1600, fillFromMs = 1100;
@@ -100,17 +139,14 @@ class _TelescopeViewState extends State<TelescopeView>
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
-      final top = MediaQuery.of(context).padding.top + TopBar.barHeight + 4;
-      const labelH = 34.0;
-      final side = math.max(
-          120.0,
-          [
-            box.maxWidth * 0.9,
-            box.maxHeight * 0.78,
-            box.maxHeight - top - labelH - 8,
-          ].reduce(math.min));
-      final left = (box.maxWidth - side) / 2;
-      final stageTop = top + math.max(0.0, (box.maxHeight - top - labelH - side) / 2);
+      final safeTop = MediaQuery.of(context).padding.top;
+      final top = safeTop + TopBar.barHeight + 4;
+      final l = TelescopeView.layoutFor(
+          Size(box.maxWidth, box.maxHeight), safeTop);
+      final labelH = l.labelH;
+      final side = l.stage.width;
+      final left = l.stage.left;
+      final stageTop = l.stage.top;
       return Stack(fit: StackFit.expand, children: [
         // The dim barrier takes every touch, so the lab does not pan.
         const ModalBarrier(color: Color(0xB3000000), dismissible: false),
@@ -183,6 +219,19 @@ class _TelescopeViewState extends State<TelescopeView>
       },
       onHorizontalDragEnd: (_) => _ring = null,
       onHorizontalDragCancel: () => _ring = null,
+      // The tap fallback: a tap on a ring turns it one step towards the top.
+      onTapUp: (d) {
+        if (_revealing) return;
+        final c = Offset(side / 2, side / 2);
+        final dist = (d.localPosition - c).distance / side;
+        if (dist < TelescopeGeometry.innerIn ||
+            dist > TelescopeGeometry.outerOut) {
+          return;
+        }
+        final ring = TelescopeGeometry.ringAt(dist);
+        final angle = ring == 0 ? widget.game.inner : widget.game.outer;
+        widget.game.dragRing(ring, TelescopeView.tapTurn(angle, widget.ringTapDeg));
+      },
       child: AnimatedBuilder(
         animation: _reveal,
         builder: (_, __) {
@@ -203,6 +252,12 @@ class _TelescopeViewState extends State<TelescopeView>
                 painter: TelescopeRingsPainter(
                     inner: widget.game.inner, outer: widget.game.outer),
               ),
+              if (!_revealing)
+                CustomPaint(
+                  key: TelescopeView.arrowsKey,
+                  painter: RingHintPainter(
+                      inner: widget.game.inner, outer: widget.game.outer),
+                ),
               CustomPaint(
                 painter: StarBeamPainter(
                     to: Offset(v.center.dx, v.top + v.height * 0.2), t: beam),
