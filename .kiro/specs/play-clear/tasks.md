@@ -321,7 +321,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 3.5_
 
 - [ ] 10. Laboratory
-  - [ ] 10.1 Create `TablePanel` (`lib/widgets/play/table_panel.dart`)
+  - [x] 10.1 Create `TablePanel` (`lib/widgets/play/table_panel.dart`)
     - Close-up row of six items in order lemon, honey, olive oil, lime, flaxseed oil, maple syrup; four from `IngredientImage`, flaxseed oil bottle and maple syrup jar code-drawn with `draw_kit` and wrapped in `SlotArt` (`flaxseed_oil_bottle`, `maple_syrup_jar`), all at the same displayed size; each at least 44x44 and all six in one row without overlap from 390x844 to 1280x800
     - Taps use `TapCarry`-free direct taps (one tap takes the item); callbacks `onItemTap`; found items show as taken; Pulse on the three needed items that are not found, none on the decoys
     - Check the two drawings at 1280 px width against drawing rules 1 to 6
