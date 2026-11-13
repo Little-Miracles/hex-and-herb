@@ -17,6 +17,7 @@ import '../game/kitchen_store.dart';
 import '../game/voice_service.dart';
 import '../game/yaga_kitchen.dart';
 import '../widgets/book_button.dart';
+import '../widgets/finale/progress_chip.dart';
 import '../widgets/fly_to_book.dart';
 import '../widgets/exit_question.dart';
 import '../widgets/herb_motion.dart';
@@ -789,6 +790,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
               },
             ),
           if (kitchenOn) _ingredientList(size, kc, game),
+          if (kitchenOn) _progressChip(kc, game),
           if (kitchenOn && _askExit)
             ExitQuestion(
               question: kc.text('exit_question'),
@@ -837,6 +839,19 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     );
   }
 
+  /// `Herbal base n/6` under the top bar while the herbs are gathered.
+  Widget _progressChip(YagaKitchenConfig kc, KitchenGame game) {
+    return AnimatedBuilder(
+      animation: game,
+      builder: (_, __) => ProgressChip(
+        label: kc.text('chip_label'),
+        found: game.gathered.length,
+        total: kc.required.length,
+        visible: game.stage == KitchenStage.gathering,
+      ),
+    );
+  }
+
   /// The six ingredients, grey until found. On a wide screen in the empty
   /// middle of the top bar; on a narrow one in a thin row under it.
   Widget _ingredientList(Size size, YagaKitchenConfig kc, KitchenGame game) {
@@ -847,7 +862,12 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       left: 0,
       right: 0,
       top: narrow
-          ? safeTop + TopBar.barHeight
+          ? safeTop +
+              TopBar.barHeight +
+              // Keep clear of the progress chip while herbs are gathered.
+              (game.stage == KitchenStage.gathering
+                  ? ProgressChip.height + 8
+                  : 0)
           : safeTop + (TopBar.barHeight - iconSize) / 2,
       child: Center(
         child: IngredientList(
