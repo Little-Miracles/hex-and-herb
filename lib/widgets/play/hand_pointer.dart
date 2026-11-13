@@ -41,14 +41,15 @@ class HandPointer extends StatefulWidget {
 class _HandPointerState extends State<HandPointer>
     with SingleTickerProviderStateMixin {
   // A small tapping motion while the hand is shown.
-  late final AnimationController _bob = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
+  late final AnimationController _bob;
 
   @override
   void initState() {
     super.initState();
+    _bob = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
     if (widget.visible) _bob.repeat(reverse: true);
   }
 

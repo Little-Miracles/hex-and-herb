@@ -55,6 +55,7 @@ import '../widgets/finale/give_layer.dart';
 import '../widgets/guest_effects.dart';
 import '../widgets/guest_stage.dart';
 import '../widgets/light_path_painter.dart';
+import '../widgets/play/idle_hint_layer.dart';
 import '../widgets/play/play_hud.dart';
 import '../widgets/play/pulse_glow.dart';
 import '../widgets/path_clip_player.dart';
@@ -205,7 +206,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   late final Animation<double> _dawnButton; // the button shows in 0.6 s
   int _hintSerial = 0;
 
-  // The play rules: the goal line.
+  // The play rules: the goal line, the sign pulse and the idle hint.
   PlayClearConfig _play = PlayClearConfig.lastGood ?? const PlayClearConfig();
   late final AnimationController _pulseClock; // one clock for every glow
   Set<String> _pulseSigns = const <String>{}; // signs that glow (Keeper line)
@@ -448,8 +449,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     } else {
       final lines = YagaRoadConfig.lastGood?.wrong.lines ?? const <String>[];
       if (lines.isNotEmpty) {
-        final helper =
-            pickOne(_random, const ['dragon_road', 'keeper_road']);
+        final helper = pickOne(_random, const ['dragon_road', 'keeper_road']);
         await _sayText(helper, pickOne(_random, lines));
       }
     }
@@ -602,7 +602,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           return;
         case CrossroadsAction.hintNeedMagician:
           if (!afterStory) {
-            await _missingLine(MissingPart.herbsOnly, quest.text('need_magician'));
+            await _missingLine(
+                MissingPart.herbsOnly, quest.text('need_magician'));
           }
         case CrossroadsAction.hintNeedHerbs:
           if (!afterStory) {
@@ -664,6 +665,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       brew.restore(baseAdded: true, stirs: progress.stirs);
     }
     brew.addListener(_saveBrew);
+    brew.addListener(_rebuild);
     warm.onTooHot = _onTooHot;
     setState(() {
       _brewShown = true;
@@ -860,7 +862,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   Future<void> _pause(String key) => _wait(StoryData.instance.pauseMs(key));
 
   Future<void> _say(String speaker, String key,
-      {SpeakerAnchor? anchor, VoidCallback? onStart}) =>
+          {SpeakerAnchor? anchor, VoidCallback? onStart}) =>
       _sayText(speaker, StoryData.instance.line(key),
           lineKey: key, anchor: anchor, onStart: onStart);
 
@@ -1168,7 +1170,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (_avoidCard && scene != null) {
       final def = scene.windows[sceneLayoutFor(size.width / size.height)];
       if (def != null) {
-        out.add(GuestGeometry.card(size, def, GuestGeometry.inWindow(size, def)));
+        out.add(
+            GuestGeometry.card(size, def, GuestGeometry.inWindow(size, def)));
       }
     }
     return out;
@@ -1211,7 +1214,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
               _stageSize = size;
               final mapper = CoverMapper(size);
               final layout = sceneLayoutFor(size.width / size.height);
-              return Stack(
+              final idle = _idleTarget(size, scene, layout);
+              final content = Stack(
                 fit: StackFit.expand,
                 children: [
                   // One camera for the backdrop, the overlays and the guest:
@@ -1323,6 +1327,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                           showStrip: _stripShown,
                           onWarmDone: _onWarmDone,
                           onMixed: _onMixed,
+                          pulseClock: _pulseClock,
                         ),
                       ),
                     ),
@@ -1342,6 +1347,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         onElixir: _onGiveElixir,
                         elixirTapped: _elixirTapped,
                         hintSerial: _hintSerial,
+                        pulseClock: _pulseClock,
                       ),
                     ),
                   if (_lightPoints != null)
@@ -1417,7 +1423,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         if (c != null && !c.isCompleted) c.complete();
                       },
                     ),
-                  if (_dawn) Positioned.fill(child: DawnOverlay(opacity: _dawnFade)),
+                  if (_dawn)
+                    Positioned.fill(child: DawnOverlay(opacity: _dawnFade)),
                   if (_dawn)
                     PlayAgainButton(
                       label: _brewCfg?.text('play_again') ?? kMissingText,
@@ -1433,16 +1440,43 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                   ),
                 ],
               );
+              return IdleHintLayer(
+                targetRect: idle,
+                onSpeak: _idleSpeak,
+                helperBubbleOpen: _bubbles.isNotEmpty,
+                active: idle != null && !_dawn && !_hideOverlays,
+                config: _play,
+                child: content,
+              );
             }),
     );
   }
 
-  /// The one sentence under the top bar: what to bring to the crossroads,
-  /// with a box for each part. Null while the story plays, a clip runs, the
-  /// elixir is made or it is dawn.
+  /// The one sentence under the top bar, or null when nothing is to be said
+  /// (the story plays, a clip runs, a step has just ended, it is dawn).
   String? _goalText() {
     final quest = _quest;
+    final cfg = _brewCfg;
     if (quest == null || _storyActive || _dawn || _hideOverlays) return null;
+    if (_giveShown) return cfg?.text('goal_give');
+    if (_brewShown && cfg != null) {
+      if (_gaugeShown) return cfg.text('goal_warm');
+      final brew = _brew;
+      if (_stripShown && brew != null) {
+        switch (brew.stage) {
+          case BrewStage.needBase:
+            return cfg.text('goal_herbs');
+          case BrewStage.stirring:
+            return cfg.text('goal_stir');
+          case BrewStage.needPart:
+            return cfg.text('goal_starlight');
+          case BrewStage.done:
+            return null;
+        }
+      }
+      // The Keeper and the Dragon are still speaking: the ticks stay.
+      return quest.text('goal_ticks');
+    }
     if (_give != null || _finale.phase.index >= FinalePhase.mixed.index) {
       return null;
     }
@@ -1482,6 +1516,49 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         config: _play,
       ),
     );
+  }
+
+  /// What the hand points at in the current brew step; null when no step of
+  /// the brew is waiting for the player.
+  Rect? _idleTarget(Size size, SceneDef scene, SceneLayout layout) {
+    final cfg = _brewCfg;
+    if (cfg == null || _storyActive) return null;
+    if (_giveShown && _give != null) {
+      final win = scene.windows[layout];
+      if (win == null) return null;
+      final r = GiveLayer.targetRects(size, win, cfg);
+      return _give!.oilGiven ? r.glass : r.spoon;
+    }
+    final brew = _brew;
+    if (!_brewShown || brew == null) return null;
+    final rects = BrewRects.of(size, cfg);
+    if (_gaugeShown) {
+      final dragon = scene.characters['dragon'];
+      return dragon == null ? null : GuestGeometry.onBackdrop(size, dragon);
+    }
+    if (!_stripShown) return null;
+    switch (brew.stage) {
+      case BrewStage.needBase:
+      case BrewStage.needPart:
+        final id = brew.stage == BrewStage.needBase
+            ? BrewGame.baseId
+            : BrewGame.partId;
+        return BrewLayer.cardRects(
+            size, cfg, _satchel, brew, MediaQuery.of(context).padding)[id];
+      case BrewStage.stirring:
+        return rects.cauldron;
+      case BrewStage.done:
+        return null;
+    }
+  }
+
+  /// The idle repeat: the Dragon while the water warms, else the Keeper. The
+  /// text is the author's `idle_brew` line (the marker until it is supplied).
+  void _idleSpeak() {
+    final quest = _quest;
+    if (quest == null || !_go) return;
+    final helper = _gaugeShown ? 'dragon_road' : 'keeper_road';
+    _sayText(helper, quest.text('idle_brew')).ignore();
   }
 
   /// Backdrop + (while arriving) the tablecloth close-up it pulls back from.

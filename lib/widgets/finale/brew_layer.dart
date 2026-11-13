@@ -10,7 +10,9 @@ import '../../data/scene_data.dart';
 import '../../game/artifacts_state.dart';
 import '../../game/finale/brew_game.dart';
 import '../../game/finale/warmth_game.dart';
+import '../../game/tap_carry.dart';
 import '../cover_frames.dart';
+import '../play/pulse_glow.dart';
 import 'brew_effects.dart';
 import 'cauldron.dart';
 import 'satchel_strip.dart';
@@ -57,6 +59,7 @@ class BrewLayer extends StatefulWidget {
     this.showStrip = false,
     this.onWarmDone,
     this.onMixed,
+    this.pulseClock,
   });
 
   final BrewConfig cfg;
@@ -77,11 +80,40 @@ class BrewLayer extends StatefulWidget {
   /// The Magician's part was accepted: the elixir is ready.
   final VoidCallback? onMixed;
 
+  /// The shared clock of the screen's glows (see `makePulseClock`). Without
+  /// it nothing pulses.
+  final Animation<double>? pulseClock;
+
+  /// The cards on the strip, in order: the herbal base (until it is in the
+  /// cauldron), then the Magician's part.
+  static List<ArtifactItem> stripCards(
+          ArtifactsState satchel, BrewGame brew) =>
+      [
+        for (final id in const [BrewGame.baseId, BrewGame.partId])
+          for (final i in satchel.carried)
+            if (i.id == id && !(id == BrewGame.baseId && brew.baseAdded)) i,
+      ];
+
+  /// Where each strip card rests, by item id (empty while the strip is not
+  /// shown).
+  static Map<String, Rect> cardRects(Size size, BrewConfig cfg,
+      ArtifactsState satchel, BrewGame brew, EdgeInsets safe) {
+    final layout = cfg.layouts[sceneLayoutFor(size.width / size.height)]!;
+    final cards = stripCards(satchel, brew);
+    final homes = stripHomes(size, layout.stripSide, cards.length, safe: safe);
+    return {
+      for (var i = 0; i < cards.length; i++)
+        cards[i].id: homes[i] &
+            const Size(SatchelCard.width, SatchelCard.height),
+    };
+  }
+
   static const Key cauldronKey = Key('brew_cauldron');
   static const Key gaugeKey = Key('brew_gauge');
   static const Key dragonKey = Key('brew_dragon_press');
   static const Key flameKey = Key('brew_flame');
   static const Key stripKey = Key('brew_strip');
+  static const Key cauldronTapKey = Key('brew_cauldron_tap');
   static Key cardKey(String id) => Key('brew_card_$id');
 
   @override
@@ -89,8 +121,9 @@ class BrewLayer extends StatefulWidget {
 }
 
 class _Drag {
-  _Drag(this.id, this.pos, this.home);
+  _Drag(this.id, this.pos, this.home) : start = pos;
   final String id;
+  final Offset start;
   Offset pos;
   final Offset home;
   bool returning = false;
@@ -112,6 +145,17 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
   int _ladleBase = 0;
   _Drag? _drag;
   Timer? _returnTimer;
+
+  // Tap fallback: tap a card, then tap the cauldron. Both paths end in
+  // [_resolveDrop], so a tap gives the same result as a drag.
+  static const String _cauldronTarget = 'cauldron';
+  static const double _tapSlop = 10;
+  late final TapCarry<String, String> _carry = TapCarry<String, String>(
+    _resolveDrop,
+    targetsFor: (_) => const [_cauldronTarget],
+  );
+  Offset _dropPos = Offset.zero;
+  Rect _cauldronRect = Rect.zero;
 
   @override
   void initState() {
@@ -235,21 +279,41 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     setState(() => d.pos = _local(e.position));
   }
 
-  void _up(Rect cauldron) {
-    final d = _drag;
-    if (d == null || d.returning) return;
-    final over = cauldron.contains(d.pos);
+  /// The drop rules, shared by a drag and a tap. [_dropPos] is where the card
+  /// was released (or the cauldron was tapped).
+  bool _resolveDrop(String id, String target) {
+    final cauldron = _cauldronRect;
+    final over = cauldron.contains(_dropPos);
     final DropResult r;
-    if (d.id == BrewGame.baseId) {
+    if (id == BrewGame.baseId) {
       r = widget.brew.dropBase(over);
     } else {
       r = widget.brew.dropPart(
         overSwirlCentre: over &&
-            widget.brew.isCentre(d.pos.dx, cauldron.center.dx, cauldron.width),
+            widget.brew.isCentre(_dropPos.dx, cauldron.center.dx, cauldron.width),
       );
     }
-    if (r == DropResult.accepted) {
-      setState(() => _drag = null);
+    return r == DropResult.accepted;
+  }
+
+  void _up(Rect cauldron, {bool cancelled = false}) {
+    final d = _drag;
+    if (d == null || d.returning) return;
+    _cauldronRect = cauldron;
+    if (!cancelled && (d.pos - d.start).distance < _tapSlop) {
+      // A tap on the card: pick it up (or put it back).
+      setState(() {
+        _drag = null;
+        _carry.tapItem(d.id);
+      });
+      return;
+    }
+    _dropPos = d.pos;
+    if (!cancelled && _carry.drop(d.id, _cauldronTarget)) {
+      setState(() {
+        _drag = null;
+        if (_carry.picked == d.id) _carry.tapItem(d.id);
+      });
       return;
     }
     // The card goes back to the strip in 300 ms.
@@ -261,6 +325,13 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     _returnTimer = Timer(const Duration(milliseconds: 300), () {
       if (mounted) setState(() => _drag = null);
     });
+  }
+
+  /// A tap on the cauldron while a card is picked.
+  void _tapCauldron(TapUpDetails e, Rect cauldron) {
+    _cauldronRect = cauldron;
+    _dropPos = _local(e.globalPosition);
+    setState(() => _carry.tapTarget(_cauldronTarget));
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -284,6 +355,7 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
       return Stack(
         clipBehavior: Clip.none,
         children: [
+          ..._pulses(size, rects, dragon),
           // The cauldron fades in.
           Positioned.fromRect(
             rect: rects.cauldron,
@@ -372,6 +444,17 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
               ),
             ),
           ),
+          // A picked card: a tap on the cauldron drops it there.
+          if (widget.showCauldron && _carry.picked != null)
+            Positioned.fromRect(
+              rect: rects.cauldron,
+              child: GestureDetector(
+                key: BrewLayer.cauldronTapKey,
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (e) => _tapCauldron(e, rects.cauldron),
+                child: const SizedBox.expand(),
+              ),
+            ),
           // The stir pad, while stirs are needed.
           if (widget.showCauldron && brew.stage == BrewStage.stirring)
             Positioned(
@@ -390,14 +473,43 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     });
   }
 
+  /// A soft glow on every thing that can be used in the current step: the
+  /// Dragon while the water warms, the card that is next, the cauldron while
+  /// a card is picked or while stirring.
+  List<Widget> _pulses(Size size, BrewRects rects, Rect dragon) {
+    final clock = widget.pulseClock;
+    if (clock == null || !widget.showCauldron) return const [];
+    final brew = widget.brew;
+    Widget glow(Rect r, Key key) => Positioned.fromRect(
+          rect: r,
+          child: PulseGlow(key: key, clock: clock, active: true, size: r.size),
+        );
+    final out = <Widget>[];
+    if (_warming) {
+      out.add(glow(dragon, const Key('brew_pulse_dragon')));
+    } else if (widget.showStrip) {
+      final picked = _carry.picked;
+      final stage = brew.stage;
+      if (picked != null || stage == BrewStage.stirring) {
+        out.add(glow(rects.cauldron, const Key('brew_pulse_cauldron')));
+      } else if (stage == BrewStage.needBase || stage == BrewStage.needPart) {
+        final id = stage == BrewStage.needBase
+            ? BrewGame.baseId
+            : BrewGame.partId;
+        final card = BrewLayer.cardRects(size, widget.cfg, widget.satchel,
+            brew, MediaQuery.of(context).padding)[id];
+        if (card != null) out.add(glow(card, Key('brew_pulse_$id')));
+      }
+    } else if (brew.stage == BrewStage.stirring) {
+      out.add(glow(rects.cauldron, const Key('brew_pulse_cauldron')));
+    }
+    return out;
+  }
+
   List<Widget> _strip(Size size, BrewLayout layout, BrewRects rects) {
     final brew = widget.brew;
     if (!widget.showStrip || brew.stage == BrewStage.done) return const [];
-    final cards = <ArtifactItem>[
-      for (final id in const [BrewGame.baseId, BrewGame.partId])
-        for (final i in widget.satchel.carried)
-          if (i.id == id && !(id == BrewGame.baseId && brew.baseAdded)) i,
-    ];
+    final cards = BrewLayer.stripCards(widget.satchel, brew);
     if (cards.isEmpty) return const [];
     final homes = stripHomes(size, layout.stripSide, cards.length,
         safe: MediaQuery.of(context).padding);
@@ -415,10 +527,11 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
           onPointerDown: (e) => _down(item.id, home, e),
           onPointerMove: _move,
           onPointerUp: (_) => _up(rects.cauldron),
-          onPointerCancel: (_) => _up(const Rect.fromLTWH(-1, -1, 0, 0)),
+          onPointerCancel: (_) => _up(rects.cauldron, cancelled: true),
           child: Opacity(
             opacity: dragging ? 0.0 : 1.0,
-            child: SatchelCard(item: item),
+            child: SatchelCard(
+                item: item, lifted: _carry.picked == item.id),
           ),
         ),
       ));

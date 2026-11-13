@@ -6,6 +6,7 @@ import '../../data/finale_config.dart';
 import '../../data/guest_layout.dart';
 import '../../data/scene_data.dart';
 import '../../game/finale/give_game.dart';
+import '../play/pulse_glow.dart';
 import 'finale_vessels.dart';
 
 /// The give step: the spoon of oil and the glass of elixir stand in front of
@@ -22,6 +23,7 @@ class GiveLayer extends StatefulWidget {
     required this.onElixir,
     this.elixirTapped = false,
     this.hintSerial = 0,
+    this.pulseClock,
   });
 
   final Size size;
@@ -36,6 +38,30 @@ class GiveLayer extends StatefulWidget {
 
   /// Changes every time the "oil first" hint is shown: the glass wobbles.
   final int hintSerial;
+
+  /// The shared clock of the screen's glows; without it nothing pulses. The
+  /// spoon pulses until the oil is given, then the glass.
+  final Animation<double>? pulseClock;
+
+  /// The tap boxes of the spoon and the glass on a screen of [size] (at least
+  /// 44 x 44 each).
+  static ({Rect spoon, Rect glass}) targetRects(
+      Size size, GuestWindowDef window, BrewConfig cfg) {
+    final win = window.rect(size);
+    final guest = GuestGeometry.inWindow(size, window);
+    final spoonSpot = cfg.giveSpots['spoon'] ?? const BrewSpot(0.25, 0.92, 0.16);
+    final glassSpot = cfg.giveSpots['glass'] ?? const BrewSpot(0.75, 0.92, 0.2);
+    Rect box(BrewSpot s, double aspect) {
+      final a = Offset(guest.left + guest.width * s.x,
+          guest.top + guest.height * s.y);
+      final h = win.height * s.size;
+      final w = math.max(h * aspect, 44.0);
+      final bh = math.max(h, 44.0);
+      return Rect.fromLTWH(a.dx - w / 2, a.dy - bh, w, bh);
+    }
+
+    return (spoon: box(spoonSpot, 1.6), glass: box(glassSpot, 0.75));
+  }
 
   static const Key spoonKey = Key('give_spoon');
   static const Key glassKey = Key('give_glass');
@@ -123,9 +149,33 @@ class _GiveLayerState extends State<GiveLayer> with TickerProviderStateMixin {
         final showSpoon = !(widget.game.oilGiven && _spoon.value >= 1);
         final showGlass = !(widget.elixirTapped && _glass.value >= 1);
         final pulse = 0.85 + 0.15 * _glow.value;
+        final clock = widget.pulseClock;
+        final rects = GiveLayer.targetRects(
+            widget.size, widget.window, widget.cfg);
         return Stack(
           clipBehavior: Clip.none,
           children: [
+            if (clock != null && showSpoon && !widget.game.oilGiven)
+              Positioned.fromRect(
+                rect: rects.spoon,
+                child: PulseGlow(
+                    key: const Key('give_pulse_spoon'),
+                    clock: clock,
+                    active: true,
+                    size: rects.spoon.size),
+              ),
+            if (clock != null &&
+                showGlass &&
+                widget.game.oilGiven &&
+                !widget.elixirTapped)
+              Positioned.fromRect(
+                rect: rects.glass,
+                child: PulseGlow(
+                    key: const Key('give_pulse_glass'),
+                    clock: clock,
+                    active: true,
+                    size: rects.glass.size),
+              ),
             if (showSpoon)
               Positioned(
                 left: sa.dx - tw / 2,

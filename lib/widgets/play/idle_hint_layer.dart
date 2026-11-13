@@ -56,6 +56,7 @@ class _IdleHintLayerState extends State<IdleHintLayer> {
   Timer? _timer;
   bool _showPointer = false;
   bool _awaitingEnd = false;
+  int _down = 0; // pointers held down: a held press is input too
 
   @override
   void initState() {
@@ -124,6 +125,10 @@ class _IdleHintLayerState extends State<IdleHintLayer> {
 
   void _evaluate() {
     if (!mounted) return;
+    if (_down > 0) {
+      _restart(); // a press is being held: not idle
+      return;
+    }
     final s = _hint.at(_virtualMs, helperBubbleOpen: widget.helperBubbleOpen);
     _setPointer(s.showPointer && widget.targetRect != null);
     if (s.speakNow) {
@@ -144,7 +149,17 @@ class _IdleHintLayerState extends State<IdleHintLayer> {
       children: [
         Listener(
           behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => _onInput(),
+          onPointerDown: (_) {
+            _down++;
+            _onInput();
+          },
+          onPointerUp: (_) {
+            _down = _down > 0 ? _down - 1 : 0;
+            _onInput();
+          },
+          onPointerCancel: (_) {
+            _down = _down > 0 ? _down - 1 : 0;
+          },
           onPointerMove: (_) => _onInput(),
           onPointerSignal: (_) => _onInput(),
           child: widget.child,

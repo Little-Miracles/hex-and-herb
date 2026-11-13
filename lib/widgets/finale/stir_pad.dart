@@ -31,6 +31,11 @@ class StirPad extends StatefulWidget {
 class _StirPadState extends State<StirPad> {
   late StirTracker _tracker = StirTracker(minDegrees: widget.minDegrees);
 
+  // Tap fallback: a press and release that barely moves counts as one stir.
+  static const double _tapSlop = 10;
+  Offset? _downAt;
+  bool _moved = false;
+
   @override
   void didUpdateWidget(StirPad old) {
     super.didUpdateWidget(old);
@@ -57,10 +62,27 @@ class _StirPadState extends State<StirPad> {
         child: Listener(
           key: StirPad.padKey,
           behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) => _tracker.start(_centre, e.localPosition),
-          onPointerMove: (e) => _stirs(_tracker.move(_centre, e.localPosition)),
-          onPointerUp: (_) => _tracker.end(),
-          onPointerCancel: (_) => _tracker.end(),
+          onPointerDown: (e) {
+            _downAt = e.localPosition;
+            _moved = false;
+            _tracker.start(_centre, e.localPosition);
+          },
+          onPointerMove: (e) {
+            final at = _downAt;
+            if (at != null && (e.localPosition - at).distance >= _tapSlop) {
+              _moved = true;
+            }
+            _stirs(_tracker.move(_centre, e.localPosition));
+          },
+          onPointerUp: (_) {
+            _tracker.end();
+            if (_downAt != null && !_moved) widget.onStir();
+            _downAt = null;
+          },
+          onPointerCancel: (_) {
+            _tracker.end();
+            _downAt = null;
+          },
           child: CustomPaint(
             painter: StirArrowPainter(clock: widget.clock),
           ),
