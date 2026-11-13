@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/widgets.dart' as w;
 
 import '../data/dialogue_service.dart';
 import '../game/audio_service.dart';
+import '../game/finale/finale_debug.dart';
 import '../game/rope_hint.dart';
 import '../game/yaga_trip.dart';
 import '../main.dart';
@@ -12,6 +14,7 @@ import '../widgets/dialogue_label.dart';
 import '../widgets/globe_button.dart';
 import '../widgets/placeholder_asset.dart';
 import 'crossroads_screen.dart';
+import 'wizard_lab_screen.dart' show LabArgs;
 import 'wizard_road_screen.dart' show WizardRoadArgs;
 import 'yaga_road_screen.dart' show YagaRoadArgs;
 
@@ -113,6 +116,54 @@ class _TitleScreenState extends State<TitleScreen> {
     Navigator.pushNamed(context, Routes.wizardLab);
   }
 
+  /// Debug builds only: prepares the state of a finale step, then opens its
+  /// screen. If anything fails the player stays on the title and the game
+  /// state is as it was (the data is read before anything is written).
+  Future<void> _debugFinaleJump(
+    Future<void> Function(FinaleDebug debug) prepare,
+    void Function() open,
+  ) async {
+    AudioService.instance.allowPlayback();
+    try {
+      await prepare(FinaleDebug());
+      if (!mounted) return;
+      open();
+    } catch (e) {
+      debugPrint('[TitleScreen] finale jump failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(const SnackBar(content: w.Text('Jump failed')));
+    }
+  }
+
+  void _openCrossroads({bool openFinaleBook = false}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: Routes.crossroads),
+      builder: (_) => CrossroadsScreen(openFinaleBook: openFinaleBook),
+    ));
+  }
+
+  /// Debug builds only: the laboratory, gathering the Magician's part.
+  Future<void> _debugJumpToLabGathering() => _debugFinaleJump(
+        (d) => d.prepareLab(),
+        () => Navigator.pushNamed(context, Routes.wizardLab,
+            arguments: const LabArgs(skipGreeting: true)),
+      );
+
+  /// Debug builds only: the crossroads with both parts in the satchel.
+  Future<void> _debugJumpToBrew() =>
+      _debugFinaleJump((d) => d.prepareBrew(), _openCrossroads);
+
+  /// Debug builds only: the crossroads with the elixir and the oil spoon.
+  Future<void> _debugJumpToGive() =>
+      _debugFinaleJump((d) => d.prepareGive(), _openCrossroads);
+
+  /// Debug builds only: the finished book over the dawn crossroads.
+  Future<void> _debugJumpToFinalBook() => _debugFinaleJump(
+        (d) => d.prepareFinal(),
+        () => _openCrossroads(openFinaleBook: true),
+      );
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
@@ -208,6 +259,33 @@ class _TitleScreenState extends State<TitleScreen> {
                     icon: const Icon(Icons.science,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToWizardLab,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_lab_gathering'),
+                    tooltip: 'Lab: gathering',
+                    icon: const Icon(Icons.biotech, color: HexColors.silverDark),
+                    onPressed: _debugJumpToLabGathering,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_brew'),
+                    tooltip: 'Crossroads: brew (both parts in the satchel)',
+                    icon: const Icon(Icons.local_fire_department,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToBrew,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_give'),
+                    tooltip: 'Vodyanoy: give',
+                    icon: const Icon(Icons.water_drop,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToGive,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_final_book'),
+                    tooltip: 'Final book',
+                    icon: const Icon(Icons.menu_book,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToFinalBook,
                   ),
                 ],
               ),

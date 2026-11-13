@@ -105,10 +105,13 @@ class HexAndHerbApp extends StatelessWidget {
             // The fade length is data (open.fadeMs); 700 ms until it is read.
             final fadeMs =
                 WizardRoadConfig.lastGood?.open.fadeMs ?? 700;
+            final labArgs = settings.arguments;
             return FadeRoute<void>(
               settings: settings,
               duration: Duration(milliseconds: fadeMs),
-              builder: (_) => const WizardLabScreen(),
+              builder: (_) => WizardLabScreen(
+                skipGreeting: labArgs is LabArgs && labArgs.skipGreeting,
+              ),
             );
           case Routes.yagaHut:
             return FadeRoute<void>(

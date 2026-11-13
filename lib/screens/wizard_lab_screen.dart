@@ -92,9 +92,17 @@ class _LabBubble {
 ///
 /// Mirrors the Yaga hut: `Alignment(2 * pos - 1, 0)` is the view, the pan is
 /// clamped to 0..1, and the hint fades by itself or at the first drag.
+/// How the laboratory is opened. The debug jump skips the greeting and goes
+/// straight to the gathering.
+class LabArgs {
+  const LabArgs({this.skipGreeting = false});
+  final bool skipGreeting;
+}
+
 class WizardLabScreen extends StatefulWidget {
   const WizardLabScreen({
     super.key,
+    this.skipGreeting = false,
     @visibleForTesting this.config,
     @visibleForTesting this.random,
     @visibleForTesting this.labConfig,
@@ -103,6 +111,9 @@ class WizardLabScreen extends StatefulWidget {
     @visibleForTesting this.progress,
     @visibleForTesting this.journal,
   });
+
+  /// Skip the mist and the greeting; the gathering starts at once.
+  final bool skipGreeting;
 
   /// Tests pass the config so nothing is read from the asset bundle.
   final WizardRoadConfig? config;
@@ -303,6 +314,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   Future<void> _greet(WizardRoadConfig cfg) async {
     final tl = _timeline!;
     _intro.duration = Duration(milliseconds: math.max(1, tl.endMs));
+    if (widget.skipGreeting) {
+      // Debug jump: the room is shown at once and the gathering starts.
+      _intro.value = 1.0;
+      _swirl.repeat();
+      if (cfg.lab.pan.startAfterGreeting) _startPan(cfg);
+      unawaited(_startFinale());
+      return;
+    }
     _intro.forward(from: 0);
     _swirl.repeat();
     await _wait(tl.bubbleStartMs);
