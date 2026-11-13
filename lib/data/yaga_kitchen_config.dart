@@ -113,6 +113,7 @@ HuntConfig huntFromJson(
     leafLifeMs: _int(json['leafLifeMs'], 'hunt.leafLifeMs', lo: 1),
     minHitPx: _num(json['minHitPx'], 'hunt.minHitPx', lo: 1),
     decoyBubbleMs: _int(json['decoyBubbleMs'], 'hunt.decoyBubbleMs', lo: 1),
+    flyToSlotMs: _int(json['flyToSlotMs'], 'hunt.flyToSlotMs', lo: 400, hi: 800),
   );
 }
 

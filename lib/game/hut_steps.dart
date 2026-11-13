@@ -47,6 +47,7 @@ class HuntConfig {
     this.leafLifeMs = 2000,
     this.minHitPx = 44,
     this.decoyBubbleMs = 2000,
+    this.flyToSlotMs = 450,
   });
 
   /// The seven zones of the design (3 right, 4 decoys), same numbers as the
@@ -84,6 +85,9 @@ class HuntConfig {
   final int maxLeafBits, leafLifeMs;
   final double minHitPx;
   final int decoyBubbleMs;
+
+  /// A found bundle flies to its strip slot in this time (400 to 800 ms).
+  final int flyToSlotMs;
 
   HuntZone? zone(String id) {
     for (final z in zones) {

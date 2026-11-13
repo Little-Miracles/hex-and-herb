@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hex_and_herb/data/scene_data.dart';
 import 'package:hex_and_herb/data/yaga_kitchen_config.dart';
 import 'package:hex_and_herb/game/hut_hit.dart';
-import 'package:hex_and_herb/game/yaga_kitchen.dart';
+import 'package:hex_and_herb/game/hut_steps.dart';
 import 'package:hex_and_herb/main.dart';
 import 'package:hex_and_herb/screens/crossroads_screen.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
@@ -34,7 +34,7 @@ Future<void> _tapSign(WidgetTester tester, bool wizard) async {
   await tester.pump();
 }
 
-Future<void> _leaveHutThroughDoor(WidgetTester tester, KitchenGame game,
+Future<void> _leaveHutThroughDoor(WidgetTester tester, HutSteps steps,
     YagaKitchenConfig kc) async {
   // Look at the left of the room, where the door is.
   await tester.dragFrom(const Offset(300, 400), const Offset(700, 0));
@@ -63,15 +63,16 @@ void main() {
       final road = await prepareRoad(tester);
       final kc = kitchenConfig();
       final ledger = MemoryKitchenLedger(5);
-      final game = KitchenGame(kc, ledger);
+      final steps = HutSteps(kc.hunt, ledger);
       if (withBase) {
-        gatherAll(game);
-        for (var i = 0; i < kc.strokes; i++) {
-          game.chop();
+        for (final id in ['thyme', 'marjoram', 'rosemary']) {
+          steps.tapBundle(id);
         }
-        game.chooseVessel('box');
+        for (var i = 0; i < kc.hunt.grindSteps; i++) {
+          steps.grind();
+        }
       } else {
-        game.tapBundle('h1');
+        steps.tapBundle('thyme');
       }
       final scene = (await tester.runAsync(
           () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
@@ -89,7 +90,7 @@ void main() {
               return MaterialPageRoute<Object?>(
                 settings: s,
                 builder: (_) => YagaHutScreen(
-                    config: road, kitchen: kc, game: game, random: Random(1)),
+                    config: road, kitchen: kc, steps: steps, random: Random(1)),
               );
             }
             return MaterialPageRoute<Object?>(
@@ -102,10 +103,10 @@ void main() {
       await pumpFor(tester, 3500);
       expect(find.byType(YagaHutScreen), findsOneWidget);
 
-      await _leaveHutThroughDoor(tester, game, kc);
+      await _leaveHutThroughDoor(tester, steps, kc);
       expect(find.byType(YagaHutScreen), findsNothing);
       expect(find.byType(CrossroadsScreen), findsOneWidget);
-      expect(game.has('thyme') || game.baseMade, isTrue,
+      expect(steps.found.contains('thyme') || steps.step == HutStep.done, isTrue,
           reason: 'progress is kept');
 
       if (withBase) {

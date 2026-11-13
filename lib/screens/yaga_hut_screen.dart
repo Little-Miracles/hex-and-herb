@@ -1,55 +1,54 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' hide Text;
 
+import '../data/play_clear_config.dart';
 import '../data/story_data.dart';
 import '../data/yaga_kitchen_config.dart';
 import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
+import '../game/hunt_zones.dart';
 import '../game/hut_exit.dart';
-import '../game/hut_hit.dart';
-import '../game/jar_placement.dart';
 import '../game/hut_guide_layout.dart';
-import '../game/kitchen_guide.dart';
+import '../game/hut_hit.dart' show PictureMap;
+import '../game/hut_steps.dart';
 import '../game/kitchen_store.dart';
-import '../game/voice_service.dart';
-import '../game/yaga_kitchen.dart';
 import '../widgets/book_button.dart';
-import '../widgets/finale/progress_chip.dart';
-import '../widgets/fly_to_book.dart';
 import '../widgets/exit_question.dart';
-import '../widgets/herb_motion.dart';
+import '../widgets/fly_to_book.dart';
+import '../widgets/herb_motion.dart' show HerbGaps;
 import '../widgets/hut_inside_effects.dart';
 import '../widgets/hut_life.dart';
-import '../widgets/hut_spots.dart';
-import '../widgets/jar_zoom.dart';
-import '../widgets/yaga_guide_figure.dart';
-import '../widgets/ingredient_image.dart';
-import '../widgets/kitchen_table.dart';
-import '../widgets/kitchen_vessels.dart';
-import '../widgets/skeleton_pop.dart';
+import '../widgets/hut_spots.dart' show SwayingBundle;
+import '../widgets/play/cat_eyes.dart';
+import '../widgets/play/herb_cutout.dart';
+import '../widgets/play/herbarium_page.dart' show kHerbariumHerbs;
+import '../widgets/play/idle_hint_layer.dart';
+import '../widgets/play/item_strip.dart';
+import '../widgets/play/play_hud.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
-import '../widgets/yaga_cupboard.dart';
+import '../widgets/yaga_guide_figure.dart';
 
-/// The inside of Baba Yaga's hut and her kitchen: a wide picture covering the
-/// screen with fire, steam and lantern glow drawn in code. The apprentice
-/// gathers the herbs (hanging bundles, the jars in the cupboard, the aloe on
-/// the table), chops them and puts them into the right vessel. Baba Yaga
-/// stands in the hut and leads step by step. The door (left) asks "Back to the
+/// The inside of Baba Yaga's hut: a wide picture covering the screen with fire,
+/// steam and lantern glow drawn in code. The apprentice finds the three herbs
+/// (thyme, marjoram, rosemary) among seven swaying bundles under the ceiling;
+/// the black cat's eyes tell which one is right. Baba Yaga stands in the hut
+/// and answers the wrong bundles. The door (left) asks "Back to the
 /// crossroads?"; nothing else navigates by itself.
 class YagaHutScreen extends StatefulWidget {
   const YagaHutScreen({
     super.key,
     @visibleForTesting this.config,
     @visibleForTesting this.kitchen,
-    @visibleForTesting this.game,
+    @visibleForTesting this.steps,
     @visibleForTesting this.random,
-    @visibleForTesting this.placement,
+    @visibleForTesting this.play,
   });
 
   /// Tests pass the config so nothing is read from the asset bundle.
@@ -57,31 +56,35 @@ class YagaHutScreen extends StatefulWidget {
 
   /// Tests pass the kitchen data and the rules (with their own ledger).
   final YagaKitchenConfig? kitchen;
-  final KitchenGame? game;
+  final HutSteps? steps;
   final math.Random? random;
 
-  /// Tests pass where the jars stand; normally drawn on each visit.
-  final JarPlacement? placement;
+  /// Tests pass the shared play rules.
+  final PlayClearConfig? play;
 
   @override
   State<YagaHutScreen> createState() => _YagaHutScreenState();
 }
 
-/// A thing flying to the book.
+/// A thing flying to its place.
 class _Flight {
-  _Flight(this.id, this.from, this.size, this.child, this.duration,
-      {this.swing = false});
+  _Flight(this.id, this.herb, this.from, this.to, this.size, this.child,
+      this.duration);
   final int id;
+
+  /// The herb that lands in its strip slot.
+  final String herb;
   final Offset from;
+  final Offset to;
   final Size size;
   final Widget child;
   final Duration duration;
-  final bool swing;
 }
 
 /// A bubble that is not the first apprentice line.
 class _Talk {
-  _Talk(this.id, this.tag, this.speaker, this.anchorKey, this.text);
+  _Talk(this.id, this.tag, this.speaker, this.anchorKey, this.text,
+      {this.autoCloseMs, this.showClose = true});
   final int id;
 
   /// Bubbles with the same tag replace each other.
@@ -89,19 +92,8 @@ class _Talk {
   final String speaker;
   final String anchorKey;
   final String text;
-}
-
-/// A jar on its way closer.
-class _ZoomReq {
-  _ZoomReq(this.id, this.rect, this.item, this.name, this.thing, this.def,
-      this.hitId);
-  final int id;
-  final Rect rect;
-  final String? item;
-  final String name;
-  final Widget Function(double height) thing;
-  final JarDef def;
-  final String hitId;
+  final int? autoCloseMs;
+  final bool showClose;
 }
 
 class _YagaHutScreenState extends State<YagaHutScreen>
@@ -113,26 +105,23 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   static const double _minRange = 8;
 
   late final AnimationController _glide;
-  late final AnimationController _pulse;
-  late final math.Random _random = widget.random ?? math.Random();
-  final GlobalKey _rootKey = GlobalKey();
-  YagaRoadConfig? _config;
-  YagaKitchenConfig? _kitchen;
-  KitchenGame? _game;
-  AudioState? _audio;
-  KitchenGuide? _guide;
-  JarPlacement? _placement;
   late final AnimationController _breathe; // Baba Yaga breathes, slowly
   late final AnimationController _swayClock; // seconds for the swaying bundles
   final ValueNotifier<double> _swaySeconds = ValueNotifier<double>(0);
+  late final math.Random _random = widget.random ?? math.Random();
+  final GlobalKey _rootKey = GlobalKey();
+  final Map<String, GlobalKey> _slotKeys = {
+    for (final id in kHerbariumHerbs) id: GlobalKey(),
+  };
+  YagaRoadConfig? _config;
+  YagaKitchenConfig? _kitchen;
+  PlayClearConfig _play = PlayClearConfig.lastGood ?? const PlayClearConfig();
+  HutSteps? _steps;
+  AudioState? _audio;
   String _guideSide = 'left';
   Size? _sideFor;
-  Timer? _idle;
   bool _bubbleOpen = true;
-  bool _stepShown = false;
   bool _askExit = false;
-  _ZoomReq? _zoom;
-  final Set<String> _tried = <String>{}; // jar spots tried and wrong
 
   /// Where the view is: 0 = left edge of the picture, 1 = right edge.
   final ValueNotifier<double> _pos = ValueNotifier<double>(0.5);
@@ -142,22 +131,24 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   Size _lastSize = const Size(1280, 800);
 
   int _serial = 0;
-  final List<HerbMotion> _motions = [];
   final List<_Flight> _flights = [];
   final List<_Talk> _talks = [];
-  final List<int> _pops = [];
-  final List<Timer> _timers = [];
-  bool _cupboardOpen = false;
-  List<JarDef> _jarOrder = const [];
+
+  /// Herbs that were found and are still flying to their slot.
+  final Set<String> _flying = <String>{};
+
+  /// The zone the mouse is over, and the zone a touch reaction shows.
+  String? _hoverZone;
+  String? _lookZone;
+
+  /// Touch: the right bundle that was tapped once and waits for a second tap.
+  String? _armedZone;
 
   @override
   void initState() {
     super.initState();
     _glide = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 4000));
-    _pulse = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 2400))
-      ..repeat(reverse: true);
     _breathe = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 4000))
       ..repeat(reverse: true);
@@ -168,8 +159,9 @@ class _YagaHutScreenState extends State<YagaHutScreen>
           ..forward();
     _config = widget.config ?? YagaRoadConfig.lastGood;
     _kitchen = widget.kitchen ?? YagaKitchenConfig.lastGood;
-    _game = widget.game;
-    _game?.addListener(_gameChanged);
+    _steps = widget.steps;
+    if (widget.play != null) _play = widget.play!;
+    _steps?.addListener(_stepsChanged);
     _prepare();
   }
 
@@ -189,39 +181,42 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       // Without the config the screen stays a dark room with the top bar.
     }
     try {
+      final play = widget.play ?? await PlayClearConfig.load();
+      if (mounted && play != null) setState(() => _play = play);
+    } catch (_) {
+      // The defaults stay; a missing text shows the author marker.
+    }
+    try {
       final kc = _kitchen ?? await YagaKitchenConfig.load();
-      final game = _game ?? await KitchenStore.instance.open(kc);
+      final steps = _steps ?? await KitchenStore.instance.open(kc);
       if (!mounted) return;
-      if (_game == null) game.addListener(_gameChanged);
+      if (_steps == null) steps.addListener(_stepsChanged);
       setState(() {
         _kitchen = kc;
-        _game = game;
-        _guide = KitchenGuide(game, kc);
-        _placement = widget.placement ?? JarPlacement.draw(kc, game, _random);
+        _steps = steps;
       });
-      _maybeOrder();
     } catch (_) {
       // Without the kitchen data the hut is only a room to look at.
     }
   }
 
-  void _gameChanged() {
+  void _stepsChanged() {
     if (!mounted) return;
-    final advanced = _guide?.update() ?? false;
-    setState(() {});
-    if (advanced) _sayStep();
+    setState(() {
+      // The reactions of the hunt end with the hunt.
+      if (_steps?.step != HutStep.herbHunt) {
+        _armedZone = null;
+        _lookZone = null;
+        _hoverZone = null;
+      }
+    });
   }
 
   @override
   void dispose() {
     _hintTimer?.cancel();
-    _idle?.cancel();
-    for (final t in _timers) {
-      t.cancel();
-    }
-    _game?.removeListener(_gameChanged);
+    _steps?.removeListener(_stepsChanged);
     _glide.dispose();
-    _pulse.dispose();
     _breathe.dispose();
     _swayClock.dispose();
     _swaySeconds.dispose();
@@ -237,6 +232,9 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final range = _rangeFor(size);
     return Alignment(range <= _minRange ? 0 : 2 * _pos.value - 1, 0);
   }
+
+  PictureMap _mapFor(Size size, YagaKitchenConfig kc) =>
+      PictureMap(size, _alignmentFor(size), kc.picture);
 
   /// First layout: wide screens show everything; narrow ones start at the
   /// left edge and glide to the centre so the whole kitchen is seen once.
@@ -275,89 +273,20 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _pos.value = (_pos.value - d.delta.dx / range).clamp(0.0, 1.0);
   }
 
-  // -- Yaga talks -------------------------------------------------------------
+  // -- Talking and sounds -----------------------------------------------------
 
-  /// After the apprentice's first line Baba Yaga gives the order of the step
-  /// the kitchen is at (once on arrival).
-  void _maybeOrder() {
-    if (_stepShown || _bubbleOpen || _kitchen == null || _guide == null) {
-      return;
-    }
-    _stepShown = true;
-    _sayStep();
-  }
-
-  /// Says the current step, one short line. Nothing after the last order.
-  void _sayStep() {
-    final kc = _kitchen;
-    final key = _guide?.textKey;
-    if (kc == null || key == null) {
-      _idle?.cancel();
-      return;
-    }
-    _say('yaga', 'yaga', 'yaga_hut', kc.text(key));
-    _resetIdle();
-  }
-
-  /// Waiting (no tap) for the configured seconds: she says the step again in
-  /// other words.
-  void _resetIdle() {
-    _idle?.cancel();
-    final kc = _kitchen;
-    if (kc == null || _guide?.againKey == null) return;
-    _idle = Timer(Duration(seconds: kc.guide.idleSec), () {
-      if (!mounted) return;
-      final key = _guide?.againKey;
-      if (key == null) return;
-      if (_zoom == null && !_askExit && !_cupboardOpen) {
-        _say('yaga', 'yaga', 'yaga_hut', kc.text(key));
-      }
-      _resetIdle();
-    });
-  }
-
-  void _say(String tag, String speaker, String anchorKey, String text) {
+  void _say(String tag, String speaker, String anchorKey, String text,
+      {int? autoCloseMs, bool showClose = true}) {
     setState(() {
       _talks.removeWhere((t) => t.tag == tag);
-      _talks.add(_Talk(++_serial, tag, speaker, anchorKey, text));
+      _talks.add(_Talk(++_serial, tag, speaker, anchorKey, text,
+          autoCloseMs: autoCloseMs, showClose: showClose));
     });
   }
 
   void _talkDone(int id) {
     if (!mounted) return;
     setState(() => _talks.removeWhere((t) => t.id == id));
-  }
-
-  // -- Sounds and the skeleton -------------------------------------------------
-
-  void _later(Duration d, VoidCallback f) {
-    late final Timer t;
-    t = Timer(d, () {
-      _timers.remove(t);
-      if (mounted) f();
-    });
-    _timers.add(t);
-  }
-
-  /// A wrong choice: the skeleton pops up at a screen edge and giggles.
-  void _skeletonPops({bool afterLaugh = false}) {
-    final kc = _kitchen;
-    if (kc == null) return;
-    final t = kc.timings;
-    _later(t.d(afterLaugh ? 'popAfterLaughMs' : 'popDelayMs'), () {
-      final id = ++_serial;
-      setState(() => _pops.add(id));
-      final audio = _audio;
-      final giggle = kc.sounds['giggle'];
-      if (audio != null && giggle != null) {
-        VoiceService.instance.speakFile(giggle, audio).ignore();
-      }
-    });
-  }
-
-  void _wrongLine(String? line) {
-    _say('wrong', 'player', 'player', line ?? kMissingText);
-    _skeletonPops();
   }
 
   void _playSound(String key) {
@@ -368,164 +297,203 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     AudioService.instance.playOnce('assets/audio/$file.mp3', audio).ignore();
   }
 
-  // -- Gathering ----------------------------------------------------------------
+  // -- The hunt ---------------------------------------------------------------
 
-  Offset _bookTarget(Size size) =>
-      Offset(size.width - 8 - 22, MediaQuery.of(context).padding.top + 27);
+  HuntZones _zones(YagaKitchenConfig kc) =>
+      HuntZones(kc.hunt.zones, minHitPx: kc.hunt.minHitPx);
 
-  void _tapAt(Offset local) {
+  bool _hunting() => _steps?.step == HutStep.herbHunt;
+
+  /// Mouse: the cat reacts while the pointer is over a bundle.
+  void _hoverAt(Offset local) {
     final kc = _kitchen;
-    final game = _game;
-    if (kc == null || game == null || _cupboardOpen || _askExit) return;
-    if (_zoom != null) return;
-    final size = _lastSize;
-    final map = PictureMap(size, _alignmentFor(size), kc.picture);
-    final hit = pickHit(
-        activeAreas(game, kc, placement: _placement), map.toPicture(local));
-    if (hit == null) return;
-    _resetIdle();
-    switch (hit.kind) {
-      case HitKind.herb:
-        _tapHerb(hit.id);
-      case HitKind.shelf:
+    final steps = _steps;
+    if (kc == null || steps == null) return;
+    final zone = _hunting()
+        ? _zones(kc).pick(local, _mapFor(_lastSize, kc))
+        : null;
+    if (zone?.id == _hoverZone) return;
+    setState(() => _hoverZone = zone?.id);
+    if (zone != null && zone.right && !steps.found.contains(zone.id)) {
+      _playSound('purr');
+    }
+  }
+
+  void _hoverEnd() {
+    if (_hoverZone != null) setState(() => _hoverZone = null);
+  }
+
+  void _tapAt(Offset local, PointerDeviceKind kind) {
+    final kc = _kitchen;
+    final steps = _steps;
+    if (kc == null || steps == null || _askExit) return;
+    final map = _mapFor(_lastSize, kc);
+    final zone = _hunting() ? _zones(kc).pick(local, map) : null;
+    if (zone != null) {
+      _tapZone(zone, map, kc, steps, kind != PointerDeviceKind.mouse);
+      return;
+    }
+    if (_armedZone != null || _lookZone != null) {
+      setState(() {
+        _armedZone = null;
+        _lookZone = null;
+      });
+    }
+    if (kc.door.contains(map.toPicture(local))) {
+      setState(() => _askExit = true);
+    }
+  }
+
+  void _tapZone(HuntZone zone, PictureMap map, YagaKitchenConfig kc,
+      HutSteps steps, bool touch) {
+    if (zone.right) {
+      if (steps.found.contains(zone.id)) return; // found, maybe still flying
+      if (touch && _armedZone != zone.id) {
+        // First touch: only the cat answers, a second tap counts.
         setState(() {
-          _jarOrder = List.of(_placement?.cupboard ?? const <JarDef>[]);
-          _cupboardOpen = true;
+          _armedZone = zone.id;
+          _lookZone = zone.id;
         });
-      case HitKind.aloe:
-        _tapAloe(map);
-      case HitKind.jar:
-        _tapSpot(hit.id, map);
-      case HitKind.door:
-        setState(() => _askExit = true);
-    }
-  }
-
-  /// A jar spot or the bucket was tapped: the thing comes closer, then the
-  /// rules answer.
-  void _tapSpot(String hitId, PictureMap map) {
-    final kc = _kitchen!;
-    final placement = _placement;
-    if (placement == null) return;
-    if (hitId == kc.bucket.hitId) {
-      final rect = map.rectToScreen(kc.bucket.rect);
-      setState(() => _zoom = _ZoomReq(++_serial, rect, null, kc.rubbish.name,
-          (h) => BucketThing(cfg: kc.bucket, height: h), kc.rubbish, hitId));
+        _playSound('purr');
+        return;
+      }
+      _armedZone = null;
+      _lookZone = null;
+      if (steps.tapBundle(zone.id) == BundleTap.found) _onFound(zone, map, kc);
       return;
     }
-    for (final spot in kc.jarSpots) {
-      if (spot.hitId != hitId) continue;
-      final item = placement.spotItems[spot.id];
-      final def = item == null ? null : kc.jar('jar_$item');
-      if (def == null) return;
-      final rect = map.rectToScreen(spot.rect);
-      setState(() => _zoom = _ZoomReq(++_serial, rect, item, def.name,
-          (h) => JarSpotThing(spot: spot, item: item, height: h), def, hitId));
-      return;
+    // A decoy counts at once: the answer of Baba Yaga and the point.
+    setState(() {
+      _armedZone = null;
+      _lookZone = touch ? zone.id : null;
+    });
+    final r = steps.tapBundle(zone.id);
+    if (r == BundleTap.decoyFirst || r == BundleTap.decoyAgain) {
+      _say('decoy', 'yaga', 'yaga_hut', kc.text('decoy_${zone.id}'),
+          autoCloseMs: kc.hunt.decoyBubbleMs, showClose: false);
     }
   }
 
-  /// The zoomed jar is close: the rules answer.
-  Future<GatherResult> _resolveZoom(_ZoomReq z) async {
-    final r = _game!.tapJar(z.def.id);
-    if (r == GatherResult.wrong || r == GatherResult.wrongAgain) {
-      setState(() => _tried.add(z.hitId));
-      _wrongLine(z.def.line);
+  /// A right bundle was found: chime, and the picture flies to its slot.
+  void _onFound(HuntZone zone, PictureMap map, YagaKitchenConfig kc) {
+    _playSound('chime');
+    final rect = map.rectToScreen(zone.rect);
+    final to = _slotCenter(zone.id) ??
+        Offset(_lastSize.width / 2,
+            MediaQuery.of(context).padding.top + TopBar.barHeight + 60);
+    final name = kc.text('herbarium_name_${zone.id}');
+    final backdrop = _config?.hut.backdrop;
+    setState(() {
+      _flying.add(zone.id);
+      _flights.add(_Flight(
+        ++_serial,
+        zone.id,
+        rect.center,
+        to,
+        rect.size,
+        backdrop == null
+            ? const SizedBox.shrink()
+            : HerbCutout(
+                imagePath: backdrop,
+                source: zone.rect,
+                name: name,
+                width: rect.width,
+                height: rect.height),
+        Duration(milliseconds: kc.hunt.flyToSlotMs),
+      ));
+    });
+  }
+
+  /// Centre of a strip slot in the coordinates of the screen stack.
+  Offset? _slotCenter(String herb) {
+    final root = _rootKey.currentContext?.findRenderObject();
+    final slot = _slotKeys[herb]?.currentContext?.findRenderObject();
+    if (root is! RenderBox || slot is! RenderBox) return null;
+    if (!slot.hasSize || !slot.attached) return null;
+    return root.globalToLocal(slot.localToGlobal(slot.size.center(Offset.zero)));
+  }
+
+  void _flightDone(_Flight f) {
+    if (!mounted) return;
+    setState(() {
+      _flights.removeWhere((e) => e.id == f.id);
+      _flying.remove(f.herb);
+    });
+  }
+
+  CatEyesState _catState(HutSteps steps) {
+    final id = _hoverZone ?? _lookZone;
+    final zone = id == null ? null : _kitchen?.hunt.zone(id);
+    if (zone == null || !_hunting()) return CatEyesState.normal;
+    if (!zone.right) return CatEyesState.wary;
+    return steps.found.contains(zone.id)
+        ? CatEyesState.normal
+        : CatEyesState.pleased;
+  }
+
+  /// The cat looks away from the bundle the pointer is on.
+  double _awayDir(YagaKitchenConfig kc) {
+    final id = _hoverZone ?? _lookZone;
+    final zone = id == null ? null : kc.hunt.zone(id);
+    if (zone == null) return 1;
+    return kc.hunt.catEyes.x >= zone.rect.center.dx ? 1 : -1;
+  }
+
+  // -- The idle hint ------------------------------------------------------------
+
+  /// What the hand points at: the next right bundle, then the door.
+  Rect? _idleTarget(Size size, YagaKitchenConfig? kc, HutSteps? steps) {
+    if (kc == null || steps == null) return null;
+    final map = _mapFor(size, kc);
+    switch (steps.step) {
+      case HutStep.herbHunt:
+        final zones = _zones(kc);
+        for (final z in kc.hunt.zones) {
+          if (z.right && !steps.found.contains(z.id)) {
+            return zones.enlarged(z, map);
+          }
+        }
+        return null;
+      case HutStep.mortar:
+        return null;
+      case HutStep.done:
+        return map.rectToScreen(kc.door);
     }
-    return r;
   }
 
-  void _tapHerb(String id) {
-    final kc = _kitchen!;
-    final spot = kc.herb(id);
-    if (spot == null) return;
-    final r = _game!.tapBundle(id);
-    if (r == GatherResult.ignored) return;
-    setState(() => _motions.add(HerbMotion(++_serial, spot, spot.correct)));
-    if (r == GatherResult.wrong || r == GatherResult.wrongAgain) {
-      _wrongLine(spot.line);
-    }
-  }
-
-  void _tapAloe(PictureMap map) {
-    final kc = _kitchen!;
-    if (_game!.tapAloe() != GatherResult.right) return;
-    final rect = map.rectToScreen(kc.aloe.leafRect);
-    _fly(rect.center, rect.size, kc.timings.d('flyMs'),
-        Image.asset(IngredientImage.assetOf('aloe_leaf'), fit: BoxFit.contain));
-  }
-
-  void _fly(Offset from, Size size, Duration d, Widget child,
-      {bool swing = false}) {
-    setState(() =>
-        _flights.add(_Flight(++_serial, from, size, child, d, swing: swing)));
-  }
-
-  GatherResult _tapJar(JarDef jar, Offset center, Size size) {
-    _resetIdle();
-    final r = _game!.tapJar(jar.id);
-    if (r == GatherResult.right) {
-      final box = _rootKey.currentContext?.findRenderObject() as RenderBox?;
-      final local = box == null ? center : box.globalToLocal(center);
-      _fly(local, size, _kitchen!.timings.d('jarFlyMs'),
-          IngredientImage(jar.item, size: size.shortestSide * .7));
-    } else if (r == GatherResult.wrong || r == GatherResult.wrongAgain) {
-      _wrongLine(jar.line);
-    }
-    return r;
-  }
-
-  // -- The table ------------------------------------------------------------------
-
-  void _wrongVessel(VesselDef v, VesselResult r) {
-    final kc = _kitchen!;
-    _resetIdle();
-    _say('yaga', 'yaga', 'yaga_hut', kc.text('borscht'));
-    _skeletonPops(afterLaugh: true);
-  }
-
-  void _base() {
-    _idle?.cancel();
-    _say('yaga', 'yaga', 'yaga_hut', _kitchen!.text('base'));
-  }
-
-  void _vial(Offset center, Size size) {
-    final box = _rootKey.currentContext?.findRenderObject() as RenderBox?;
-    final local = box == null ? center : box.globalToLocal(center);
-    _fly(local, size, _kitchen!.timings.d('baseMs') ~/ 2,
-        HerbVial(size: size.width));
+  void _idleSpeak() {
+    final kc = _kitchen;
+    final steps = _steps;
+    if (kc == null || steps == null || _askExit) return;
+    _say('idle', 'yaga', 'yaga_hut', kc.text('idle_${steps.step.name}'));
   }
 
   // -- The door ---------------------------------------------------------------
 
   /// Yes: back to the crossroads; nothing is lost.
   void _leave() {
-    final done = _game?.baseMade ?? false;
-    _idle?.cancel();
+    final steps = _steps;
+    steps?.payDoneRewards();
+    final done = steps?.step == HutStep.done;
     Navigator.of(context).pop(done ? HutExit.leftWithBase : HutExit.left);
   }
 
   // -- Baba Yaga ---------------------------------------------------------------
 
   /// The edge she stands at, chosen once per screen size so she covers as
-  /// little as possible of what can be tapped.
-  String _guideSideFor(Size size, YagaKitchenConfig kc, KitchenGame game) {
-    // Wait for the jars: she must not be placed before they are known.
-    if (_placement != null && _sideFor != size) {
+  /// little as possible of the bundles.
+  String _guideSideFor(Size size, YagaKitchenConfig kc) {
+    if (_sideFor != size) {
       _sideFor = size;
       final map = PictureMap(size, const Alignment(0, 0), kc.picture);
-      final hits = [
-        // The door has its own button in the bar; she may stand before it.
-        for (final a in activeAreas(game, kc, placement: _placement))
-          if (a.kind != HitKind.door) map.rectToScreen(a.rect),
-      ];
-      _guideSide = chooseGuideSide(map, kc.guide, hits);
+      _guideSide = chooseGuideSide(
+          map, kc.guide, [for (final z in kc.hunt.zones) map.rectToScreen(z.rect)]);
     }
     return _guideSide;
   }
 
   GuidePoseCfg _poseCfg(YagaKitchenConfig kc) =>
-      _guide?.pose == GuidePose.herbs ? kc.guide.herbs : kc.guide.point;
+      _steps?.step == HutStep.mortar ? kc.guide.herbs : kc.guide.point;
 
   /// The bubble of Baba Yaga: beside her, its tail stops at her face.
   SpeakerAnchor _yagaAnchor(Size size, YagaKitchenConfig kc) {
@@ -548,88 +516,35 @@ class _YagaHutScreenState extends State<YagaHutScreen>
 
   // -- Build ------------------------------------------------------------------------
 
-  Widget _tableLayer(Size size, double top) {
-    final kc = _kitchen!;
-    final game = _game!;
-    return ValueListenableBuilder<double>(
-      valueListenable: _pos,
-      builder: (_, __, ___) {
-        final map = PictureMap(size, _alignmentFor(size), kc.picture);
-        final table = map.rectToScreen(kc.aloe.table);
-        final groupW = math.min(420.0, size.width - 24);
-        final limit = top + 8;
-        final bottom =
-            math.max(table.bottom + 12, math.min(size.height - 8, limit + 330));
-        final centerX = table.center.dx
-            .clamp(groupW / 2 + 12, size.width - groupW / 2 - 12);
-        return Positioned(
-          left: centerX - groupW / 2,
-          width: groupW,
-          top: limit,
-          height: math.max(60.0, bottom - limit),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.bottomCenter,
-              child: SizedBox(
-                width: groupW,
-                child: KitchenTable(
-                  game: game,
-                  cfg: kc,
-                  width: groupW,
-                  onStroke: () => _playSound('chop'),
-                  onWrongVessel: _wrongVessel,
-                  onBase: _base,
-                  onVial: _vial,
-                  onTock: () => _playSound('tock'),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   /// The parts of the picture that are tapped, in screen pixels, so that
   /// bubbles stay off them when they can.
   List<Rect> _avoid(Size size) {
     final kc = _kitchen;
-    final game = _game;
-    if (kc == null || game == null) return const [];
-    final map = PictureMap(size, _alignmentFor(size), kc.picture);
+    if (kc == null) return const [];
+    final map = _mapFor(size, kc);
     return [
-      for (final a in activeAreas(game, kc, placement: _placement))
-        map.rectToScreen(a.rect).inflate(4),
-      // The board and the vessels on the table.
-      if (game.stage == KitchenStage.chopping ||
-          game.stage == KitchenStage.vessels)
-        _tableRect(size, map),
+      if (_hunting())
+        for (final z in kc.hunt.zones) map.rectToScreen(z.rect).inflate(4),
     ];
   }
 
-  /// Where the board and the vessels are (the bottom of the table area).
-  Rect _tableRect(Size size, PictureMap map) {
-    final top = MediaQuery.of(context).padding.top + TopBar.barHeight;
-    final table = map.rectToScreen(_kitchen!.aloe.table);
-    final groupW = math.min(420.0, size.width - 24);
-    final limit = top + 8;
-    final bottom =
-        math.max(table.bottom + 12, math.min(size.height - 8, limit + 330));
-    final centerX =
-        table.center.dx.clamp(groupW / 2 + 12, size.width - groupW / 2 - 12);
-    return Rect.fromLTRB(centerX - groupW / 2, math.max(limit, bottom - 330),
-        centerX + groupW / 2, bottom);
+  String _goalText(YagaKitchenConfig kc, HutSteps steps) {
+    switch (steps.step) {
+      case HutStep.herbHunt:
+        return kc.text('goal_herbHunt');
+      case HutStep.mortar:
+        return kc.text('goal_mortar');
+      case HutStep.done:
+        return _play.text('goal_done');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final cfg = _config;
     final kc = _kitchen;
-    final game = _game;
-    final kitchenOn = kc != null && game != null;
-    final topInset = MediaQuery.of(context).padding.top + TopBar.barHeight;
+    final steps = _steps;
+    final kitchenOn = kc != null && steps != null;
     return Scaffold(
       backgroundColor: const Color(0xFF0B0907),
       body: LayoutBuilder(builder: (context, box) {
@@ -640,44 +555,56 @@ class _YagaHutScreenState extends State<YagaHutScreen>
           WidgetsBinding.instance
               .addPostFrameCallback((_) => _begin(cfg, range));
         }
-        final book = _bookTarget(size);
-        return Stack(key: _rootKey, fit: StackFit.expand, children: [
+        final content = Stack(key: _rootKey, fit: StackFit.expand, children: [
           const ColoredBox(color: Color(0xFF0B0907)),
           if (cfg != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _tapAt(d.localPosition),
-              onHorizontalDragStart: _dragStart,
-              onHorizontalDragUpdate: (d) => _dragUpdate(d, range),
-              child: ValueListenableBuilder<double>(
-                valueListenable: _pos,
-                builder: (_, pos, __) {
-                  // Cover fills the height; the alignment is the view.
-                  final a = Alignment(range <= _minRange ? 0 : 2 * pos - 1, 0);
-                  final map =
-                      kitchenOn ? PictureMap(size, a, kc.picture) : null;
-                  return Stack(fit: StackFit.expand, children: [
-                    Image.asset(
-                      cfg.hut.backdrop,
-                      key: const Key('hut_picture'),
-                      fit: BoxFit.cover,
-                      alignment: a,
-                      width: double.infinity,
-                      height: double.infinity,
-                      errorBuilder: (_, __, ___) =>
-                          const ColoredBox(color: Color(0xFF0B0907)),
-                    ),
-                    if (map != null) ..._pictureLayers(map, cfg, kc!, game!),
-                    // Same alignment: the effects stay glued to the picture.
-                    HutInsideEffects(
-                      config: cfg.hut,
-                      alignment: a,
-                      imageAspect: _imageAspect,
-                    ),
-                    if (map != null)
-                      HutLife(map: map, cfg: kc!, random: _random),
-                  ]);
-                },
+            MouseRegion(
+              onHover: (e) => _hoverAt(e.localPosition),
+              onExit: (_) => _hoverEnd(),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => _tapAt(d.localPosition, d.kind),
+                onHorizontalDragStart: _dragStart,
+                onHorizontalDragUpdate: (d) => _dragUpdate(d, range),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _pos,
+                  builder: (_, pos, __) {
+                    // Cover fills the height; the alignment is the view.
+                    final a =
+                        Alignment(range <= _minRange ? 0 : 2 * pos - 1, 0);
+                    final map =
+                        kitchenOn ? PictureMap(size, a, kc.picture) : null;
+                    return Stack(fit: StackFit.expand, children: [
+                      Image.asset(
+                        cfg.hut.backdrop,
+                        key: const Key('hut_picture'),
+                        fit: BoxFit.cover,
+                        alignment: a,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorBuilder: (_, __, ___) =>
+                            const ColoredBox(color: Color(0xFF0B0907)),
+                      ),
+                      if (map != null) ..._pictureLayers(map, cfg, kc!, steps!),
+                      // Same alignment: the effects stay glued to the picture.
+                      HutInsideEffects(
+                        config: cfg.hut,
+                        alignment: a,
+                        imageAspect: _imageAspect,
+                      ),
+                      if (map != null)
+                        HutLife(map: map, cfg: kc!, random: _random),
+                      if (map != null)
+                        CatEyes(
+                          key: const Key('hut_cat_eyes'),
+                          map: map,
+                          cfg: kc!.hunt.catEyes,
+                          state: _catState(steps!),
+                          awayDir: _awayDir(kc),
+                        ),
+                    ]);
+                  },
+                ),
               ),
             ),
           if (cfg != null)
@@ -698,46 +625,18 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                 ),
               ),
             ),
-          if (cfg != null && kitchenOn) _guideFigure(size, kc, game),
-          if (cfg != null && kitchenOn) _tableLayer(size, topInset),
-          if (cfg != null && kitchenOn && _cupboardOpen)
-            YagaCupboard(
-              key: const Key('cupboard'),
-              jars: _jarOrder,
-              game: game,
-              timings: kc.timings,
-              onTapJar: _tapJar,
-              onClose: () {
-                if (mounted) setState(() => _cupboardOpen = false);
-              },
-            ),
+          if (cfg != null && kitchenOn) _guideFigure(size, kc, steps),
+          if (cfg != null && kitchenOn) _hud(kc, steps, cfg),
           for (final f in _flights)
             FlyToBook(
               key: ValueKey('flight_${f.id}'),
               from: f.from,
-              to: book,
+              to: f.to,
               size: f.size,
               duration: f.duration,
-              swing: f.swing,
-              onDone: () {
-                if (mounted) {
-                  setState(() => _flights.removeWhere((e) => e.id == f.id));
-                }
-              },
+              onDone: () => _flightDone(f),
               child: f.child,
             ),
-          if (kitchenOn)
-            for (final id in _pops)
-              SkeletonPop(
-                key: ValueKey('pop_$id'),
-                image: kc.popImage,
-                heightFraction: kc.popHeight,
-                duration: kc.timings.d('popMs'),
-                fromLeft: id.isEven,
-                onDone: () {
-                  if (mounted) setState(() => _pops.remove(id));
-                },
-              ),
           if (cfg != null && (_bubbleOpen || _talks.isNotEmpty))
             ValueListenableBuilder<double>(
                 valueListenable: _pos,
@@ -755,7 +654,6 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                             onDone: () {
                               if (!mounted) return;
                               setState(() => _bubbleOpen = false);
-                              _maybeOrder();
                             },
                           ),
                         for (final t in _talks)
@@ -763,6 +661,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                             id: t.id,
                             speaker: t.speaker,
                             text: t.text,
+                            autoCloseMs: t.autoCloseMs,
+                            showClose: t.showClose,
                             anchor: t.speaker == 'yaga' && kitchenOn
                                 ? _yagaAnchor(size, kc)
                                 : StoryData.instance.speaker(t.anchorKey),
@@ -770,28 +670,6 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                           ),
                       ],
                     )),
-          if (kitchenOn && _zoom != null)
-            JarZoom(
-              key: ValueKey('zoom_${_zoom!.id}'),
-              from: _zoom!.rect,
-              name: _zoom!.name,
-              item: _zoom!.item,
-              thing: _zoom!.thing,
-              growMs: kc.timings.ms('zoomMs'),
-              holdMs: kc.timings.ms('zoomHoldMs'),
-              resolve: () => _resolveZoom(_zoom!),
-              onRight: (center, zoomSize) => _fly(
-                  center,
-                  zoomSize,
-                  kc.timings.d('jarFlyMs'),
-                  IngredientImage(_zoom!.item ?? '',
-                      size: zoomSize.shortestSide * .7)),
-              onDone: () {
-                if (mounted) setState(() => _zoom = null);
-              },
-            ),
-          if (kitchenOn) _ingredientList(size, kc, game),
-          if (kitchenOn) _progressChip(kc, game),
           if (kitchenOn && _askExit)
             ExitQuestion(
               question: kc.text('exit_question'),
@@ -808,22 +686,83 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                 ExitDoorButton(onTap: () => setState(() => _askExit = true)),
           ),
         ]);
+        // After 6 s without input the hand shows the next thing to tap. The
+        // target follows the view while the picture glides.
+        return ValueListenableBuilder<double>(
+          valueListenable: _pos,
+          child: content,
+          builder: (_, __, child) => IdleHintLayer(
+            targetRect: _idleTarget(size, kc, steps),
+            onSpeak: _idleSpeak,
+            helperBubbleOpen: _talks.any((t) => t.speaker == 'yaga'),
+            active: kitchenOn && !_askExit,
+            config: _play,
+            child: child!,
+          ),
+        );
       }),
     );
   }
 
-  /// Baba Yaga near an edge, with her bubble tail at her face.
-  Widget _guideFigure(Size size, YagaKitchenConfig kc, KitchenGame game) {
-    final side = _guideSideFor(size, kc, game);
-    final pose = _poseCfg(kc);
-    return ValueListenableBuilder<double>(
-      valueListenable: _pos,
-      builder: (_, __, ___) => _guideAt(size, kc, side, pose),
+  /// The goal line, and under it the three herbs while they are searched.
+  Widget _hud(YagaKitchenConfig kc, HutSteps steps, YagaRoadConfig cfg) {
+    final showStrip = steps.step == HutStep.herbHunt || _flying.isNotEmpty;
+    return PlayHud(
+      stepText: _goalText(kc, steps),
+      config: _play,
+      // The bundles hang in the middle of the room: the strip stays at the
+      // left edge so it covers as few of them as possible.
+      strip: showStrip
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _strip(kc, steps, cfg),
+              ),
+            )
+          : null,
     );
   }
 
-  Widget _guideAt(
-      Size size, YagaKitchenConfig kc, String side, GuidePoseCfg pose) {
+  Widget _strip(YagaKitchenConfig kc, HutSteps steps, YagaRoadConfig cfg) {
+    return ItemStrip(
+      counterTemplate: kc.text('herbs_counter'),
+      slots: [
+        for (final id in kHerbariumHerbs)
+          ItemStripSlot(
+            id: id,
+            // A herb lights up when its picture has landed in the slot.
+            found: steps.found.contains(id) && !_flying.contains(id),
+            landingKey: _slotKeys[id],
+            label: kc.text('slot_label_$id'),
+          ),
+      ],
+      slotBuilder: (context, id, size) {
+        final zone = kc.hunt.zone(id);
+        if (zone == null) return const SizedBox.shrink();
+        return HerbCutout(
+          imagePath: cfg.hut.backdrop,
+          source: zone.rect,
+          name: kc.text('herbarium_name_$id'),
+          width: size - 6,
+          height: size - 6,
+        );
+      },
+    );
+  }
+
+  /// Baba Yaga near an edge, with her bubble tail at her face.
+  Widget _guideFigure(Size size, YagaKitchenConfig kc, HutSteps steps) {
+    final side = _guideSideFor(size, kc);
+    final pose = _poseCfg(kc);
+    return ValueListenableBuilder<double>(
+      valueListenable: _pos,
+      builder: (_, __, ___) => _guideAt(size, kc, side, pose, steps),
+    );
+  }
+
+  Widget _guideAt(Size size, YagaKitchenConfig kc, String side,
+      GuidePoseCfg pose, HutSteps steps) {
     final layout = GuideLayout.compute(
         PictureMap(size, _alignmentFor(size), kc.picture),
         kc.guide,
@@ -833,175 +772,44 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       key: YagaGuideFigure.figureKey,
       layout: layout,
       pose: pose,
-      poseKey: _guide?.pose.name ?? 'point',
+      poseKey: steps.step == HutStep.mortar ? 'herbs' : 'point',
       side: side,
       speaking: _talks.any((t) => t.speaker == 'yaga'),
       breath: _breathe,
     );
   }
 
-  /// `Herbal base n/6` under the top bar while the herbs are gathered.
-  Widget _progressChip(YagaKitchenConfig kc, KitchenGame game) {
-    return AnimatedBuilder(
-      animation: game,
-      builder: (_, __) => ProgressChip(
-        label: kc.text('chip_label'),
-        found: game.gathered.length,
-        total: kc.required.length,
-        visible: game.stage == KitchenStage.gathering,
-      ),
-    );
-  }
-
-  /// The six ingredients, grey until found. On a wide screen in the empty
-  /// middle of the top bar; on a narrow one in a thin row under it.
-  Widget _ingredientList(Size size, YagaKitchenConfig kc, KitchenGame game) {
-    final narrow = size.width < 560;
-    final safeTop = MediaQuery.of(context).padding.top;
-    final iconSize = narrow ? 26.0 : 32.0;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: narrow
-          ? safeTop +
-              TopBar.barHeight +
-              // Keep clear of the progress chip while herbs are gathered.
-              (game.stage == KitchenStage.gathering
-                  ? ProgressChip.height + 8
-                  : 0)
-          : safeTop + (TopBar.barHeight - iconSize) / 2,
-      child: Center(
-        child: IngredientList(
-          items: kc.guide.list,
-          found: game.has,
-          size: iconSize,
-          icon: (id, sz) => IngredientImage(id, size: sz),
-        ),
-      ),
-    );
-  }
-
-  /// Everything the kitchen puts on the picture: glows, the aloe, gaps where
-  /// bundles were taken, and the bundles that sway or fly.
+  /// The seven bundles that sway, and the gaps where found ones hung.
   List<Widget> _pictureLayers(PictureMap map, YagaRoadConfig cfg,
-      YagaKitchenConfig kc, KitchenGame game) {
+      YagaKitchenConfig kc, HutSteps steps) {
     final asset = cfg.hut.backdrop;
-    final gathering = game.stage == KitchenStage.gathering;
-    final inMotion = {for (final m in _motions) m.spot.id};
-    final swaying = {
-      for (final m in _motions)
-        if (!m.correct) m.spot.id,
-    };
-    // Dark patches only where the picture's own bundle left its string.
-    final gaps = <Rect>[
-      for (final h in kc.herbs)
-        if (h.drawn == null &&
-            ((h.correct && game.has(h.item)) || swaying.contains(h.id)))
-          h.rect,
-    ];
-    // The place of the current step glows softly; the door when the base is
-    // made.
-    final glowRects = <Rect>[
-      if (gathering)
-        for (final r in _guide?.glowRects() ?? const <Rect>[])
-          map.rectToScreen(r),
-    ];
-    final book = _bookTarget(map.screen);
-    final placement = _placement;
+    final hunting = steps.step == HutStep.herbHunt;
     final stillSway = SwayCfg(kc.sway.minSec, kc.sway.maxSec, 0);
+    final gaps = <Rect>[];
+    final bundles = <Widget>[];
+    for (final z in kc.hunt.zones) {
+      final spot = kc.herb(kc.hunt.swayHerbIds[z.id] ?? '');
+      if (spot == null) continue;
+      if (z.right && steps.found.contains(z.id)) {
+        // The bundle left its string; a code-drawn one simply is gone.
+        if (spot.drawn == null) gaps.add(spot.rect);
+        continue;
+      }
+      // The picture's own bundles only need to move while they are searched;
+      // the code-drawn ones are always there.
+      if (!hunting && spot.drawn == null) continue;
+      bundles.add(SwayingBundle(
+        key: ValueKey('sway_${spot.id}'),
+        map: map,
+        spot: spot,
+        asset: asset,
+        clock: _swaySeconds,
+        sway: hunting ? kc.sway : stillSway,
+      ));
+    }
     return [
-      if (gathering && !game.has(kc.aloe.item))
-        Positioned.fromRect(
-          rect: map.rectToScreen(kc.aloe.leafRect),
-          child: IgnorePointer(
-            child: Image.asset(IngredientImage.assetOf('aloe_leaf'),
-                key: const Key('aloe_leaf'), fit: BoxFit.contain),
-          ),
-        ),
       HerbGaps(map: map, rects: gaps),
-      // Bundles that can be picked sway on their strings; the code-drawn ones
-      // are always there (still once nothing can be picked).
-      for (final h in kc.herbs)
-        if (!inMotion.contains(h.id) &&
-            !(h.correct && game.has(h.item)) &&
-            (gathering || h.drawn != null))
-          SwayingBundle(
-            key: ValueKey('sway_${h.id}'),
-            map: map,
-            spot: h,
-            asset: asset,
-            clock: _swaySeconds,
-            sway: gathering ? kc.sway : stillSway,
-          ),
-      if (placement != null)
-        JarSpotsLayer(
-          map: map,
-          cfg: kc,
-          items: placement.spotItems,
-          taken: game.has,
-          tried: gathering
-              ? _tried
-              : {
-                  for (final sp in kc.jarSpots) sp.hitId,
-                  kc.bucket.hitId,
-                },
-          breath: _pulse,
-        ),
-      if (glowRects.isNotEmpty)
-        IgnorePointer(
-          child: CustomPaint(
-            key: const Key('step_glow'),
-            size: Size.infinite,
-            painter: _ShelfGlowPainter(glowRects, _pulse),
-          ),
-        ),
-      if (game.baseMade)
-        Positioned.fromRect(
-          key: const Key('door_glow'),
-          rect: map.rectToScreen(kc.door),
-          child: IgnorePointer(
-            child: CustomPaint(
-                painter: _ShelfGlowPainter(
-                    [Offset.zero & map.rectToScreen(kc.door).size], _pulse)),
-          ),
-        ),
-      for (final m in _motions)
-        HerbMotionView(
-          key: ValueKey('motion_${m.serial}'),
-          motion: m,
-          map: map,
-          asset: asset,
-          bookTarget: book,
-          timings: kc.timings,
-          onDone: () {
-            if (mounted) setState(() => _motions.remove(m));
-          },
-        ),
+      ...bundles,
     ];
   }
-}
-
-/// A faint warm pulse on what can be tapped in the picture.
-class _ShelfGlowPainter extends CustomPainter {
-  _ShelfGlowPainter(this.rects, this.pulse) : super(repaint: pulse);
-  final List<Rect> rects;
-  final Animation<double> pulse;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final a = 0.10 + 0.14 * Curves.easeInOut.transform(pulse.value);
-    final paint = Paint()
-      ..color = Color.fromRGBO(255, 200, 110, a)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-    for (final r in rects) {
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(r.inflate(4), const Radius.circular(10)),
-          paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ShelfGlowPainter old) =>
-      old.rects.length != rects.length ||
-      old.rects.toString() != rects.toString();
 }

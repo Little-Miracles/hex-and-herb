@@ -535,6 +535,7 @@
   "leafLifeMs": 2000,
   "minHitPx": 44,
   "decoyBubbleMs": 2000,
+  "flyToSlotMs": 450,
   "pointsHerb": 5,
   "pointsDecoy": 1,
   "pointsDone": 15,

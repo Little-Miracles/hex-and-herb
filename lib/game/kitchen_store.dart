@@ -5,60 +5,77 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/yaga_kitchen_config.dart';
 import 'artifacts_state.dart';
+import 'hut_steps.dart';
 import 'journal_state.dart';
 import 'recipe_store.dart';
-import 'yaga_kitchen.dart';
+import 'yaga_kitchen.dart' show KitchenLedger;
 
-/// Keeps the one [KitchenGame] of the session, saves it locally and ticks the
-/// gathered ingredients in the recipe. Leaving the hut and coming back finds
-/// everything where it was.
+/// Keeps the one [HutSteps] of the session, saves it locally and ticks the
+/// found herbs in the recipe. Leaving the hut and coming back finds everything
+/// where it was.
 class KitchenStore {
   KitchenStore._();
   static final KitchenStore instance = KitchenStore._();
 
-  /// Saved kitchen progress (cleared together with the other progress).
+  /// Saved kitchen progress (cleared together with the other progress). The
+  /// key is the same as before the herb hunt; the old format is migrated.
   static const String prefsKey = 'yaga_kitchen_progress';
   static const String recipeId = 'vodyanoy_elixir';
 
   /// The satchel item the made base becomes.
   static const String baseItemId = 'herbal_base';
 
-  KitchenGame? _game;
-  int _ticked = 0;
+  /// The Journal task that tells the old gathering was finished.
+  static const String baseTaskId = 'yaga_base';
 
-  /// The game of this session, restored from disk on the first call.
-  Future<KitchenGame> open(YagaKitchenConfig cfg,
+  HutSteps? _steps;
+  final Set<String> _ticked = <String>{};
+
+  /// The steps of this session, restored from disk on the first call.
+  /// [baseTaskDone] tells whether the Journal task is done (only used to
+  /// migrate an old save); tests pass it, the app reads the Journal.
+  Future<HutSteps> open(YagaKitchenConfig cfg,
       {KitchenLedger? ledger,
       RecipeStore? recipes,
-      ArtifactsState? artifacts}) async {
-    final existing = _game;
+      ArtifactsState? artifacts,
+      bool? baseTaskDone}) async {
+    final existing = _steps;
     if (existing != null) return existing;
-    final game = KitchenGame(cfg, ledger ?? JournalState.instance);
+    final steps = HutSteps(cfg.hunt, ledger ?? JournalState.instance);
     final recipeStore = recipes ?? RecipeStore.instance;
     final satchel = artifacts ?? ArtifactsState.instance;
+    var needsSave = false;
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(prefsKey);
-      if (raw != null) game.restore(jsonDecode(raw));
+      if (raw != null) {
+        final decoded = jsonDecode(raw);
+        steps.restore(decoded,
+            baseTaskDone: baseTaskDone ??
+                (JournalState.instance.entry(baseTaskId)?.done ?? false));
+        // An old save is written once in the new format.
+        needsSave = decoded is Map && decoded['v'] != 2;
+      }
     } catch (e) {
       debugPrint('[KitchenStore] could not restore: $e');
     }
-    _tick(game, recipeStore);
-    // A saved game that already made the base has the satchel item too.
-    await _collectBase(game, satchel);
-    game.addListener(() {
-      _tick(game, recipeStore);
-      _save(game);
-      _collectBase(game, satchel);
+    _tick(steps, cfg, recipeStore);
+    if (needsSave) await _save(steps);
+    // A saved hut that is done has the satchel item too.
+    await _collectBase(steps, satchel);
+    steps.addListener(() {
+      _tick(steps, cfg, recipeStore);
+      _save(steps);
+      _collectBase(steps, satchel);
     });
-    _game = game;
-    return game;
+    _steps = steps;
+    return steps;
   }
 
   /// The made base goes into the satchel as `herbal_base`. Collecting is
   /// idempotent, and a base that was already used up is not given back.
-  Future<void> _collectBase(KitchenGame game, ArtifactsState satchel) async {
-    if (!game.baseMade) return;
+  Future<void> _collectBase(HutSteps steps, ArtifactsState satchel) async {
+    if (steps.step != HutStep.done) return;
     try {
       if (!satchel.loaded) await satchel.load();
       satchel.collect(baseItemId);
@@ -67,28 +84,32 @@ class KitchenStore {
     }
   }
 
-  void _tick(KitchenGame game, RecipeStore recipes) {
-    if (game.gathered.length == _ticked) return;
-    _ticked = game.gathered.length;
-    for (final item in game.gathered) {
-      recipes.setTicked(recipeId, item, true);
+  /// Found herbs are ticked in the recipe; ginger, turmeric and aloe once the
+  /// hut pays them.
+  void _tick(HutSteps steps, YagaKitchenConfig cfg, RecipeStore recipes) {
+    final items = <String>{
+      ...steps.found,
+      if (steps.rewardsGiven) ...cfg.hunt.doneItems,
+    };
+    for (final item in items) {
+      if (_ticked.add(item)) recipes.setTicked(recipeId, item, true);
     }
   }
 
-  Future<void> _save(KitchenGame game) async {
+  Future<void> _save(HutSteps steps) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(prefsKey, jsonEncode(game.toJson()));
+      await prefs.setString(prefsKey, jsonEncode(steps.toJson()));
     } catch (_) {/* best effort */}
   }
 
-  /// Forgets the session game (after a progress reset, and in tests).
+  /// Forgets the session steps (after a progress reset, and in tests).
   void forget() {
-    _game = null;
-    _ticked = 0;
+    _steps = null;
+    _ticked.clear();
   }
 
-  /// Play again: forgets the session game and removes the saved copy.
+  /// Play again: forgets the session steps and removes the saved copy.
   Future<void> reset() async {
     forget();
     try {

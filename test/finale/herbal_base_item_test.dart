@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hex_and_herb/game/artifacts_state.dart';
+import 'package:hex_and_herb/game/hut_steps.dart';
 import 'package:hex_and_herb/game/kitchen_store.dart';
 import 'package:hex_and_herb/game/recipe_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,21 +28,22 @@ void main() {
 
   test('making the base collects herbal_base once', () async {
     final satchel = _satchel();
-    final game = await KitchenStore.instance.open(cfg,
+    final steps = await KitchenStore.instance.open(cfg,
         ledger: MemoryKitchenLedger(),
         recipes: RecipeStore.forTesting(),
         artifacts: satchel);
-    gatherAll(game);
-    expect(satchel.isCollected('herbal_base'), isFalse);
-    for (var i = 0; i < cfg.strokes; i++) {
-      game.chop();
+    for (final id in ['thyme', 'marjoram', 'rosemary']) {
+      steps.tapBundle(id);
     }
-    game.chooseVessel('box');
+    expect(satchel.isCollected('herbal_base'), isFalse);
+    for (var i = 0; i < cfg.hunt.grindSteps; i++) {
+      steps.grind();
+    }
     expect(satchel.isCollected('herbal_base'), isTrue);
     expect(satchel.carried.map((e) => e.id), ['herbal_base']);
   });
 
-  test('a saved game with the base has the item after restore', () async {
+  test('a saved old game with the base has the item after restore', () async {
     final saved = {
       'gathered': cfg.required.toList(),
       'penalised': <String>[],
@@ -51,11 +53,12 @@ void main() {
     SharedPreferences.setMockInitialValues(
         {KitchenStore.prefsKey: jsonEncode(saved)});
     final satchel = _satchel();
-    final game = await KitchenStore.instance.open(cfg,
+    final steps = await KitchenStore.instance.open(cfg,
         ledger: MemoryKitchenLedger(),
         recipes: RecipeStore.forTesting(),
-        artifacts: satchel);
-    expect(game.baseMade, isTrue);
+        artifacts: satchel,
+        baseTaskDone: true);
+    expect(steps.step, HutStep.done);
     expect(satchel.isCollected('herbal_base'), isTrue);
   });
 
@@ -74,7 +77,8 @@ void main() {
     await KitchenStore.instance.open(cfg,
         ledger: MemoryKitchenLedger(),
         recipes: RecipeStore.forTesting(),
-        artifacts: satchel);
+        artifacts: satchel,
+        baseTaskDone: true);
     expect(satchel.carried, isEmpty);
   });
 
@@ -99,3 +103,4 @@ void main() {
 }
 
 String _read(String path) => File(path).readAsStringSync();
+

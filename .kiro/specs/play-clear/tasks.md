@@ -259,7 +259,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Move hut guide layout`
     - _Requirements: 16.2_
 
-  - [ ] 8.2 Rewrite `YagaHutScreen` for the herb hunt and switch `KitchenStore` to `HutSteps`
+  - [x] 8.2 Rewrite `YagaHutScreen` for the herb hunt and switch `KitchenStore` to `HutSteps`
     - `KitchenStore` keeps the key `yaga_kitchen_progress`, stores `HutSteps` (`{v:2, step, found, penalised, grind, rewards, introSeen}`), migrates the old format once, treats unreadable data as no save, never touches the Journal
     - Screen: remove the 18-bundle gathering, jars, aloe, chopping board, vessels, `KitchenGuide` and `ProgressChip` from the build tree; add `HutSteps`, `PlayHud` with `ItemStrip` (three `HerbCutout` slots), `HuntZones.pick`, seven swaying bundles (3 degrees at most, 2 to 4 s period) from `hunt.swayHerbIds`, `CatEyes` driven by hover (`MouseRegion`) and by the touch two-tap rule (`_armedZoneId`, reset on another tap, on a step change and on dispose), purr once per entry, tap on an unused painted bundle does nothing
     - Right bundle: chime once within 100 ms, fly of 400 to 800 ms to its strip slot, "+5 · Herb found: <Name>" for 2 s; found or flying again does nothing; decoy: Baba Yaga bubble without close button that closes after 2 s, replaced by a newer decoy bubble, first tap costs 1 point
