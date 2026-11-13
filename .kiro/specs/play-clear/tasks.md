@@ -97,7 +97,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 6.5, 12.7, 14.12, 26.2**
     - Commit message: `Test mortar opening property`
 
-  - [ ] 2.4 Write property test for save and restore in `test/game/hut_steps_prop_test.dart`
+  - [x] 2.4 Write property test for save and restore in `test/game/hut_steps_prop_test.dart`
     - **Property 3: Saved hut state is always normalised and round-trips**
     - Generate valid new format, old format, random JSON, wrong types, unknown step names, both `baseTaskDone` values
     - **Validates: Requirements 6.2, 6.3, 6.4, 6.9, 16.5, 16.6, 16.7**

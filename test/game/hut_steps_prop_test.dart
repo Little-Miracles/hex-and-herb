@@ -112,4 +112,74 @@ void main() {
       }
     }
   }, iterations: 200);
+
+  // Feature: play-clear, Property 3: Saved hut state is always normalised and
+  // round-trips
+  // **Validates: Requirements 6.2, 6.3, 6.4, 6.9, 16.5, 16.6, 16.7**
+  propTest('restore never throws, normalises, and round-trips', (random) {
+    final gen = Gen(random);
+    final ledger = MemoryKitchenLedger(gen.intInRange(0, 30));
+    final scoreBefore = ledger.score;
+    final steps = HutSteps(cfg, ledger);
+    final base = gen.boolean();
+    final raw = randomRaw(gen);
+    steps.restore(raw, baseTaskDone: base);
+    // The journal is never touched by a restore.
+    expect(ledger.events, isEmpty);
+    expect(ledger.score, scoreBefore);
+    // The state is consistent with the step.
+    expect(steps.grindSteps, inInclusiveRange(0, cfg.grindSteps));
+    if (steps.step != HutStep.herbHunt) {
+      expect(steps.found.length, 3);
+    }
+    if (steps.step == HutStep.done) {
+      expect(steps.grindSteps, cfg.grindSteps);
+    }
+    // Old format: done when the base task is done, else herbHunt.
+    if (raw is Map && raw.containsKey('gathered') && !raw.containsKey('v')) {
+      expect(steps.step, base ? HutStep.done : HutStep.herbHunt);
+    }
+    // Not a map: no save.
+    if (raw is! Map) expect(steps.step, HutStep.herbHunt);
+    // Round trip.
+    final again = HutSteps(cfg, MemoryKitchenLedger());
+    again.restore(steps.toJson(), baseTaskDone: false);
+    expect(again.step, steps.step);
+    expect(again.found, steps.found);
+    expect(again.grindSteps, steps.grindSteps);
+    expect(again.rewardsGiven, steps.rewardsGiven);
+  }, iterations: 200);
+
+  propTest('a played state round-trips', (random) {
+    final gen = Gen(random);
+    final steps = HutSteps(cfg, MemoryKitchenLedger());
+    for (var i = 0; i < gen.intInRange(0, 40); i++) {
+      if (gen.boolean()) {
+        steps.tapBundle(gen.pick(zoneIds));
+      } else {
+        steps.grind();
+      }
+    }
+    if (gen.boolean()) steps.payDoneRewards();
+    final again = HutSteps(cfg, MemoryKitchenLedger());
+    again.restore(steps.toJson(), baseTaskDone: gen.boolean());
+    expect(again.step, steps.step);
+    expect(again.found, steps.found);
+    expect(again.penalised, steps.penalised);
+    expect(again.grindSteps, steps.grindSteps);
+    expect(again.rewardsGiven, steps.rewardsGiven);
+  });
+
+  test('old save format migrates by baseTaskDone', () {
+    final old = {'gathered': ['thyme'], 'strokes': 3, 'base': false};
+    final a = HutSteps(cfg, MemoryKitchenLedger())
+      ..restore(old, baseTaskDone: true);
+    expect(a.step, HutStep.done);
+    final b = HutSteps(cfg, MemoryKitchenLedger())
+      ..restore(old, baseTaskDone: false);
+    expect(b.step, HutStep.herbHunt);
+    final c = HutSteps(cfg, MemoryKitchenLedger())
+      ..restore('garbage', baseTaskDone: true);
+    expect(c.step, HutStep.herbHunt);
+  });
 }
