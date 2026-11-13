@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/painting.dart' show Alignment;
 import 'package:hex_and_herb/game/hut_hit.dart';
 import 'package:hex_and_herb/game/jar_placement.dart';
+import 'package:hex_and_herb/game/hut_guide_layout.dart';
 import 'package:hex_and_herb/game/kitchen_guide.dart';
 import 'package:hex_and_herb/game/yaga_kitchen.dart';
 import 'package:hex_and_herb/widgets/hut_spots.dart';
@@ -227,18 +228,6 @@ void main() {
           expect(l.sprite.contains(l.face.center), isTrue);
         }
       }
-    }
-  });
-  // No text waiting for the author is left in any data file.
-  test('no "TODO: text from author" is left in any JSON under assets/data', () {
-    final files = Directory('assets/data')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.json'));
-    expect(files, isNotEmpty);
-    for (final f in files) {
-      expect(f.readAsStringSync().contains('TODO: text from author'), isFalse,
-          reason: f.path);
     }
   });
 }

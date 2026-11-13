@@ -12,6 +12,7 @@ import '../game/audio_state.dart';
 import '../game/hut_exit.dart';
 import '../game/hut_hit.dart';
 import '../game/jar_placement.dart';
+import '../game/hut_guide_layout.dart';
 import '../game/kitchen_guide.dart';
 import '../game/kitchen_store.dart';
 import '../game/voice_service.dart';

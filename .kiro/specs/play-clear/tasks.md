@@ -254,7 +254,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.9_
 
 - [ ] 8. Hut screen rewrite and old-code removal
-  - [ ] 8.1 Move `GuideLayout` and `chooseGuideSide` into `lib/game/hut_guide_layout.dart`
+  - [x] 8.1 Move `GuideLayout` and `chooseGuideSide` into `lib/game/hut_guide_layout.dart`
     - Pure move of the two items that have no `KitchenGame` dependency; update the imports of `yaga_hut_screen.dart` and the tests that use them; behaviour unchanged
     - Commit message: `Move hut guide layout`
     - _Requirements: 16.2_

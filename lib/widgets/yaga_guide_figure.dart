@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/yaga_kitchen_config.dart';
-import '../game/kitchen_guide.dart';
+import '../game/hut_guide_layout.dart';
 import 'placeholder_asset.dart';
 
 /// Baba Yaga standing in her hut, near an edge of the screen, with a soft

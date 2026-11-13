@@ -11,7 +11,7 @@ import 'package:hex_and_herb/game/audio_state.dart';
 import 'package:hex_and_herb/game/hut_hit.dart';
 import 'package:hex_and_herb/game/hut_exit.dart';
 import 'package:hex_and_herb/game/jar_placement.dart';
-import 'package:hex_and_herb/game/kitchen_guide.dart';
+import 'package:hex_and_herb/game/hut_guide_layout.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/yaga_kitchen.dart';
 import 'package:hex_and_herb/screens/yaga_hut_screen.dart';
