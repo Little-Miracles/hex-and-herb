@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'book_overlay.dart';
+import 'finale/completion_banner.dart';
 import 'placeholder_asset.dart';
 import 'points_float.dart';
 import '../theme.dart';
@@ -97,6 +98,7 @@ class _BookButtonState extends State<BookButton>
           ),
           // Floating "+10" when points are earned, near the book.
           const Positioned.fill(child: PointsFloat()),
+          const Positioned.fill(child: CompletionBanner()),
         ],
       ),
     );

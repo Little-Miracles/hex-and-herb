@@ -112,7 +112,8 @@ class JournalState extends ChangeNotifier
   /// Set whenever points are earned; the book button shows a floating "+N".
   final ValueNotifier<PointsAward?> lastAward = ValueNotifier<PointsAward?>(null);
 
-  /// Set whenever a task is completed (also a task worth 0 points).
+  /// Set whenever a task is completed (also a task worth 0 points). Plain
+  /// events that were never an open task do not set it.
   final ValueNotifier<TaskDone?> lastCompleted = ValueNotifier<TaskDone?>(null);
 
   String _completedPrefix = 'Task completed:';
@@ -158,6 +159,9 @@ class JournalState extends ChangeNotifier
     if (def == null) return false;
     var e = entry(id);
     if (e != null && e.done) return false;
+    // Only an entry that was an open task counts as a completed task; plain
+    // events (walked through the forest) get no banner.
+    final wasTask = e != null || def.doneText != null;
     if (e == null) {
       e = JournalEntry(def);
       _entries.add(e);
@@ -171,7 +175,7 @@ class JournalState extends ChangeNotifier
       lastAward.value = PointsAward(++_serial, earned,
           text: def.text, kind: AwardKind.taskDone);
     }
-    lastCompleted.value = TaskDone(++_serial, id, def.text);
+    if (wasTask) lastCompleted.value = TaskDone(++_serial, id, def.text);
     return true;
   }
 
