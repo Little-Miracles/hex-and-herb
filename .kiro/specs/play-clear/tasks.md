@@ -239,7 +239,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Add herb cutout`
     - _Requirements: 8.3, 8.9, 10.1, 25.10_
 
-  - [ ] 6.2 Add `BookTab.herbarium` and `HerbariumPage`
+  - [x] 6.2 Add `BookTab.herbarium` and `HerbariumPage`
     - New tab in `book_overlay.dart` with the label from `herbarium_tab_label`; `HerbariumPage` (`lib/widgets/play/herbarium_page.dart`) shows three cutouts in the order thyme, marjoram, rosemary, each at least 25% of the paper width at 1280x800 and 40% at 390x844, names and hints and the bottom line from data, vertical scroll when text grows by 30%
     - Optional argument shows the "Find them" button (at least 44x44) that closes the overlay; reachable from every screen with the book button at any time, including during the timed search, without touching the timer
     - Widget tests: three names, three hints and the bottom line word for word; button only when opened by the hut; closing; 390x844 with 30% longer text has no clipped text and no horizontal scroll; decode failure still shows all text and stays closable

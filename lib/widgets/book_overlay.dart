@@ -8,6 +8,7 @@ import '../data/finale_config.dart';
 import '../data/academy_texts.dart';
 import '../data/recipe_data.dart';
 import '../data/story_data.dart';
+import '../data/yaga_kitchen_config.dart';
 import '../game/artifacts_state.dart';
 import '../game/recipe_store.dart';
 import '../game/storeroom_state.dart';
@@ -20,6 +21,7 @@ import 'finale/print_page.dart';
 import 'finale/print_service.dart';
 import 'finale/recipes_tab.dart';
 import 'journal_page.dart';
+import 'play/herbarium_page.dart';
 import 'top_bar.dart';
 import 'tr_text.dart';
 
@@ -49,11 +51,13 @@ class BookOverlay {
   /// [initialTab] picks the tab shown first (Tonight by default). With
   /// [finale] the finished book is shown: the Print / Save as PDF button
   /// appears (once the guest's task is done). [onClosed] runs after the book
-  /// has closed.
+  /// has closed. With [findThem] the Herbarium page shows its "Find them"
+  /// button, which closes the book (the hut uses it to start the herb hunt).
   static Future<void> open(
     BuildContext context, {
     BookTab initialTab = BookTab.tonight,
     bool finale = false,
+    bool findThem = false,
     VoidCallback? onClosed,
   }) async {
     if (isOpen) return; // 9.6 guard
@@ -97,6 +101,7 @@ class BookOverlay {
       pageBuilder: (dialogContext, animation, secondary) {
         return _BookOverlayPage(
           initialTab: initialTab,
+          findThem: findThem,
           printLabel: brew?.text('print_button'),
           printUnavailable: brew?.text('print_unavailable'),
         );
@@ -134,11 +139,15 @@ class BookOverlay {
 class _BookOverlayPage extends StatefulWidget {
   const _BookOverlayPage({
     this.initialTab = BookTab.tonight,
+    this.findThem = false,
     this.printLabel,
     this.printUnavailable,
   });
 
   final BookTab initialTab;
+
+  /// The Herbarium page shows its "Find them" button.
+  final bool findThem;
 
   /// The Print / Save as PDF label and the "not available" message; null when
   /// this is not the finished book.
@@ -149,7 +158,7 @@ class _BookOverlayPage extends StatefulWidget {
   State<_BookOverlayPage> createState() => _BookOverlayPageState();
 }
 
-enum BookTab { tonight, artifacts, recipes }
+enum BookTab { tonight, artifacts, recipes, herbarium }
 
 /// Keys of the print button and its message (for tests).
 const Key kBookPrintButtonKey = Key('book_print_button');
@@ -160,6 +169,24 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
   late BookTab _active = widget.initialTab;
   bool _printMessage = false;
   Timer? _messageTimer;
+  // The Herbarium ribbon's words come from the hut's data file; the ribbon
+  // appears once they are read (null = not yet).
+  String? _herbariumLabel =
+      YagaKitchenConfig.lastGood?.text('herbarium_tab_label');
+
+  @override
+  void initState() {
+    super.initState();
+    if (_herbariumLabel == null) {
+      YagaKitchenConfig.load().then((c) {
+        if (mounted) {
+          setState(() => _herbariumLabel = c.text('herbarium_tab_label'));
+        }
+      }, onError: (Object _) {
+        if (mounted) setState(() => _herbariumLabel = kMissingText);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -171,7 +198,8 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
   bool get _printVisible =>
       widget.printLabel != null &&
       (JournalState.instance.entry('guest_vodyanoy')?.done ?? false) &&
-      _active != BookTab.artifacts;
+      _active != BookTab.artifacts &&
+      _active != BookTab.herbarium;
 
   Future<void> _print() async {
     var ok = false;
@@ -239,6 +267,8 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
                   activeTab: _active,
                   onSelectTab: (tab) => setState(() => _active = tab),
                   onClose: () => Navigator.of(context).maybePop(),
+                  herbariumLabel: _herbariumLabel,
+                  findThem: widget.findThem,
                   printLabel: _printVisible ? widget.printLabel : null,
                   onPrint: _print,
                 ),
@@ -298,6 +328,8 @@ class _OpenBook extends StatelessWidget {
     required this.activeTab,
     required this.onSelectTab,
     required this.onClose,
+    this.herbariumLabel,
+    this.findThem = false,
     this.printLabel,
     this.onPrint,
   });
@@ -305,6 +337,12 @@ class _OpenBook extends StatelessWidget {
   final BookTab activeTab;
   final ValueChanged<BookTab> onSelectTab;
   final VoidCallback onClose;
+
+  /// The Herbarium ribbon's label; null hides the ribbon (still loading).
+  final String? herbariumLabel;
+
+  /// The Herbarium page shows its "Find them" button.
+  final bool findThem;
 
   /// The print button's label, or null when the button is hidden.
   final String? printLabel;
@@ -357,6 +395,8 @@ class _OpenBook extends StatelessWidget {
               child: _RightPage(
                 activeTab: activeTab,
                 onNext: () => onSelectTab(BookTab.artifacts),
+                findThem: findThem,
+                onFind: onClose,
               ),
             ),
 
@@ -367,7 +407,13 @@ class _OpenBook extends StatelessWidget {
               top: ribbonTop,
               left: firstRibbonLeft,
               height: ribbonH,
-              child: Row(
+              // Four ribbons must not run past the page on a narrow screen:
+              // they shrink together instead (unchanged when they fit).
+              width: (g.outerRight - firstRibbonLeft).clamp(44.0, w),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _RibbonTab(
@@ -393,7 +439,18 @@ class _OpenBook extends StatelessWidget {
                     maxWidth: ribbonMaxWidth,
                     onTap: () => onSelectTab(BookTab.recipes),
                   ),
+                  if (herbariumLabel != null) ...[
+                    const SizedBox(width: 12),
+                    _RibbonTab(
+                      label: herbariumLabel!,
+                      color: const Color(0xFF2F4A2A),
+                      selected: activeTab == BookTab.herbarium,
+                      maxWidth: ribbonMaxWidth,
+                      onTap: () => onSelectTab(BookTab.herbarium),
+                    ),
+                  ],
                 ],
+              ),
               ),
             ),
 
@@ -420,9 +477,18 @@ class _OpenBook extends StatelessWidget {
 /// The scrollable page content over the right page. Kept a real widget so
 /// text, recipes or pictures can be placed here later (req 7).
 class _RightPage extends StatelessWidget {
-  const _RightPage({required this.activeTab, required this.onNext});
+  const _RightPage({
+    required this.activeTab,
+    required this.onNext,
+    required this.findThem,
+    required this.onFind,
+  });
 
   final BookTab activeTab;
+
+  /// Shows the Herbarium page's "Find them" button; [onFind] closes the book.
+  final bool findThem;
+  final VoidCallback onFind;
 
   /// Turns to the Artifacts page (the arrow on the first page while the Academy
   /// asks the player to gather things).
@@ -438,6 +504,9 @@ class _RightPage extends StatelessWidget {
     }
     if (activeTab == BookTab.artifacts) {
       return const ArtifactsPage();
+    }
+    if (activeTab == BookTab.herbarium) {
+      return HerbariumPage(onFind: findThem ? onFind : null);
     }
 
     final texts = AcademyTexts.instance;
