@@ -14,6 +14,7 @@ class JournalEntryDef {
     required this.text,
     required this.points,
     this.doneText,
+    this.awardText,
   });
 
   final String id;
@@ -23,6 +24,10 @@ class JournalEntryDef {
 
   /// Shown once the task is done, when it differs from [text].
   final String? doneText;
+
+  /// What the floating "+N · text" says when the task is done, when it
+  /// differs from [text].
+  final String? awardText;
 
   /// Points by attempt: index 0 is the first try, 1 the second, and the last
   /// value counts for every later try. Never negative.
@@ -173,7 +178,7 @@ class JournalState extends ChangeNotifier
     _changed();
     if (earned > 0) {
       lastAward.value = PointsAward(++_serial, earned,
-          text: def.text, kind: AwardKind.taskDone);
+          text: def.awardText ?? def.text, kind: AwardKind.taskDone);
     }
     if (wasTask) lastCompleted.value = TaskDone(++_serial, id, def.text);
     return true;
@@ -260,6 +265,7 @@ class JournalState extends ChangeNotifier
             id: e['id'].toString(),
             text: e['text'].toString(),
             doneText: e['done_text']?.toString(),
+            awardText: e['award_text']?.toString(),
             points: [for (final p in e['points'] as List) (p as num).toInt()],
           ),
       };

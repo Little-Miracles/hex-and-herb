@@ -6,6 +6,12 @@
     "elixir_glass": { "path": "assets/images/finale/elixir_glass.webp" },
     "telescope_view": { "path": "assets/images/finale/telescope_view.webp" },
     "gauge": { "path": "assets/images/finale/gauge.webp" },
-    "seal": { "path": "assets/images/finale/seal.webp" }
+    "seal": { "path": "assets/images/finale/seal.webp" },
+    "mortar": { "path": "assets/images/finale/mortar.webp" },
+    "pestle": { "path": "assets/images/finale/pestle.webp" },
+    "pouch": { "path": "assets/images/finale/pouch.webp" },
+    "flaxseed_oil_bottle": { "path": "assets/images/finale/flaxseed_oil_bottle.webp" },
+    "maple_syrup_jar": { "path": "assets/images/finale/maple_syrup_jar.webp" },
+    "hand_pointer": { "path": "assets/images/finale/hand_pointer.webp" }
   }
 }
