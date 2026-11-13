@@ -62,7 +62,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 1.5, 20.4**
     - Commit message: `Test goal line property`
 
-  - [ ] 1.7 Create `missing_part.dart` and `crossroads_ticks.dart` in `lib/game/finale/`, extend `QuestPlan`
+  - [x] 1.7 Create `missing_part.dart` and `crossroads_ticks.dart` in `lib/game/finale/`, extend `QuestPlan`
     - `MissingPart {none, herbsOnly, starOnly, neither}`, `missingPartFor`, `signsToPulse` (herbsOnly pulses `sign_wizard`, starOnly pulses `sign_yaga`, neither pulses both, none pulses nothing)
     - `crossroadsTicks(ArtifactsState)` reads `isCollected('herbal_base')` and `isCollected('magician_part')`, so a consumed part keeps its tick
     - `QuestPlan.next()` gets the extra action `hintNeedBoth`; update the existing quest plan tests that this changes

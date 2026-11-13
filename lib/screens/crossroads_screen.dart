@@ -558,6 +558,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           await _sayText('keeper_road', quest.text('need_magician'));
         case CrossroadsAction.hintNeedHerbs:
           await _sayText('keeper_road', quest.text('need_herbs'));
+        case CrossroadsAction.hintNeedBoth:
+          return; // the Keeper line comes in a later task (data not ready)
         case CrossroadsAction.startBrew:
           await _startBrew(resume: false);
         case CrossroadsAction.resumeBrew:

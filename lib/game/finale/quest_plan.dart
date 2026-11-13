@@ -7,6 +7,7 @@ enum CrossroadsAction {
   none,
   hintNeedMagician,
   hintNeedHerbs,
+  hintNeedBoth,
   startBrew,
   resumeBrew,
   startGive,
@@ -41,6 +42,10 @@ class QuestPlan {
     // Two needs: the first is the herbs, the second the Magician's part.
     if (have.first && !have.last) return CrossroadsAction.hintNeedMagician;
     if (!have.first && have.last) return CrossroadsAction.hintNeedHerbs;
+    // Neither part held: before the brew the Keeper says what is missing.
+    if (!have.first && !have.last && phase.index < FinalePhase.brewStarted.index) {
+      return CrossroadsAction.hintNeedBoth;
+    }
     return CrossroadsAction.none;
   }
 }

@@ -273,7 +273,8 @@ void main() {
     }
 
     test('answers for herbs only, part only, both, elixir, finished', () {
-      expect(plan([], FinalePhase.none), CrossroadsAction.none);
+      expect(plan([], FinalePhase.none), CrossroadsAction.hintNeedBoth);
+      expect(plan([], FinalePhase.warm), CrossroadsAction.none);
       expect(plan(['herbal_base'], FinalePhase.none),
           CrossroadsAction.hintNeedMagician);
       expect(plan(['magician_part'], FinalePhase.labDone),
