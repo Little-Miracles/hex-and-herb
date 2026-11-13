@@ -203,7 +203,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
   - Run `flutter analyze` only. Ask the user if questions arise.
 
 - [ ] 5. Shared widgets in `lib/widgets/play/`
-  - [ ] 5.1 Create `GoalLineBar` and `PlayHud` (`goal_line_bar.dart`, `play_hud.dart`)
+  - [x] 5.1 Create `GoalLineBar` and `PlayHud` (`goal_line_bar.dart`, `play_hud.dart`)
     - `GoalLineBar` sits at `safeTop + TopBar.barHeight` (0 to 8 px gap), translated `Text`, one sentence, at most 2 lines on aspect ratio below 0.65, drawn above `BubbleStage` and below `TopBar`; `AnimatedSwitcher` of 250 ms on text change; uses `GoalLineResolver`
     - Split the text on the `☐` glyph and paint a box for each (crossroads ticks) while the sentence stays whole for the translator
     - `PlayHud` stacks the goal line, a gap of at least 4 px, then an optional strip child, with 0 overlap

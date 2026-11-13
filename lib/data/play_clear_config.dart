@@ -16,6 +16,8 @@ class PlayClearConfig {
     this.doneGapMaxMs = 2000,
     this.handHideMs = 250,
     this.goalGapPx = 4,
+    this.goalTopGapPx = 2,
+    this.goalSwitchMs = 250,
     this.goalMaxLinesPhone = 2,
     this.signPulseMaxMs = 10000,
     this.texts = const {},
@@ -27,7 +29,8 @@ class PlayClearConfig {
   static PlayClearConfig? lastGood;
 
   final int idleMs, pulsePeriodMs, pulseFadeMs, doneGapMaxMs, handHideMs;
-  final double goalGapPx;
+  final double goalGapPx, goalTopGapPx;
+  final int goalSwitchMs;
   final int goalMaxLinesPhone, signPulseMaxMs;
   final Map<String, String> texts;
 
@@ -44,6 +47,8 @@ class PlayClearConfig {
       doneGapMaxMs: _i(pulse['doneGapMaxMs'], 2000),
       handHideMs: _i(_m(j['hand'])['hideMs'], 250),
       goalGapPx: _i(_m(j['goalLine'])['gapPx'], 4).toDouble(),
+      goalTopGapPx: _i(_m(j['goalLine'])['topGapPx'], 2).toDouble(),
+      goalSwitchMs: _i(_m(j['goalLine'])['switchMs'], 250),
       goalMaxLinesPhone: _i(_m(j['goalLine'])['maxLinesPhone'], 2),
       signPulseMaxMs: _i(j['signPulseMaxMs'], 10000),
       texts: {
