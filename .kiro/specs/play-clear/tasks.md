@@ -133,7 +133,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 9.2, 9.3, 9.6, 9.7, 9.9**
     - Commit message: `Test hunt zone property`
 
-  - [ ] 2.10 Create `LabSteps` in `lib/game/finale/lab_steps.dart`
+  - [x] 2.10 Create `LabSteps` in `lib/game/finale/lab_steps.dart`
     - `LabStepId {table, telescope, done}`, `tapItem` delegates to `LabGame.take`, `starlightCaught()` accepted only in `telescope` and only once, `exitResult` (`leftWithEssence` only at `done`), `toJson` adds `step` into the existing lab map, `restore` never throws
     - `table` moves to `telescope` exactly when `game.allFound` is true
     - Commit message: `Add LabSteps state machine`
