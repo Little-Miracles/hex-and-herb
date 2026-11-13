@@ -103,7 +103,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - **Validates: Requirements 6.2, 6.3, 6.4, 6.9, 16.5, 16.6, 16.7**
     - Commit message: `Test hut save property`
 
-  - [ ] 2.5 Write property test for decoy cost and herb pay in `test/game/hut_steps_prop_test.dart`
+  - [x] 2.5 Write property test for decoy cost and herb pay in `test/game/hut_steps_prop_test.dart`
     - **Property 4: A decoy bundle costs at most one point and herbs pay once**
     - Any starting score; at most 1 point per decoy, at most 4 in total, score never below 0, each right bundle pays exactly 5 once, repeated decoy tap gives `decoyAgain`
     - **Validates: Requirements 12.3, 12.5, 13.6, 13.7, 13.8, 13.10, 26.3**

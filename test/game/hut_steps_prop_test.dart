@@ -182,4 +182,69 @@ void main() {
       ..restore('garbage', baseTaskDone: true);
     expect(c.step, HutStep.herbHunt);
   });
+
+  // Feature: play-clear, Property 4: A decoy bundle costs at most one point and
+  // herbs pay once
+  // **Validates: Requirements 12.3, 12.5, 13.6, 13.7, 13.8, 13.10, 26.3**
+  propTest('decoys cost at most 1 each, herbs pay 5 once, never below 0',
+      (random) {
+    final gen = Gen(random);
+    final start = gen.intInRange(0, 30);
+    final ledger = MemoryKitchenLedger(start);
+    final steps = HutSteps(cfg, ledger);
+    final decoyIds = cfg.zones.where((z) => !z.right).map((z) => z.id).toSet();
+    final decoyTapped = <String>{};
+    final rightTapped = <String>{};
+    final count = gen.intInRange(1, 60);
+    for (var i = 0; i < count; i++) {
+      final id = gen.pick(zoneIds);
+      final before = ledger.score;
+      final huntOpen = rightTapped.length < 3;
+      final result = steps.tapBundle(id);
+      expect(ledger.score, greaterThanOrEqualTo(0));
+      if (!huntOpen) {
+        // The hunt is over: bundle taps are ignored.
+        expect(result, BundleTap.ignored);
+        expect(ledger.score, before);
+      } else if (decoyIds.contains(id)) {
+        expect(result,
+            decoyTapped.contains(id) ? BundleTap.decoyAgain : BundleTap.decoyFirst);
+        if (decoyTapped.contains(id)) expect(ledger.score, before);
+        decoyTapped.add(id);
+        expect(before - ledger.score, inInclusiveRange(0, 1));
+      } else if (rightTapped.contains(id)) {
+        expect(ledger.score, before);
+        expect(result, isNot(BundleTap.found));
+      } else {
+        expect(result, BundleTap.found);
+        expect(ledger.score - before, 5);
+        rightTapped.add(id);
+      }
+    }
+    final lost = ledger.events.where((e) => e.points < 0).toList();
+    expect(lost.length, lessThanOrEqualTo(4));
+    for (final e in lost) {
+      expect(e.points, inInclusiveRange(-1, 0));
+    }
+    expect(ledger.events.where((e) => e.points == 5).length, rightTapped.length);
+  }, iterations: 200);
+
+  test('done rewards are paid once', () {
+    final ledger = MemoryKitchenLedger();
+    final steps = HutSteps(cfg, ledger);
+    steps.payDoneRewards();
+    expect(ledger.events, isEmpty);
+    for (final id in rightIds) {
+      steps.tapBundle(id);
+    }
+    for (var i = 0; i < cfg.grindSteps; i++) {
+      steps.grind();
+    }
+    expect(steps.step, HutStep.done);
+    final score = ledger.score;
+    steps.payDoneRewards();
+    steps.payDoneRewards();
+    expect(ledger.score - score, 15 + 20);
+    expect(ledger.events.where((e) => e.id == 'yaga_base').length, 1);
+  });
 }
