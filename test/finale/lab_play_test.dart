@@ -23,10 +23,12 @@ import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_view.dart';
 import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/pulse_glow.dart';
+import 'package:hex_and_herb/widgets/story_bubble.dart';
 import 'package:hex_and_herb/widgets/top_bar.dart';
 
 import '../helpers/kitchen_rig.dart';
 import '../helpers/wizard_rig.dart';
+import '../helpers/z_order.dart';
 
 const Size _laptop = Size(1280, 800);
 const Size _phone = Size(390, 844);
@@ -117,6 +119,22 @@ void main() {
         await leaveWizard(tester);
       });
     }
+  }
+
+  for (final size in [_laptop, _phone]) {
+    testWidgets('the goal line is above an open bubble, ${size.width.toInt()} wide',
+        (tester) async {
+      final rig = await makeWizardRig(tester, size);
+      await tester.pumpWidget(wizardApp(_lab(rig, cfg, _At.table), rig));
+      await tapThroughUntil(tester, () => _goal().evaluate().isNotEmpty);
+      // The Wizard asks for the three things as the goal line shows.
+      await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 6000,
+          step: 50);
+      expect(bubbleEntries(tester), isNotEmpty);
+      expect(paintsAbove(_goal(), find.byType(BubbleStage)), isTrue);
+      expect(paintsAbove(find.byType(TopBar), _goal()), isTrue);
+      await leaveWizard(tester);
+    });
   }
 
   group('LabExit by step', () {

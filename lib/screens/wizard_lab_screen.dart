@@ -724,8 +724,6 @@ class _WizardLabScreenState extends State<WizardLabScreen>
           if (cfg != null) _hint(cfg),
           if (started && _tableOpen && steps != null && lab != null)
             Positioned.fill(child: _table(lab, steps)),
-          if (started && _goalOn && steps != null && lab != null)
-            _hud(lab, steps),
           for (final f in _flights)
             FlyToBook(
               key: ValueKey('lab_flight_${f.id}'),
@@ -737,6 +735,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               child: f.child,
             ),
           if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
+          // The goal line sits above the bubbles, under the top bar.
+          if (started && _goalOn && steps != null && lab != null)
+            _hud(lab, steps),
           if (_viewOpen && _telescope != null && _lab != null)
             TelescopeView(
               key: const Key('telescope_view'),

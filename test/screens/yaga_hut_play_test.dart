@@ -22,6 +22,8 @@ import 'package:hex_and_herb/screens/yaga_hut_screen.dart';
 import 'package:hex_and_herb/widgets/book_overlay.dart';
 import 'package:hex_and_herb/widgets/fly_to_book.dart';
 import 'package:hex_and_herb/widgets/play/cat_eyes.dart';
+import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
+import 'package:hex_and_herb/widgets/top_bar.dart';
 import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
 import 'package:hex_and_herb/widgets/exit_question.dart';
@@ -33,6 +35,7 @@ import '../helpers/kitchen_rig.dart';
 import '../helpers/quiet_fonts.dart';
 import '../helpers/road_rig.dart';
 import '../helpers/wizard_rig.dart' show allText, bubbleEntries;
+import '../helpers/z_order.dart';
 
 const Size _laptop = Size(1280, 800);
 const Size _phone = Size(390, 844);
@@ -220,6 +223,22 @@ void main() {
       }
     }
   });
+
+  for (final size in [_laptop, _phone]) {
+    testWidgets('the goal line is above an open bubble, under the top bar '
+        '(${size.width.toInt()}x${size.height.toInt()})', (tester) async {
+      await quietFonts(() async {
+        await _pumpHut(tester, size, prepare: _toMortar);
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(_talk(tester), isNotEmpty, reason: 'a bubble is open');
+        expect(paintsAbove(find.byType(GoalLineBar), find.byType(BubbleStage)),
+            isTrue);
+        expect(paintsAbove(find.byType(TopBar), find.byType(GoalLineBar)),
+            isTrue);
+        await _leave(tester);
+      });
+    });
+  }
 
   group('first entry', () {
     testWidgets('bubble, then the Herbarium, then the hunt starts once',

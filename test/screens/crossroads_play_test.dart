@@ -19,9 +19,12 @@ import 'package:hex_and_herb/widgets/finale/brew_layer.dart';
 import 'package:hex_and_herb/widgets/finale/give_layer.dart';
 import 'package:hex_and_herb/widgets/finale/stir_pad.dart';
 import 'package:hex_and_herb/widgets/play/hand_pointer.dart';
+import 'package:hex_and_herb/widgets/story_bubble.dart';
+import 'package:hex_and_herb/widgets/top_bar.dart';
 
 import '../helpers/quiet_fonts.dart';
 import '../helpers/wizard_rig.dart';
+import '../helpers/z_order.dart';
 
 const Size _laptop = Size(1280, 800);
 const Size _phone = Size(390, 844);
@@ -228,6 +231,15 @@ void main() {
       expect(_goalText(tester),
           quest.text('goal_ticks').replaceAll('\u2610', ''));
       expect(_filledTicks(), 2);
+      await leaveWizard(tester);
+    });
+
+    testQ('the goal line is above an open bubble', (tester) async {
+      final w = await _world(tester, carried: ['herbal_base']);
+      await _pumpGoal(tester, w);
+      await _nextBubble(tester);
+      expect(paintsAbove(_goal, find.byType(BubbleStage)), isTrue);
+      expect(paintsAbove(find.byType(TopBar), _goal), isTrue);
       await leaveWizard(tester);
     });
 

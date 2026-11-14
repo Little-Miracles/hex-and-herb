@@ -841,7 +841,6 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                   size: MortarPanel.mortarRect(size).width * 0.3,
                   grounded: false),
             ),
-          if (cfg != null && kitchenOn) _hud(kc, steps, cfg),
           for (final f in _flights)
             FlyToBook(
               key: ValueKey('flight_${f.id}'),
@@ -885,6 +884,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                           ),
                       ],
                     )),
+          // The goal line sits above the bubbles, under the top bar.
+          if (cfg != null && kitchenOn) _hud(kc, steps, cfg),
           if (kitchenOn && _askExit)
             ExitQuestion(
               question: kc.text('exit_question'),
