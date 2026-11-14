@@ -384,7 +384,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Test crossroads play flow`
     - _Requirements: 22.1, 22.2, 22.3, 22.6, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.10, 26.6, 26.8, 26.9_
 
-- [ ] 12. Screenshots, build log and final checks
+- [x] 12. Screenshots, build log and final checks
   - [x] 12.1 Write the screenshot script and produce 22 screenshots
     - A test-driven script (existing `test/helpers/paint_probe.dart` pattern) writes PNGs to `build/play_clear_shots/` for these 11 views at 1280x800 and 390x844: Hut on entry, herb hunt with green Cat_Eyes, mortar, Hut done, Herbarium page, Table panel, telescope, Laboratory done, Crossroads with no part, Crossroads with one part, Crossroads at the brew start (22 files)
     - Check each shot: goal line fully inside the screen, next tappable thing fully visible and not covered; `build/` stays git-ignored, so the PNGs are not committed
@@ -397,8 +397,8 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - Commit message: `Update build log for play-clear`
     - _Requirements: 26.13, 20.6_
 
-- [ ] 13. Final checks
-  - [ ] 13.1 Run the full test suite once and `flutter analyze`
+- [x] 13. Final checks
+  - [x] 13.1 Run the full test suite once and `flutter analyze`
     - `flutter test` (all tests, 0 failures) and `flutter analyze` (0 errors); fix any failure in the file that caused it and re-run only that file until it passes, then run the full suite one last time
     - Confirm no `build/` folder, secrets or Cyrillic characters are staged; do not push
     - Commit only if fixes were needed. Commit message: `Fix play clear final checks`
