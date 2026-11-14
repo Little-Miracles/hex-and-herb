@@ -54,11 +54,12 @@ void main() {
         HerbCutoutPainter(
             image: image, source: const Rect.fromLTWH(50, 0, 50, 50)),
         const Size(20, 20));
-    for (final p in [const Offset(5, 5), const Offset(10, 10), const Offset(15, 15)]) {
-      final i = (p.dy.toInt() * px.width + p.dx.toInt()) * 4;
-      expect(px.rgba[i], 0, reason: 'no red at $p');
-      expect(px.rgba[i + 2], 255, reason: 'blue at $p');
-    }
+    // The middle is the lightened blue half; no red from the left half.
+    final c = (10 * px.width + 10) * 4;
+    expect(px.rgba[c], lessThan(40), reason: 'no red in the middle');
+    expect(px.rgba[c + 2], 255, reason: 'blue in the middle');
+    // The edges fade softly into the paper.
+    expect(px.rgba[3], lessThan(px.rgba[c + 3]), reason: 'corner fades');
   });
 
   testWidgets('the widget takes the fitted size and shows the picture',

@@ -10,10 +10,14 @@ const List<String> kHerbariumHerbs = ['thyme', 'marjoram', 'rosemary'];
 
 // Layout of the page (fractions of the paper width). Three drawings stand in a
 // row on a wide page, and one under the other on a narrow one.
-const double _rowMinWidth = 400;
-const double _rowFrameFrac = 0.29; // each of three: at least 25 %
+const double _rowMinWidth = 300;
+const double _rowFrameFrac = 0.30; // each of three: at least 25 %
 const double _columnFrameFrac = 0.5; // one per line: at least 40 %
-const double _frameAspect = 1.3; // frame height / frame width
+const double _frameAspect = 2.2; // frame height / frame width: a tall bundle
+
+/// Which part of the page to show. The open book puts the drawings on the
+/// right page and the heading, the bottom line and the button on the left.
+enum HerbariumPart { all, herbs, caption }
 
 /// Keys for tests.
 Key herbariumFrameKey(String id) => Key('herbarium_frame_$id');
@@ -37,7 +41,11 @@ class HerbariumPage extends StatefulWidget {
     this.kitchen,
     this.backdropPath,
     this.provider,
+    this.part = HerbariumPart.all,
   });
+
+  /// The part of the page this widget shows.
+  final HerbariumPart part;
 
   /// Shows the "Find them" button and runs this when it is tapped.
   final VoidCallback? onFind;
@@ -107,6 +115,42 @@ class _HerbariumPageState extends State<HerbariumPage> {
             backdrop: _backdrop ?? '',
             provider: widget.provider,
           );
+      final bottom = <Widget>[
+        Text(
+          _text('herbarium_bottom'),
+          key: kHerbariumBottomKey,
+          textAlign: TextAlign.center,
+          style: HexColors.inkText(
+              fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
+        ),
+        if (widget.onFind != null) ...[
+          const SizedBox(height: 12),
+          Center(
+              child: _FindButton(
+                  label: _text('find_them'), onTap: widget.onFind!)),
+        ],
+      ];
+      if (widget.part == HerbariumPart.caption) {
+        return Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _text('herbarium_tab_label'),
+                  textAlign: TextAlign.center,
+                  style: HexColors.inkText(
+                      fontSize: 30, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 18),
+                ...bottom,
+              ],
+            ),
+          ),
+        );
+      }
+      final herbsOnly = widget.part == HerbariumPart.herbs;
       return SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -122,17 +166,9 @@ class _HerbariumPageState extends State<HerbariumPage> {
                 herb(id),
                 const SizedBox(height: 10),
               ],
-            const SizedBox(height: 10),
-            Text(
-              _text('herbarium_bottom'),
-              key: kHerbariumBottomKey,
-              textAlign: TextAlign.center,
-              style: HexColors.inkText(
-                  fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
-            ),
-            if (widget.onFind != null) ...[
-              const SizedBox(height: 12),
-              Center(child: _FindButton(label: _text('find_them'), onTap: widget.onFind!)),
+            if (!herbsOnly) ...[
+              const SizedBox(height: 10),
+              ...bottom,
             ],
             const SizedBox(height: 8),
           ],

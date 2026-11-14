@@ -150,7 +150,7 @@ Offset _zoneAt(WidgetTester tester, Size size, _Rig rig, String id) =>
 
 /// A picture point that is no zone and no door.
 Offset _emptyAt(WidgetTester tester, Size size, _Rig rig) =>
-    _map(tester, size, rig.kc).toScreen(const Offset(900, 150));
+    _map(tester, size, rig.kc).toScreen(const Offset(860, 260));
 
 Future<void> _tapMouse(WidgetTester tester, Offset at) async {
   final g = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -258,7 +258,7 @@ void main() {
         await tester.pump();
         await _openBookLoop(tester);
         expect(BookOverlay.isOpen, isTrue);
-        expect(find.byType(HerbariumPage), findsOneWidget);
+        expect(find.byType(HerbariumPage), findsNWidgets(2));
         expect(find.byKey(kHerbariumFindKey), findsOneWidget);
         expect(rig.steps.introSeen, isFalse);
 

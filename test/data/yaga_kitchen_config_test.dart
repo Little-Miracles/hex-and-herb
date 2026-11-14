@@ -14,7 +14,8 @@ void main() {
     final cfg = YagaKitchenConfig.fromJson(_json());
     expect(cfg.herbs.map((h) => h.id).toSet(),
         cfg.hunt.swayHerbIds.values.toSet());
-    expect(cfg.herbs.where((h) => h.drawn != null), hasLength(2));
+    // Every bundle is a painted one on the hut picture.
+    expect(cfg.herbs.where((h) => h.drawn != null), isEmpty);
   });
 
   test('a rectangle outside the picture is rejected, naming the field', () {

@@ -302,8 +302,8 @@ void main() {
     testWidgets('opens on the Herbarium tab with its ribbon', (tester) async {
       await quietFonts(() async {
         await open(tester, findThem: false, onClosed: () {});
-        expect(find.byType(HerbariumPage), findsOneWidget);
-        expect(find.text('Herbarium'), findsOneWidget);
+        expect(find.byType(HerbariumPage), findsNWidgets(2), reason: 'drawings on the right page, heading on the left');
+        expect(find.text('Herbarium'), findsNWidgets(2), reason: 'the ribbon and the heading');
         expect(find.byKey(herbariumNameKey('thyme')), findsOneWidget);
         expect(find.byKey(kHerbariumFindKey), findsNothing);
         tester.takeException();

@@ -143,22 +143,46 @@ class HerbCutoutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final dst = Offset.zero & size;
-    // The outline: the same pixels as a dark, blurred shape just behind.
-    canvas.drawImageRect(
-      image,
-      source,
-      dst.inflate(1.5),
-      Paint()
-        ..colorFilter =
-            const ColorFilter.mode(Color(0xCC1B1208), BlendMode.srcIn)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-    );
+    // The hut is dark; on the book paper the bundle is lightened so its
+    // leaves read, and the dark wall around it fades softly into the paper.
+    canvas.saveLayer(dst, Paint());
     canvas.drawImageRect(
       image,
       source,
       dst,
-      Paint()..filterQuality = FilterQuality.low,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = const ColorFilter.matrix(<double>[
+          1.55, 0, 0, 0, 18, //
+          0, 1.55, 0, 0, 18, //
+          0, 0, 1.45, 0, 12, //
+          0, 0, 0, 1, 0,
+        ]),
     );
+    final fade = Paint()..blendMode = BlendMode.dstIn;
+    // An oval gradient stretched to the tall bundle.
+    canvas.save();
+    canvas.translate(dst.center.dx, dst.center.dy);
+    canvas.scale(1, dst.height / dst.width);
+    canvas.translate(-dst.center.dx, -dst.center.dy);
+    canvas.drawRect(
+        Rect.fromCenter(
+            center: dst.center,
+            width: dst.width * 2,
+            height: dst.width * 2),
+        fade
+          ..shader = const RadialGradient(
+            radius: 0.5,
+            colors: [
+              Color(0xFFFFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0x00FFFFFF)
+            ],
+            stops: [0, 0.55, 1],
+          ).createShader(Rect.fromCenter(
+              center: dst.center, width: dst.width, height: dst.width)));
+    canvas.restore();
+    canvas.restore();
   }
 
   @override

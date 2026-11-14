@@ -15,9 +15,11 @@ void main() {
     expect(File('assets/audio/academy_chimes.mp3').existsSync(), isTrue);
   });
 
-  test('the missing files are not created by the app', () {
-    expect(File('assets/audio/purr.mp3').existsSync(), isFalse);
-    expect(File('assets/audio/grind.mp3').existsSync(), isFalse);
+  test('purr and grind are made in code and stay small', () {
+    for (final f in ['assets/audio/purr.mp3', 'assets/audio/grind.mp3']) {
+      expect(File(f).existsSync(), isTrue, reason: f);
+      expect(File(f).lengthSync(), lessThan(50 * 1024), reason: f);
+    }
   });
 
   test('with the sound off nothing plays and nothing throws', () async {
@@ -36,9 +38,9 @@ void main() {
       () async {
     AudioService.instance.allowPlayback();
     final on = AudioState();
-    expect(await AudioService.instance.playEffect(AudioService.purrSound, on),
-        isFalse);
-    expect(await AudioService.instance.playEffect(AudioService.grindSound, on),
+    expect(
+        await AudioService.instance
+            .playEffect('assets/audio/not_there.mp3', on),
         isFalse);
   });
 }

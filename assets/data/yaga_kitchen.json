@@ -8,11 +8,11 @@
  "herbs": [
   { "id": "h1", "rect": [640, 95, 682, 195] },
   { "id": "h2", "rect": [682, 95, 722, 205] },
-  { "id": "h3", "rect": [720, 105, 748, 190] },
+  { "id": "h3", "rect": [885, 80, 916, 162] },
   { "id": "h4", "rect": [745, 95, 797, 195] },
   { "id": "h5", "rect": [798, 105, 838, 205] },
-  { "id": "h14", "rect": [1005, 55, 1040, 125], "drawn": "dill" },
-  { "id": "h18", "rect": [1042, 60, 1076, 130], "drawn": "hop_cones" }
+  { "id": "h14", "rect": [916, 80, 947, 172] },
+  { "id": "h18", "rect": [950, 88, 1000, 172] }
  ],
  "spider": {
   "rect": [
@@ -70,11 +70,11 @@
   "zones": [
    { "id": "thyme", "right": true, "rect": [640, 95, 681, 195] },
    { "id": "wormwood", "right": false, "rect": [683, 95, 719, 205] },
-   { "id": "rosemary", "right": true, "rect": [721, 105, 744, 190] },
+   { "id": "rosemary", "right": true, "rect": [886, 80, 915, 162] },
    { "id": "garlic", "right": false, "rect": [746, 95, 796, 195] },
    { "id": "marjoram", "right": true, "rect": [798, 105, 838, 205] },
-   { "id": "dill", "right": false, "rect": [1005, 55, 1040, 125] },
-   { "id": "hops", "right": false, "rect": [1042, 60, 1076, 130] }
+   { "id": "dill", "right": false, "rect": [917, 80, 946, 172] },
+   { "id": "hops", "right": false, "rect": [951, 88, 999, 172] }
   ],
   "swayHerbIds": {
    "thyme": "h1",

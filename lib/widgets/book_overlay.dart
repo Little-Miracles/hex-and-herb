@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 
 import 'dart:async';
 
@@ -400,6 +401,21 @@ class _OpenBook extends StatelessWidget {
               ),
             ),
 
+            // ── Herbarium: the heading and the button on the left page ────
+            if (activeTab == BookTab.herbarium)
+              Positioned.fromRect(
+                rect: Rect.fromLTRB(
+                  math.max(g.leftPageX, 0) + w * 0.05,
+                  rightPage.top,
+                  g.spineX - w * 0.05,
+                  rightPage.bottom,
+                ),
+                child: HerbariumPage(
+                  part: HerbariumPart.caption,
+                  onFind: findThem ? onClose : null,
+                ),
+              ),
+
             // ── Ribbon tabs hanging from the top of the right page ────────
             // Laid out in a Row so each tab grows to fit its label; a very long
             // label shrinks its font inside the tab (Bugfix 2.11).
@@ -506,7 +522,7 @@ class _RightPage extends StatelessWidget {
       return const ArtifactsPage();
     }
     if (activeTab == BookTab.herbarium) {
-      return HerbariumPage(onFind: findThem ? onFind : null);
+      return const HerbariumPage(part: HerbariumPart.herbs);
     }
 
     final texts = AcademyTexts.instance;

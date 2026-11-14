@@ -577,10 +577,13 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
   Future<void> _onDoorTap() async {
     final cfg = _cfg;
     if (!_go || cfg == null || _stage == RoadStage.leaving) return;
-    setState(() {
-      _stage = RoadStage.leaving;
-      _leaveOpacity = 1;
-    });
+    setState(() => _stage = RoadStage.leaving);
+    // A line still on screen is read to its end before the hut swallows the
+    // apprentice; the door was tapped, so nothing else starts meanwhile.
+    final speaking = [for (final b in _bubbles) b.done.future];
+    if (speaking.isNotEmpty) await Future.wait(speaking);
+    if (!_go) return;
+    setState(() => _leaveOpacity = 1);
     _play('creak');
     await _wait(cfg.hut.openFadeMs);
     if (!_go) return;
