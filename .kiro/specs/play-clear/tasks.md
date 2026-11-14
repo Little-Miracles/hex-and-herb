@@ -27,7 +27,7 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
 
 ## Tasks
 
-- [ ] 1. Shared pure logic
+- [x] 1. Shared pure logic
   - [x] 1.1 Create `IdleHint` in `lib/game/idle_hint.dart`
     - `IdleHint({idleMs = 6000})` with `input(nowMs)`, `setActive(on, nowMs)`, `at(nowMs)` returning `{showPointer, speakNow}`; time is injected, no timers
     - `speakNow` is true once per idle period; a helper-bubble-open flag from the caller suppresses the spoken line without consuming it twice
