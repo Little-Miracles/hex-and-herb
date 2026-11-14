@@ -385,14 +385,14 @@ The plan goes bottom-up so every task is a finished unit that compiles and ends 
     - _Requirements: 22.1, 22.2, 22.3, 22.6, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.10, 26.6, 26.8, 26.9_
 
 - [ ] 12. Screenshots, build log and final checks
-  - [ ] 12.1 Write the screenshot script and produce 22 screenshots
+  - [x] 12.1 Write the screenshot script and produce 22 screenshots
     - A test-driven script (existing `test/helpers/paint_probe.dart` pattern) writes PNGs to `build/play_clear_shots/` for these 11 views at 1280x800 and 390x844: Hut on entry, herb hunt with green Cat_Eyes, mortar, Hut done, Herbarium page, Table panel, telescope, Laboratory done, Crossroads with no part, Crossroads with one part, Crossroads at the brew start (22 files)
     - Check each shot: goal line fully inside the screen, next tappable thing fully visible and not covered; `build/` stays git-ignored, so the PNGs are not committed
     - If a view or size cannot be produced, list it in the task notes and keep the others; also list every picture slot that still shows a code drawing or placeholder so the author can supply art
     - Commit the script only. Commit message: `Add play clear screenshot script`
     - _Requirements: 25.1, 25.4, 26.11, 26.12, 26.15_
 
-  - [ ] 12.2 Update `devpost/build-log.md`
+  - [x] 12.2 Update `devpost/build-log.md`
     - Add an English entry for play-clear: what changed in the hut, laboratory and crossroads, the tests added (properties 1 to 12, widget and data tests) and the screenshots produced, with the missing-art and `TODO: text from author` lists; no Russian text
     - Commit message: `Update build log for play-clear`
     - _Requirements: 26.13, 20.6_
