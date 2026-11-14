@@ -14,8 +14,8 @@ import 'tr_text.dart';
 /// text.
 ///
 /// While the Academy asks the player to gather things ([ArtifactsState.gatherMode])
-/// the gather line is shown and the satchel card carries a green check or a red
-/// cross with a hint; tapping it opens the Academy storeroom, where the player
+/// the gather line is shown and the satchel card carries an invitation to pack
+/// it, then a green check once everything needed is in; tapping it opens the Academy storeroom, where the player
 /// packs the satchel.
 class ArtifactsPage extends StatefulWidget {
   const ArtifactsPage({super.key});
@@ -26,9 +26,12 @@ class ArtifactsPage extends StatefulWidget {
 
 class _ArtifactsPageState extends State<ArtifactsPage> {
   static const String _spellAction = 'spell_text';
+  static const String _scroll2Action = 'scroll_2_text';
 
   String? _containerId; // an open container, or null for the card list
-  bool _spellOpen = false;
+  /// The scroll being read on the page ('crossroads_spell', 'scroll_2'),
+  /// or null.
+  String? _openScroll;
 
   @override
   void initState() {
@@ -54,7 +57,7 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
     final satchel = ArtifactsState.instance;
     if (!satchel.loaded) return const SizedBox.shrink();
 
-    if (_spellOpen) return _spellText();
+    if (_openScroll != null) return _spellText(_openScroll!);
     final open =
         _containerId == null ? null : satchel.containerById(_containerId!);
     if (open != null) return _containerView(open, satchel);
@@ -87,10 +90,15 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                     image: c.image,
                     imageSize: 80,
                     width: 124,
-                    badge: satchel.gatherMode && storeroom.loaded
-                        ? SatchelBadge(ok: storeroom.isCorrect)
+                    // No red cross: only the green check once it is packed.
+                    badge: satchel.gatherMode &&
+                            storeroom.loaded &&
+                            storeroom.isCorrect
+                        ? const SatchelBadge(ok: true)
                         : null,
-                    note: satchel.gatherMode && storeroom.loaded && !storeroom.isCorrect
+                    note: satchel.gatherMode &&
+                            storeroom.loaded &&
+                            !storeroom.isCorrect
                         ? storeroom.hint
                         : null,
                     onTap: satchel.gatherMode
@@ -105,7 +113,8 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                       imageSize: 120,
                       width: 164,
                       onTap: b.action == _spellAction
-                          ? () => setState(() => _spellOpen = true)
+                          ? () =>
+                              setState(() => _openScroll = 'crossroads_spell')
                           : null,
                     ),
               ],
@@ -137,7 +146,8 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
               Expanded(
                 child: Text(
                   container.label,
-                  style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                  style: HexColors.inkText(
+                      fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
             ]),
@@ -153,8 +163,9 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                     imageSize: 64,
                     width: 104,
                     check: satchel.gatherMode,
-                    onTap: item.action == _spellAction
-                        ? () => setState(() => _spellOpen = true)
+                    onTap: item.action == _spellAction ||
+                            item.action == _scroll2Action
+                        ? () => setState(() => _openScroll = item.id)
                         : null,
                   ),
               ],
@@ -218,7 +229,8 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                   Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: HexColors.inkText(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: HexColors.inkText(
+                        fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   if (note != null) ...[
                     const SizedBox(height: 4),
@@ -228,7 +240,7 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                       style: HexColors.inkText(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF8E1B1B)),
+                          color: const Color(0xFF6B4A2B)),
                     ),
                   ],
                 ],
@@ -242,8 +254,10 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
 
   // ── The spell text ──────────────────────────────────────────────────────
 
-  Widget _spellText() {
+  Widget _spellText(String itemId) {
     final story = StoryData.instance;
+    final text =
+        story.scrollText(itemId) ?? (story.spellHeading, story.spellLines);
     return ClipRect(
       child: SingleChildScrollView(
         child: Column(
@@ -256,20 +270,21 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                 child: IconButton(
                   padding: EdgeInsets.zero,
                   icon: const Icon(Icons.arrow_back, color: HexColors.ink),
-                  onPressed: () => setState(() => _spellOpen = false),
+                  onPressed: () => setState(() => _openScroll = null),
                 ),
               ),
               Expanded(
                 child: Text(
-                  story.spellHeading,
-                  style: HexColors.inkText(fontSize: 22, fontWeight: FontWeight.w800),
+                  text.$1,
+                  style: HexColors.inkText(
+                      fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
             ]),
             const SizedBox(height: 6),
             // The spell stays in English; a small grey translation shows under
             // each line in other languages.
-            for (final line in story.spellLines)
+            for (final line in text.$2)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: SpellLineText(

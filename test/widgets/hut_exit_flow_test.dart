@@ -36,12 +36,18 @@ Future<void> _tapSign(WidgetTester tester, bool wizard) async {
 
 Future<void> _leaveHutThroughDoor(WidgetTester tester, HutSteps steps,
     YagaKitchenConfig kc) async {
-  // Look at the left of the room, where the door is.
-  await tester.dragFrom(const Offset(300, 400), const Offset(700, 0));
-  await pumpFor(tester, 300);
-  final image = tester.widget<Image>(find.byKey(const Key('hut_picture')));
-  final map = PictureMap(
-      _laptop, image.alignment.resolve(TextDirection.ltr), kc.picture);
+  // Look at the left of the room, where the door is: drag until the door
+  // is on the screen (as many drags as a player would need).
+  late PictureMap map;
+  for (var i = 0; i < 4; i++) {
+    // Start low in the room, away from the speech bubbles.
+    await tester.dragFrom(const Offset(200, 740), const Offset(700, 0));
+    await pumpFor(tester, 300);
+    final image = tester.widget<Image>(find.byKey(const Key('hut_picture')));
+    map = PictureMap(
+        _laptop, image.alignment.resolve(TextDirection.ltr), kc.picture);
+    if (map.toScreen(kc.door.center).dx > 20) break;
+  }
   await tester.tapAt(map.toScreen(kc.door.center));
   await pumpFor(tester, 300);
   expect(find.byKey(ExitQuestion.questionKey), findsOneWidget);

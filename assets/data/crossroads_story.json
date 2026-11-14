@@ -1,6 +1,15 @@
 {
   "dialogue": {
-    "player_arrival": "Phew… I made it. Now the spell — I must not forget the words!",
+    "player_arrival": "Phew… I made it! The old signpost, the stump — this is the magic crossroads.",
+    "player_dark": "But it's so dark here… I can hardly see a thing.",
+    "goal_satchel": "It's too dark. What did you bring to light the way?",
+    "satchel_idle": "Maybe something in my satchel could help…",
+    "satchel_title": "What will light the crossroads?",
+    "satchel_wrong": "that won't light the crossroads.",
+    "spell_hint": "Where is the Crossroads Spell written? Open your satchel and look!",
+    "spell_satchel_title": "Where is the spell written?",
+    "spell_satchel_wrong": "the spell isn't written there.",
+    "spell_satchel_scroll_2": "Scroll II holds the charms for Baba Yaga and the Magician — not the Crossroads Spell.",
     "dragon_noticed": "Well, well! Look who wandered into our card game past midnight.",
     "keeper_noticed": "Traveller, you have disturbed us. What do you want from us?",
     "player_apprentice_1": "Forgive me! I am an apprentice of the Hex & Herb Academy.",
@@ -37,6 +46,15 @@
     "after_window": 600,
     "after_focus": 400,
     "after_fly": 500
+  },
+  "scroll_2": {
+    "heading": "Scroll II",
+    "lines": [
+      "For Baba Yaga's hut:",
+      "Little hut, little hut, turn your face to me and your back to the forest!",
+      "For the Magician's tower:",
+      "Moon and stars, light the way — a friend has come to stay!"
+    ]
   },
   "spell": {
     "heading": "The Crossroads Spell",

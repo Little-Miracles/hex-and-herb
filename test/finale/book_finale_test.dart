@@ -110,6 +110,8 @@ void main() {
       await tester.runAsync(() async {
         await JournalState.instance.reset();
         await JournalState.instance.load();
+        // The task is taken (the recipe shows) but not done yet.
+        JournalState.instance.open('guest_vodyanoy');
       });
       await openBook(tester, finale: true, onClosed: () {});
       expect(find.byType(RecipesTab), findsOneWidget);

@@ -18,11 +18,18 @@ final List<String> kTableclothFrames =
 final List<String> kYagaFlyFrames =
     numberedFrames(kCrossroadsDir, 'yaga_fly', 42);
 final List<String> kPartyFrames = numberedFrames(kIntroDir, 'party', 30);
+
 /// Frame rate of the party (jump up and wave) animation in the intro.
 const double kPartyFps = 6;
 final List<String> kGhostFrames = numberedFrames(kIntroDir, 'ghost_fly', 30);
 const String kHandsBook = '$kCrossroadsDir/hands_book.webp';
 const String kHandsCandle = '$kCrossroadsDir/hands_candle.webp';
+
+/// Sleeve continuations drawn under the hands pictures (the sleeves end at
+/// the picture's bottom edge; on phones the hands are lifted, and the book
+/// tilts as it falls, so the cut would show).
+const String kHandsBookSleeves = '$kCrossroadsDir/hands_book_sleeves.webp';
+const String kHandsCandleSleeves = '$kCrossroadsDir/hands_candle_sleeves.webp';
 
 /// Decodes [paths] into the image cache a few at a time (kind to old laptops).
 /// Missing files are skipped silently.

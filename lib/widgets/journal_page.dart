@@ -37,20 +37,6 @@ class JournalPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  Text(
-                    journal.scoreLabel,
-                    style: HexColors.inkText(
-                        fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(width: 10),
-                  w.Text(
-                    '${journal.score}',
-                    style: HexColors.inkText(
-                        fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                ]),
-                const SizedBox(height: 8),
                 Text(
                   greeting,
                   style: HexColors.inkText(
@@ -60,18 +46,35 @@ class JournalPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (final e in journal.entries) _EntryRow(entry: e),
+                for (final e in journal.entries)
+                  if (!e.done && !e.penalty)
+                    _OpenTaskRow(
+                        key: ValueKey('open_task_${e.def.id}'),
+                        child: _EntryRow(entry: e))
+                  else
+                    _EntryRow(entry: e),
                 if (recipe != null && store.isKnown(_kRecipeId)) ...[
                   const SizedBox(height: 8),
                   RecipeSection(recipe: recipe, store: store),
                 ],
                 const SizedBox(height: 12),
-                // The total again as the last row, for the printed page too.
+                // The total for the whole night: only here, at the bottom,
+                // set apart by a line, so it never reads as the reward of
+                // the task above it (14 Nov).
+                Container(
+                  height: 1.5,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  color: const Color(0x886B4A2B),
+                ),
                 Row(key: scoreRowKey, children: [
-                  Text(
-                    '${journal.scoreLabel}:',
-                    style: HexColors.inkText(
-                        fontSize: 22, fontWeight: FontWeight.w800),
+                  // The longer label wraps on a narrow page instead of
+                  // pushing the number off it.
+                  Flexible(
+                    child: Text(
+                      '${journal.scoreLabel}:',
+                      style: HexColors.inkText(
+                          fontSize: 22, fontWeight: FontWeight.w800),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   w.Text(
@@ -158,6 +161,87 @@ class _EntryRow extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// An open task stands out from the plain journal text: it floats in a
+/// second after the page opens (the eye reads the page first), in a soft
+/// gold frame that glows three times and then stays lit (14 Nov).
+class _OpenTaskRow extends StatefulWidget {
+  const _OpenTaskRow({super.key, required this.child});
+
+  final Widget child;
+
+  /// The pause before the task floats in.
+  static const Duration delay = Duration(seconds: 1);
+
+  @override
+  State<_OpenTaskRow> createState() => _OpenTaskRowState();
+}
+
+class _OpenTaskRowState extends State<_OpenTaskRow>
+    with SingleTickerProviderStateMixin {
+  // 0.0–1.0 of the whole show: the pause, the float-in, three glows.
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 4600));
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const total = 4600.0;
+    final delay = _OpenTaskRow.delay.inMilliseconds / total;
+    const inLen = 600 / total;
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _c.value;
+        final appear = Curves.easeOutCubic
+            .transform(((t - delay) / inLen).clamp(0.0, 1.0));
+        // Three glows after the float-in, then a steady soft light.
+        final glowT =
+            ((t - delay - inLen) / (1 - delay - inLen)).clamp(0.0, 1.0);
+        final pulse =
+            glowT >= 1 ? 0.0 : (1 - (2 * ((glowT * 3) % 1) - 1).abs());
+        final glow = 0.25 + 0.75 * pulse;
+        return Opacity(
+          opacity: appear,
+          child: Transform.translate(
+            offset: Offset(0, 14 * (1 - appear)),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              decoration: BoxDecoration(
+                color: const Color(0x33E8B04A),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color:
+                        const Color(0xFFB8862E).withOpacity(0.5 + 0.5 * glow),
+                    width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFF2C14E).withOpacity(0.55 * glow),
+                    blurRadius: 6 + 12 * glow,
+                  ),
+                ],
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -10,6 +10,7 @@ import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/language_state.dart';
 import '../game/artifacts_state.dart';
+import '../game/journal_state.dart';
 import '../game/storeroom_state.dart';
 import '../main.dart';
 import '../services/translation_service.dart';
@@ -17,7 +18,6 @@ import '../theme.dart';
 import '../widgets/bevel_button.dart';
 import '../widgets/book_button.dart';
 import '../widgets/book_fly_animation.dart';
-import '../widgets/book_overlay.dart';
 import '../widgets/frame_animation.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
@@ -217,6 +217,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   void initState() {
     super.initState();
     StoreroomState.instance.addListener(_onSatchelChanged);
+    StoreroomState.instance.goRequest.addListener(_onReadyToGo);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
   }
 
@@ -239,6 +240,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
   @override
   void dispose() {
     StoreroomState.instance.removeListener(_onSatchelChanged);
+    StoreroomState.instance.goRequest.removeListener(_onReadyToGo);
     if (_revisionListener != null) {
       TranslationService.instance.revision.removeListener(_revisionListener!);
     }
@@ -281,6 +283,8 @@ class _AcademyScreenState extends State<AcademyScreen> {
       // Returning visit: everything is already in the satchel.
       ArtifactsState.instance.collectAllGathered();
       StoreroomState.instance.solve();
+      // A returning visit asks nothing: Continue is the way out at once.
+      StoreroomState.instance.readyDeclined = true;
       _enterReturningVisit();
     } else {
       StoreroomState.instance.reset();
@@ -405,6 +409,15 @@ class _AcademyScreenState extends State<AcademyScreen> {
     // Landing counts as the Academy being seen; markCompleted is idempotent
     // and the overlay close also persists it (Req 2).
     AcademyPrefs.markCompleted();
+    // The starting stars: the Academy trusts the apprentice with 20 for the
+    // night, so a mistake costs something from the very first minute. Paid
+    // once (the journal keeps one entry).
+    JournalState.instance.complete('academy_trust');
+    // The first task, so the book says what to do next (the satchel lives on
+    // the Artifacts page). No points of its own: the items pay.
+    if (!StoreroomState.instance.canContinue) {
+      JournalState.instance.open('pack_satchel');
+    }
     setState(() {
       _phase = _Phase.idle;
       _bookInCorner = true;
@@ -499,23 +512,35 @@ class _AcademyScreenState extends State<AcademyScreen> {
     if (_showBubble) setState(() => _showBubble = false);
   }
 
-  /// Continue shows only while the storeroom check is green: exactly the
-  /// needed things are in the satchel. It goes away again if that changes.
+  /// Continue shows only while the satchel is packed and the player has
+  /// answered "Not yet" to the storeroom's question. It goes away again if
+  /// the satchel is no longer packed.
   void _onSatchelChanged() {
     if (!mounted) return;
-    final ok = StoreroomState.instance.canContinue;
+    final packed = StoreroomState.instance.canContinue;
+    if (packed) JournalState.instance.complete('pack_satchel');
+    // The two exits take turns (14 Nov): first the storeroom's "ready?"
+    // question; Continue shows only after "Not yet".
+    final ok = packed && StoreroomState.instance.readyDeclined;
     if (ok == _continueVisible) return;
     setState(() => _continueVisible = ok);
     _refreshTopBar();
+  }
+
+  /// "Yes, let's go!" in the storeroom: the same as Continue.
+  void _onReadyToGo() {
+    if (StoreroomState.instance.canContinue) _onContinue();
   }
 
   /// Continue (Bugfix 2.8): close the book if open, save the completed flag,
   /// fade the music out, then go to the intro.
   void _onContinue() {
     if (!mounted) return;
-    if (BookOverlay.isOpen) {
-      BookOverlay.close(context);
-    }
+    // Close every window on top (the storeroom may lie over the book): a
+    // plain close popped only the storeroom, and the book stayed "open", so
+    // it could not be opened again at the crossroads (14 Nov).
+    Navigator.of(context, rootNavigator: true)
+        .popUntil((route) => route is! PopupRoute);
     AcademyPrefs.markCompleted();
     ArtifactsState.instance.gatherMode = false;
     _leftViaContinue = true;

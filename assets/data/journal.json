@@ -1,10 +1,12 @@
 {
-  "score_label": "Score",
+  "score_label": "Total stars tonight",
   "task_completed_prefix": "Task completed:",
   "new_task_prefix": "New task:",
   "entries": [
-    { "id": "forest_walk", "text": "Walked through the dark forest", "points": [10] },
-    { "id": "crossroads_reached", "text": "Reached the magic crossroads", "points": [10] },
+    { "id": "academy_trust", "text": "The Academy trusts you with 20 stars for tonight", "points": [20] },
+    { "id": "pack_satchel", "text": "Task: pack your satchel for the crossroads — turn to the Artifacts page", "done_text": "Packed the satchel for the crossroads", "points": [0] },
+    { "id": "forest_walk", "text": "Walked through the dark forest", "points": [0] },
+    { "id": "crossroads_reached", "text": "Reached the magic crossroads", "points": [0] },
     { "id": "spell", "text": "Task: speak the Crossroads Spell", "done_text": "Spoke the Crossroads Spell", "points": [30, 20, 10] },
     { "id": "guest_vodyanoy", "text": "Task: warm up the Water Spirit", "done_text": "Warmed up the Water Spirit", "points": [30] },
     { "id": "yaga_base", "text": "Find the herbal base at Baba Yaga's", "award_text": "Herbal base ready", "points": [20] },

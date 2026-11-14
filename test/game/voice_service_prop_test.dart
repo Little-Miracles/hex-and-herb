@@ -215,6 +215,9 @@ void main() {
     expect(service.voices['player'], isNull);
     expect(service.lineSounds, {
       'player_arrival': 'apprentice_sigh',
+      'player_dark': 'apprentice_oh',
+      'satchel_idle': 'apprentice_hm',
+      'spell_hint': 'apprentice_hm',
       'player_apprentice_1': 'apprentice_oh',
       'player_apprentice_2': 'apprentice_sigh',
       'forgot_words': 'apprentice_hm',

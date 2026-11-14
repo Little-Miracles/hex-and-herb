@@ -18,8 +18,8 @@ class GuideLayout {
       PictureMap map, GuideCfg cfg, GuidePoseCfg pose, String side) {
     final h = cfg.heightFraction * map.picture.height * map.scale;
     final w = h * pose.aspect;
-    final centre = map.toScreen(
-        Offset(side == 'left' ? cfg.leftX : cfg.rightX, cfg.feetY));
+    final centre = map
+        .toScreen(Offset(side == 'left' ? cfg.leftX : cfg.rightX, cfg.feetY));
     const margin = 6.0;
     final maxLeft = math.max(margin, map.screen.width - margin - w);
     final left = (centre.dx - w / 2).clamp(margin, maxLeft).toDouble();
@@ -34,8 +34,10 @@ class GuideLayout {
 }
 
 /// The edge Baba Yaga stands at: the one where she covers less of what can be
-/// tapped ([hits], screen pixels of [map]). A tie goes to the left.
-String chooseGuideSide(PictureMap map, GuideCfg cfg, List<Rect> hits) {
+/// tapped ([hits], screen pixels of [map]). She never stands on [door] when
+/// the other edge is free of it (15 Nov). A tie goes to the left.
+String chooseGuideSide(PictureMap map, GuideCfg cfg, List<Rect> hits,
+    {Rect? door}) {
   double covered(String side) {
     final wide = cfg.point.aspect > cfg.herbs.aspect ? cfg.point : cfg.herbs;
     final r = GuideLayout.compute(map, cfg, wide, side).sprite;
@@ -48,7 +50,8 @@ String chooseGuideSide(PictureMap map, GuideCfg cfg, List<Rect> hits) {
       sum += i.width * i.height;
       if (i.width * i.height >= 0.3 * hit.width * hit.height) hidden++;
     }
-    return hidden * 1e9 + sum;
+    final onDoor = door != null && r.overlaps(door) ? 1e12 : 0.0;
+    return onDoor + hidden * 1e9 + sum;
   }
 
   return covered('right') < covered('left') ? 'right' : 'left';

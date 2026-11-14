@@ -21,16 +21,16 @@ void main() {
     expect(j.score, 5);
   });
 
-  test('a loss is a negative entry and the score stops at 0', () {
+  test('a loss is a negative entry and the score may go below 0', () {
     final j = JournalState.fromDefs(const []);
     j.record('up', text: 'x', points: 1);
     expect(j.record('down', text: 'wormwood', points: -1), isTrue);
     expect(j.score, 0);
     expect(j.entry('down')!.points, -1);
-    // Nothing left to take: the entry exists, with 0.
+    // Every mistake costs, also at 0 (14 Nov).
     expect(j.record('down2', text: 'yarrow', points: -1), isTrue);
-    expect(j.score, 0);
-    expect(j.entry('down2')!.points, 0);
+    expect(j.score, -1);
+    expect(j.entry('down2')!.points, -1);
   });
 
   test('a known journal id completes its own entry (yaga_base)', () async {
@@ -57,14 +57,14 @@ void main() {
     expect(second.entry('yaga_wrong_h2')!.points, -1);
   });
 
-  propTest('the score never goes down below zero, whatever the events',
+  propTest('the score is always the sum of the entries, below 0 too',
       (random) {
     final gen = Gen(random);
     final j = JournalState.fromDefs(const []);
     for (var i = 0; i < gen.intInRange(0, 40); i++) {
       j.record('e${gen.intInRange(0, 15)}',
           text: 't', points: gen.intInRange(-3, 6));
-      expect(j.score, greaterThanOrEqualTo(0));
+      expect(j.score, j.entries.fold<int>(0, (s, e) => s + e.points));
     }
     expect(j.score, j.entries.fold<int>(0, (s, e) => s + e.points));
   });

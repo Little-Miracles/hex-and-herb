@@ -69,12 +69,12 @@ void main() {
       expect(identical(j.lastAward.value, first), isTrue);
     });
 
-    test('a clamped penalty is still announced with its original number', () {
+    test('a penalty at 0 is taken in full: the score goes below 0', () {
       final j = JournalState.fromDefs(_defs);
       j.record('w1', text: 'Not this one: Lime', points: -1);
       final a = j.lastAward.value!;
-      expect(j.score, 0);
-      expect(a.points, 0, reason: 'nothing was really taken');
+      expect(j.score, -1);
+      expect(a.points, -1);
       expect(a.shown, -1);
       expect(signedText(a), '\u22121 \u00B7 Not this one: Lime');
       expect(j.entry('w1')!.penalty, isTrue);
@@ -290,10 +290,11 @@ void main() {
                     .startsWith('journal_marker_')),
             findsNWidgets(j.entries.length));
 
-        // The score is the last row and reads Score: N.
+        // The total for the night is the last row (the only score row).
         final row = find.byKey(JournalPage.scoreRowKey);
         expect(row, findsOneWidget);
-        expect(find.text('Score:'), findsOneWidget);
+        expect(find.text('${j.scoreLabel}:'), findsOneWidget);
+        expect(j.scoreLabel, 'Total stars tonight');
         expect(
             tester.widget<w.Text>(find.byKey(JournalPage.scoreValueKey)).data,
             '${j.score}');

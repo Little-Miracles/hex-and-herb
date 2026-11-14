@@ -8,9 +8,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hex_and_herb/data/academy_texts.dart';
 import 'package:hex_and_herb/data/yaga_kitchen_config.dart';
+import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/widgets/book_overlay.dart';
+import 'package:hex_and_herb/widgets/journal_page.dart';
 import 'package:hex_and_herb/widgets/play/herb_cutout.dart';
 import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/tr_text.dart' as tr;
@@ -35,8 +38,9 @@ Future<YagaKitchenConfig> _config(WidgetTester t,
   if (stretch == null) {
     return (await t.runAsync(() => YagaKitchenConfig.load()))!;
   }
-  final raw = jsonDecode(File('assets/data/yaga_kitchen.json').readAsStringSync())
-      as Map<String, dynamic>;
+  final raw =
+      jsonDecode(File('assets/data/yaga_kitchen.json').readAsStringSync())
+          as Map<String, dynamic>;
   final texts = Map<String, dynamic>.from(raw['texts'] as Map);
   for (final k in texts.keys.toList()) {
     if (k.startsWith('herbarium_') || k == 'find_them') {
@@ -81,8 +85,8 @@ Widget _page(YagaKitchenConfig kc, double width,
 
 Future<void> _settle(WidgetTester t) async {
   for (var i = 0; i < 15; i++) {
-    await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 50));
   }
 }
@@ -101,8 +105,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final kc = await _config(tester);
       final png = await _picture(tester);
-      await tester.pumpWidget(
-          _page(kc, wideWidth, provider: MemoryImage(png)));
+      await tester.pumpWidget(_page(kc, wideWidth, provider: MemoryImage(png)));
       await _settle(tester);
       for (final id in kHerbariumHerbs) {
         expect(find.byKey(herbariumNameKey(id)), findsOneWidget);
@@ -111,7 +114,8 @@ void main() {
         expect(tester.widget<tr.Text>(find.byKey(herbariumHintKey(id))).data,
             _hints[id]);
       }
-      expect(tester.widget<tr.Text>(find.byKey(kHerbariumBottomKey)).data, _bottom);
+      expect(tester.widget<tr.Text>(find.byKey(kHerbariumBottomKey)).data,
+          _bottom);
       // Three drawings, in the order thyme, marjoram, rosemary.
       expect(find.byType(HerbCutout), findsNWidgets(3));
       final xs = [
@@ -124,7 +128,8 @@ void main() {
     });
   });
 
-  testWidgets('drawings are at least 25 % (wide) and 40 % (narrow) of the paper',
+  testWidgets(
+      'drawings are at least 25 % (wide) and 40 % (narrow) of the paper',
       (tester) async {
     await quietFonts(() async {
       final kc = await _config(tester);
@@ -154,8 +159,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final kc = await _config(tester);
       final png = await _picture(tester);
-      await tester.pumpWidget(
-          _page(kc, wideWidth, provider: MemoryImage(png)));
+      await tester.pumpWidget(_page(kc, wideWidth, provider: MemoryImage(png)));
       await _settle(tester);
       final cutouts = tester.widgetList<HerbCutout>(find.byType(HerbCutout));
       for (final c in cutouts) {
@@ -194,7 +198,8 @@ void main() {
     });
   });
 
-  testWidgets('a picture that fails still shows names, hints, bottom line '
+  testWidgets(
+      'a picture that fails still shows names, hints, bottom line '
       'and a usable button', (tester) async {
     await quietFonts(() async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -219,7 +224,8 @@ void main() {
     });
   });
 
-  testWidgets('30 % longer text on a narrow page: nothing clipped sideways, '
+  testWidgets(
+      '30 % longer text on a narrow page: nothing clipped sideways, '
       'scrolls vertically to the end', (tester) async {
     await quietFonts(() async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -284,8 +290,17 @@ void main() {
         );
 
     Future<void> open(WidgetTester tester,
-        {required bool findThem, required VoidCallback onClosed}) async {
-      await tester.runAsync(() => YagaKitchenConfig.load());
+        {required bool findThem,
+        required VoidCallback onClosed,
+        bool taskTaken = true}) async {
+      await tester.runAsync(() async {
+        await YagaKitchenConfig.load();
+        await AcademyTexts.instance.load();
+        await JournalState.instance.reset();
+        await JournalState.instance.load();
+        // After the Water Spirit's task the book knows the herbs.
+        if (taskTaken) JournalState.instance.open('guest_vodyanoy');
+      });
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(app(findThem: findThem, onClosed: onClosed));
@@ -302,10 +317,30 @@ void main() {
     testWidgets('opens on the Herbarium tab with its ribbon', (tester) async {
       await quietFonts(() async {
         await open(tester, findThem: false, onClosed: () {});
-        expect(find.byType(HerbariumPage), findsNWidgets(2), reason: 'drawings on the right page, heading on the left');
-        expect(find.text('Herbarium'), findsNWidgets(2), reason: 'the ribbon and the heading');
+        expect(find.byType(HerbariumPage), findsNWidgets(2),
+            reason: 'drawings on the right page, heading on the left');
+        expect(find.text('Herbarium'), findsNWidgets(2),
+            reason: 'the ribbon and the heading');
         expect(find.byKey(herbariumNameKey('thyme')), findsOneWidget);
         expect(find.byKey(kHerbariumFindKey), findsNothing);
+        tester.takeException();
+      });
+    });
+
+    testWidgets('before the Water Spirit\'s task: no herbs, only the promise',
+        (tester) async {
+      await quietFonts(() async {
+        await open(tester, findThem: false, onClosed: () {}, taskTaken: false);
+        expect(find.byType(HerbariumPage), findsNothing);
+        expect(find.byKey(herbariumNameKey('thyme')), findsNothing);
+        expect(AcademyTexts.instance.lockedPage('herbarium'), isNotEmpty);
+        // Only the promise: no journal entries or total on this page.
+        expect(find.byKey(const ValueKey('book_locked_page')), findsOneWidget);
+        expect(find.byKey(JournalPage.scoreRowKey), findsNothing);
+        expect(
+            find.textContaining('These pages are still empty',
+                findRichText: true),
+            findsWidgets);
         tester.takeException();
       });
     });

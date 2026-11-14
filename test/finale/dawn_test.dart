@@ -11,6 +11,7 @@ import 'package:hex_and_herb/data/finale_config.dart';
 import 'package:hex_and_herb/data/guest_data.dart';
 import 'package:hex_and_herb/data/scene_data.dart';
 import 'package:hex_and_herb/game/finale/finale_progress.dart';
+import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/screens/crossroads_screen.dart';
 import 'package:hex_and_herb/widgets/ambient_life.dart';
 import 'package:hex_and_herb/widgets/finale/brew_layer.dart';
@@ -35,6 +36,10 @@ Future<void> _pumpDawnScreen(WidgetTester tester) async {
     await BrewConfig.load('vodyanoy');
     await QuestDef.load('vodyanoy');
     await FinaleProgress.instance.load();
+    // The finale comes after the Water Spirit's task: the book knows the
+    // recipe.
+    await JournalState.instance.load();
+    JournalState.instance.open('guest_vodyanoy');
   });
   final rig = await makeWizardRig(tester, _laptop);
   final scene = (await tester.runAsync(

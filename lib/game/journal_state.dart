@@ -115,7 +115,8 @@ class JournalState extends ChangeNotifier
   bool _persist = true;
 
   /// Set whenever points are earned; the book button shows a floating "+N".
-  final ValueNotifier<PointsAward?> lastAward = ValueNotifier<PointsAward?>(null);
+  final ValueNotifier<PointsAward?> lastAward =
+      ValueNotifier<PointsAward?>(null);
 
   /// Set whenever a task is completed (also a task worth 0 points). Plain
   /// events that were never an open task do not set it.
@@ -151,8 +152,8 @@ class JournalState extends ChangeNotifier
     _entries.add(JournalEntry(def));
     _changed();
     if (announce) {
-      lastAward.value = PointsAward(++_serial, 0,
-          text: def.text, kind: AwardKind.newTask);
+      lastAward.value =
+          PointsAward(++_serial, 0, text: def.text, kind: AwardKind.newTask);
     }
     return true;
   }
@@ -186,18 +187,16 @@ class JournalState extends ChangeNotifier
 
   /// Writes one game event as a done entry (the one place for events that
   /// have no entry in journal.json). [points] > 0 earns, < 0 takes away; the
-  /// score never goes below 0, so the entry keeps what was really taken.
+  /// score may go below 0 (every mistake costs, 14 Nov).
   /// An id that is in journal.json completes that entry with its own points.
   /// False if the id is already done.
   @override
   bool record(String id, {required String text, required int points}) {
     if (_defs.containsKey(id)) return complete(id);
     if (has(id)) return false;
-    final earned = points >= 0
-        ? points
-        : -(-points < _score ? -points : _score);
-    final def = JournalEntryDef(
-        id: id, text: text, points: [points < 0 ? 0 : points]);
+    final earned = points;
+    final def =
+        JournalEntryDef(id: id, text: text, points: [points < 0 ? 0 : points]);
     _defs[id] = def;
     _entries.add(
         JournalEntry(def, done: true, points: earned, penalty: points < 0));
@@ -206,19 +205,18 @@ class JournalState extends ChangeNotifier
     // A penalty the score could not pay is still announced, with its
     // original number.
     if (points != 0) {
-      lastAward.value = PointsAward(++_serial, earned,
-          text: text, shown: points);
+      lastAward.value =
+          PointsAward(++_serial, earned, text: text, shown: points);
     }
     return true;
   }
 
-  /// Takes up to [amount] points away; the score never goes below 0. Returns
-  /// the points really taken. Shows a floating "-N" only when something was
-  /// taken.
+  /// Takes [amount] points away; the score may go below 0 (every mistake
+  /// costs, 14 Nov). Returns the points taken and shows a floating "-N".
   @override
   int deduct(int amount, {String reason = ''}) {
-    if (amount <= 0 || _score <= 0) return 0;
-    final taken = amount < _score ? amount : _score;
+    if (amount <= 0) return 0;
+    final taken = amount;
     _score -= taken;
     _changed();
     lastAward.value = PointsAward(++_serial, -taken, text: reason);
@@ -252,9 +250,9 @@ class JournalState extends ChangeNotifier
   Future<void> load() async {
     if (_loaded) return;
     try {
-      final json = jsonDecode(
-              await rootBundle.loadString('assets/data/journal.json'))
-          as Map<String, dynamic>;
+      final json =
+          jsonDecode(await rootBundle.loadString('assets/data/journal.json'))
+              as Map<String, dynamic>;
       _scoreLabel = json['score_label'].toString();
       _completedPrefix =
           json['task_completed_prefix']?.toString() ?? _completedPrefix;

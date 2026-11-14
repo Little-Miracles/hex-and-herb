@@ -11,5 +11,9 @@
   "book_first_page": [
     "Greetings, young master! This is your book. Tonight it will keep your journey — every word, every choice. At dawn the ink of the night will fade, and only the recipes you gathered will remain. Take them home with you."
   ],
-  "page_unavailable": "This page is not available right now."
+  "page_unavailable": "This page is not available right now.",
+  "locked_pages": {
+    "recipes": "These pages are still empty. When you learn what a magical creature needs, the recipe of a healing potion will appear here — line by line, as you gather what it asks for.",
+    "herbarium": "These pages are still empty. When you learn which herbs a potion needs, their pictures will grow here, one by one, as you find them on your way."
+  }
 }

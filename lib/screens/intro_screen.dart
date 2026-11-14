@@ -16,6 +16,7 @@ import '../game/journal_state.dart';
 import '../game/frame_cache.dart';
 import '../game/artifacts_state.dart';
 import '../game/spell_game.dart';
+import '../game/storeroom_state.dart';
 import '../game/spell_progress.dart';
 import '../game/voice_service.dart';
 import '../main.dart';
@@ -29,6 +30,8 @@ import '../widgets/wick_flame.dart';
 import '../widgets/intro_effects.dart';
 import '../widgets/sparkle_burst.dart';
 import '../widgets/spell_help.dart';
+import '../widgets/satchel_pick.dart';
+import '../widgets/satchel_button.dart';
 import '../widgets/spell_plaques.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
@@ -194,6 +197,26 @@ class _IntroScreenState extends State<IntroScreen>
   bool _banner = false; // spell hint banner
   Timer? _bannerTimer;
   Completer<void>? _candleTapped;
+
+  /// Finding the candle in the satchel (14 Nov): the goal line at the
+  /// bottom, the "found" signal and the idle reminder.
+  String? _goal;
+  Completer<void>? _candleFound;
+  Timer? _satchelIdle;
+
+  /// The spell from the satchel (14 Nov): true once the player tapped any
+  /// plaque; the hint comes after 3 quiet seconds; the scroll is taken out
+  /// of the satchel instead of lying on screen.
+  bool _spellStarted = false;
+  Timer? _spellHint;
+
+  /// True when the satchel was packed in the Academy: the candle and the
+  /// spell come out of it. False (the intro opened directly): the old way.
+  bool get _fromSatchel {
+    final st = StoreroomState.instance;
+    return st.loaded && st.canContinue;
+  }
+
   Duration _lastTick = Duration.zero;
   Completer<void>? _spellWon;
   int _wrongStreak = 0; // wrong taps in a row
@@ -349,6 +372,12 @@ class _IntroScreenState extends State<IntroScreen>
     _enter(IntroStep.arrival);
     await _say('player', 'player_arrival');
     if (!_go) return;
+    await _say('player', 'player_dark');
+    if (!_go) return;
+
+    // 4a. Too dark: the player takes the candle out of the satchel.
+    await _findCandle();
+    if (!_go) return;
     await _pause('before_candle');
     if (!_go) return;
 
@@ -453,6 +482,52 @@ class _IntroScreenState extends State<IntroScreen>
   Completer<void>? _partyDone;
   Completer<void>? _clothDone;
 
+  // ── Taking the candle out of the satchel ──────────────────────────────────
+
+  /// The crossroads are dark: the goal line asks what will light the way,
+  /// the satchel in the top bar glows, and after 6 quiet seconds the
+  /// apprentice wonders aloud. Only the candle ends the step; any other
+  /// thing costs a point. Skipped when nothing was packed (the intro opened
+  /// directly).
+  Future<void> _findCandle() async {
+    final st = StoreroomState.instance;
+    await st.load();
+    if (!_go || !st.canContinue || !st.isInSatchel('candle')) return;
+    final found = Completer<void>();
+    _candleFound = found;
+    setState(() => _goal = StoryData.instance.line('goal_satchel'));
+    SatchelButton.takeOver.value = _openSatchel;
+    _satchelIdle = Timer(const Duration(seconds: 6), () {
+      if (_go && !found.isCompleted) _say('player', 'satchel_idle');
+    });
+    await found.future;
+    _satchelIdle?.cancel();
+    SatchelButton.takeOver.value = null;
+    if (mounted) setState(() => _goal = null);
+  }
+
+  void _openSatchel() {
+    final story = StoryData.instance;
+    showSatchelPick(
+      context,
+      title: story.line('satchel_title'),
+      onPick: (id) {
+        if (id == 'candle') {
+          JournalState.instance
+              .record('found_candle', text: 'Found the candle', points: 5);
+          final found = _candleFound;
+          if (found != null && !found.isCompleted) found.complete();
+          return null;
+        }
+        // Points are provisional (14 Nov): to be balanced once the whole
+        // game is put together.
+        JournalState.instance.deduct(1, reason: 'Wrong item');
+        final label = StoreroomState.instance.itemById(id)?.label ?? '';
+        return '$label — ${story.line('satchel_wrong')}';
+      },
+    );
+  }
+
   // ── Lighting the candle ────────────────────────────────────────────────────
 
   Future<void> _lightCandle() async {
@@ -505,12 +580,22 @@ class _IntroScreenState extends State<IntroScreen>
     _bannerTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _banner = false);
     });
+    _spellStarted = false;
+    if (_fromSatchel) {
+      _spellHint = Timer(const Duration(seconds: 3), () {
+        if (_go && !_spellStarted) _remindSpell();
+      });
+    }
     _lastTick = Duration.zero;
     _candleTicker.start();
     _frameTimer = Timer.periodic(
         const Duration(milliseconds: 125), (_) => _stepWakeFrame());
 
     await _spellWon!.future;
+    _spellHint?.cancel();
+    if (SatchelButton.takeOver.value == _openSatchelForSpell) {
+      SatchelButton.takeOver.value = null;
+    }
     if (!mounted || _skipped) return;
 
     // Hold the red moon for a moment while the next scene loads.
@@ -545,6 +630,8 @@ class _IntroScreenState extends State<IntroScreen>
   void _onPlaque(int index) {
     final game = _game;
     if (game == null || _burning || _step != IntroStep.spell) return;
+    _spellStarted = true;
+    _spellHint?.cancel();
     switch (game.tap(index)) {
       case SpellTap.correct:
         _wrongStreak = 0;
@@ -572,6 +659,8 @@ class _IntroScreenState extends State<IntroScreen>
         _wrongTimer = Timer(const Duration(milliseconds: 450), () {
           if (mounted) setState(() => _wrongIndex = null);
         });
+        // A wrong word costs a point (provisional, 14 Nov).
+        JournalState.instance.deduct(1, reason: 'Wrong word');
         if (game.burnedOut) _onBurnout();
         _onWrongTap();
       case SpellTap.ignored:
@@ -585,10 +674,44 @@ class _IntroScreenState extends State<IntroScreen>
     _wrongStreak++;
     if (_wrongStreak < 2) return;
     _wrongStreak = 0;
-    setState(() => _scrollPulse = true);
+    if (_fromSatchel) {
+      SatchelButton.takeOver.value = _openSatchelForSpell;
+    } else {
+      setState(() => _scrollPulse = true);
+    }
     if (_bubbles.isEmpty) {
       _say('player_spell', 'forgot_words').ignore();
     }
+  }
+
+  /// Nothing tapped for 3 s: the apprentice wonders where the spell is
+  /// written, and the satchel glows.
+  void _remindSpell() {
+    SatchelButton.takeOver.value = _openSatchelForSpell;
+    if (_bubbles.isEmpty) _say('player_spell', 'spell_hint').ignore();
+  }
+
+  /// The satchel during the spell: taking the scroll out is the right move,
+  /// like the candle: +5 the first time, then free; any other thing costs a
+  /// point. Points are provisional (14 Nov).
+  void _openSatchelForSpell() {
+    final story = StoryData.instance;
+    showSatchelPick(
+      context,
+      title: story.line('spell_satchel_title'),
+      onPick: (id) {
+        if (id == 'crossroads_spell') {
+          JournalState.instance
+              .record('found_spell', text: 'Found the spell', points: 5);
+          if (mounted) setState(() => _scrollOpen = true);
+          return null;
+        }
+        JournalState.instance.deduct(1, reason: 'Wrong item');
+        if (id == 'scroll_2') return story.line('spell_satchel_scroll_2');
+        final label = StoreroomState.instance.itemById(id)?.label ?? '';
+        return '$label — ${story.line('spell_satchel_wrong')}';
+      },
+    );
   }
 
   void _dismissBubble() {
@@ -628,6 +751,12 @@ class _IntroScreenState extends State<IntroScreen>
       _burning = false;
       _wrongIndex = null;
     });
+    // The candle burned out: it costs a point, and the apprentice thinks of
+    // the satchel (provisional points, 14 Nov).
+    if (_fromSatchel) {
+      JournalState.instance.deduct(1, reason: 'The candle burned out');
+      _remindSpell();
+    }
   }
 
   // ── Leaving ────────────────────────────────────────────────────────────────
@@ -666,6 +795,12 @@ class _IntroScreenState extends State<IntroScreen>
   @override
   void dispose() {
     _skipped = true;
+    _satchelIdle?.cancel();
+    _spellHint?.cancel();
+    final scene = SatchelButton.takeOver.value;
+    if (scene == _openSatchel || scene == _openSatchelForSpell) {
+      SatchelButton.takeOver.value = null;
+    }
     for (final c in [
       _ambient,
       _flicker,
@@ -762,13 +897,65 @@ class _IntroScreenState extends State<IntroScreen>
               candleSlot: _candleSlot(context),
             ),
             _candleTimerWidget(context),
-            _scrollButton(context),
+            // The scroll lies in the satchel when it was packed (14 Nov).
+            if (!_fromSatchel) _scrollButton(context),
             if (_scrollOpen)
               SpellScrollPanel(
                 lines: StoryData.instance.spellLines,
                 onClose: () => setState(() => _scrollOpen = false),
               ),
           ],
+
+          // Arrival: the crossroads lie in deep night until the candle is
+          // lit: dark rings spread slowly from the crossroads, lighter at
+          // its heart, darker towards the edges; the candle lifts the dark
+          // in a second (14 Nov).
+          if (_step == IntroStep.arrival || _step == IntroStep.candle)
+            IgnorePointer(
+              child: AnimatedOpacity(
+                key: const ValueKey('intro_darkness'),
+                opacity: _candleLit ? 0 : 1,
+                duration: const Duration(milliseconds: 1000),
+                curve: Curves.easeOut,
+                child: AnimatedBuilder(
+                  animation: _ambient,
+                  builder: (_, __) => CustomPaint(
+                    size: Size.infinite,
+                    painter: _NightRingsPainter(t: _ambient.value),
+                  ),
+                ),
+              ),
+            ),
+          // The goal line while the candle is still in the satchel.
+          if (_goal != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 28,
+              child: IgnorePointer(
+                child: Center(
+                  child: DecoratedBox(
+                    key: const ValueKey('intro_goal_line'),
+                    decoration: BoxDecoration(
+                      color: HexColors.parchment,
+                      borderRadius: BorderRadius.circular(14),
+                      border:
+                          Border.all(color: const Color(0xFF6B4A2B), width: 2),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      child: Text(
+                        _goal!,
+                        textAlign: TextAlign.center,
+                        style: HexColors.inkText(
+                            fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
           // The candle in the player's hands.
           if (_step == IntroStep.candle) _candleHandsLayer(),
@@ -936,69 +1123,73 @@ class _IntroScreenState extends State<IntroScreen>
                 offset: Offset(0, ((1 - rise) + lower * 1.2) * boxH),
                 child: SizedBox(
                   width: side,
-                  child: ImageWithFlame(
-                    asset: kHandsCandle,
-                    anchor: anchor,
-                    flicker: _flicker,
-                    lit: _candleLit,
-                    // Lighting: the flame grows from tiny to full (the flash
-                    // clock, 0.6 s), pivoting on the wick tip.
-                    flameScale:
-                        0.04 + 0.96 * Curves.easeOut.transform(_flash.value),
-                    overlays: (context, size, wick) => Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Tap area around the candle.
-                        Positioned(
-                          left: size.width * 0.30,
-                          top: size.height * 0.10,
-                          width: size.width * 0.40,
-                          height: size.height * 0.55,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _onCandleTap,
-                          ),
-                        ),
-                        if (_candleLit && _flash.value < 1)
+                  child: _WithSleeves(
+                    sleeves: kHandsCandleSleeves,
+                    child: ImageWithFlame(
+                      asset: kHandsCandle,
+                      anchor: anchor,
+                      flicker: _flicker,
+                      lit: _candleLit,
+                      // Lighting: the flame grows from tiny to full (the flash
+                      // clock, 0.6 s), pivoting on the wick tip.
+                      flameScale:
+                          0.04 + 0.96 * Curves.easeOut.transform(_flash.value),
+                      overlays: (context, size, wick) => Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          // Tap area around the candle.
                           Positioned(
-                            left: wick.dx - size.width * 0.06,
-                            top: wick.dy - size.width * 0.06,
-                            child: IgnorePointer(
-                              child: SparkleBurst(
-                                t: _flash.value,
-                                radius: size.width * 0.06,
-                                color: Colors.white,
-                              ),
+                            left: size.width * 0.30,
+                            top: size.height * 0.10,
+                            width: size.width * 0.40,
+                            height: size.height * 0.55,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _onCandleTap,
                             ),
                           ),
-                        if (_hintShown && !_candleLit)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            top: wick.dy - size.width * 0.12 - 8 * pulse,
-                            child: IgnorePointer(
-                              child: Center(
-                                child: Opacity(
-                                  opacity: 0.65 + 0.35 * pulse,
-                                  child: Transform.scale(
-                                    scale: 0.94 + 0.1 * pulse,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: HexColors.parchment,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                            color: const Color(0xFF6B4A2B),
-                                            width: 2),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 14, vertical: 8),
-                                        child: Text(
-                                          StoryData.instance
-                                              .line('candle_hint'),
-                                          style: HexColors.inkText(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.w800),
+                          if (_candleLit && _flash.value < 1)
+                            Positioned(
+                              left: wick.dx - size.width * 0.06,
+                              top: wick.dy - size.width * 0.06,
+                              child: IgnorePointer(
+                                child: SparkleBurst(
+                                  t: _flash.value,
+                                  radius: size.width * 0.06,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          if (_hintShown && !_candleLit)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: wick.dy - size.width * 0.12 - 8 * pulse,
+                              child: IgnorePointer(
+                                child: Center(
+                                  child: Opacity(
+                                    opacity: 0.65 + 0.35 * pulse,
+                                    child: Transform.scale(
+                                      scale: 0.94 + 0.1 * pulse,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: HexColors.parchment,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                              color: const Color(0xFF6B4A2B),
+                                              width: 2),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 8),
+                                          child: Text(
+                                            StoryData.instance
+                                                .line('candle_hint'),
+                                            style: HexColors.inkText(
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.w800),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1006,8 +1197,8 @@ class _IntroScreenState extends State<IntroScreen>
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1031,6 +1222,12 @@ class _IntroScreenState extends State<IntroScreen>
         return [
           Rect.fromLTWH(size.width * 0.25, size.height * 0.5, size.width * 0.5,
               size.height * 0.5),
+        ];
+      case IntroStep.arrival:
+        // The goal line at the bottom stays readable (14 Nov).
+        return [
+          if (_goal != null)
+            Rect.fromLTWH(0, size.height - 120, size.width, 120),
         ];
       default:
         return const [];
@@ -1120,7 +1317,8 @@ class _IntroScreenState extends State<IntroScreen>
   }
 
   /// First-person hands with the book: rise from the bottom edge (ease, 1.2 s),
-  /// then tilt and slip down out of the frame (the book falls).
+  /// then tilt a little, sink a little and fade (the book falls). They never
+  /// slide out whole: that left bare hands without the robe on screen.
   Widget _handsLayer() {
     return LayoutBuilder(builder: (context, c) {
       final strip = c.maxWidth / c.maxHeight < 0.65;
@@ -1136,16 +1334,22 @@ class _IntroScreenState extends State<IntroScreen>
               padding: EdgeInsets.only(bottom: strip ? 190 : 0),
               child: Transform.translate(
                 offset: Offset(
-                    drop * side * 0.15, ((1 - rise) + drop * 1.4) * side),
+                    drop * side * 0.08, ((1 - rise) + drop * 0.3) * side),
                 child: Transform.rotate(
-                  angle: drop * 0.7,
+                  angle: drop * 0.35,
                   child: IgnorePointer(
-                    child: Image.asset(
-                      kHandsBook,
-                      width: side,
-                      height: side,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    child: Opacity(
+                      opacity: (1 - drop).clamp(0.0, 1.0),
+                      child: _WithSleeves(
+                        sleeves: kHandsBookSleeves,
+                        child: Image.asset(
+                          kHandsBook,
+                          width: side,
+                          height: side,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1156,6 +1360,102 @@ class _IntroScreenState extends State<IntroScreen>
       );
     });
   }
+}
+
+/// Paints [sleeves] (as tall as the picture) right under the square
+/// picture in [child], so the robe sleeves run on past its bottom edge.
+/// Takes no layout space. The picture may be drawn smaller than its box (a
+/// narrow screen squeezes it, and contain centres it), so the sleeves are
+/// placed under the drawn picture, not under the box.
+class _WithSleeves extends StatelessWidget {
+  const _WithSleeves({required this.sleeves, required this.child});
+  final String sleeves;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(clipBehavior: Clip.none, children: [
+      child,
+      Positioned.fill(
+        child: LayoutBuilder(builder: (context, c) {
+          final pic = math.min(c.maxWidth, c.maxHeight);
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+              left: (c.maxWidth - pic) / 2,
+              width: pic,
+              // One pixel up, so no seam shows between the two pictures.
+              top: (c.maxHeight + pic) / 2 - 1,
+              height: pic,
+              child: IgnorePointer(
+                child: Image.asset(
+                  sleeves,
+                  fit: BoxFit.fill,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ]);
+        }),
+      ),
+    ]);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Night rings painter
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// The night over the crossroads (14 Nov): lighter at the crossroads, darker
+/// towards the edges, with soft dark rings that spread slowly outwards from
+/// the crossroads. [t] runs 0→1 and repeats.
+class _NightRingsPainter extends CustomPainter {
+  const _NightRingsPainter({required this.t});
+  final double t;
+
+  static const int _rings = 6;
+  static const Color _night = Color(0xFF000814);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The heart of the crossroads: the middle of the path.
+    final centre = Offset(size.width / 2, size.height * 0.62);
+    final maxR = math.sqrt(
+        math.pow(math.max(centre.dx, size.width - centre.dx), 2) +
+            math.pow(math.max(centre.dy, size.height - centre.dy), 2));
+    final rect = Offset.zero & size;
+    // Base: the night deepens with the distance from the crossroads.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _night.withOpacity(0.22),
+            _night.withOpacity(0.62),
+            _night.withOpacity(0.9),
+          ],
+          stops: const [0.0, 0.5, 1.0],
+        ).createShader(Rect.fromCircle(center: centre, radius: maxR)),
+    );
+    // Rings: each one darker the further out it has spread.
+    for (var i = 0; i < _rings; i++) {
+      final f = (i + t) / _rings; // 0 at the crossroads, 1 at the edge
+      final r = maxR * f;
+      if (r < 4) continue;
+      final width = maxR * 0.055;
+      canvas.drawCircle(
+        centre,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 0.3)
+          ..color = _night.withOpacity((0.3 + 0.65 * f) * math.min(1, f * 4)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NightRingsPainter old) => old.t != t;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

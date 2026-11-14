@@ -1,20 +1,88 @@
 {
   "step": "crossroads",
   "title": "The Academy storeroom",
-  "line": "Pack your satchel: take only what you will need at the crossroads.",
-  "hint": "Hmm… something in your satchel will not help at the crossroads.",
+  "line": "Your book is already in your satchel. Pack what you will need at the crossroads — but think twice: every useless thing costs you points. You may take it out again, but the points are gone.",
+  "hint": "Tap the satchel to pack it.",
   "needed": {
-    "crossroads": ["book", "crossroads_spell", "candle"]
+    "crossroads": [
+      "book",
+      "crossroads_spell",
+      "scroll_2",
+      "candle"
+    ]
   },
   "items": [
-    { "id": "book", "label": "Your book", "image": "assets/images/academy/book_closed.webp", "start_in_satchel": true },
-    { "id": "chicken_bbq", "label": "Raw chicken for a barbecue", "image": "assets/images/items/chicken_bbq.webp" },
-    { "id": "crossroads_spell", "label": "The Crossroads Spell", "image": "assets/images/items/spell_scroll.webp" },
-    { "id": "frying_pan", "label": "Frying pan", "image": "assets/images/items/frying_pan.webp" },
-    { "id": "candle", "label": "A candle", "image": "assets/images/items/candle.webp" },
-    { "id": "slippers", "label": "Fluffy slippers", "image": "assets/images/items/slippers.webp" },
-    { "id": "teddy_bear", "label": "Teddy bear", "image": "assets/images/items/teddy_bear.webp" },
-    { "id": "umbrella", "label": "Umbrella", "image": "assets/images/items/umbrella.webp" },
-    { "id": "apple", "label": "Apple", "image": "assets/images/items/apple.webp" }
-  ]
+    {
+      "id": "book",
+      "label": "Your book",
+      "image": "assets/images/academy/book_closed.webp",
+      "start_in_satchel": true,
+      "note": "Your book — it keeps every step of your journey."
+    },
+    {
+      "id": "chicken_bbq",
+      "label": "Raw chicken for a barbecue",
+      "image": "assets/images/items/chicken_bbq.webp",
+      "note": "Raw chicken? The forest creatures will thank you… you will not."
+    },
+    {
+      "id": "crossroads_spell",
+      "label": "Scroll I",
+      "image": "assets/images/items/spell_scroll.webp",
+      "note": "Scroll I — the Crossroads Spell, the words that call the helpers of the other world."
+    },
+    {
+      "id": "scroll_2",
+      "label": "Scroll II",
+      "image": "assets/images/items/spell_scroll.webp",
+      "note": "Scroll II — short charms for Baba Yaga's hut and the Magician's tower. You will need them later tonight."
+    },
+    {
+      "id": "frying_pan",
+      "label": "Frying pan",
+      "image": "assets/images/items/frying_pan.webp",
+      "note": "A frying pan. Heavy, loud, and no help with magic."
+    },
+    {
+      "id": "candle",
+      "label": "A candle",
+      "image": "assets/images/items/candle.webp",
+      "note": "A candle — the crossroads are dark, and the spell is spoken only by candlelight."
+    },
+    {
+      "id": "slippers",
+      "label": "Fluffy slippers",
+      "image": "assets/images/items/slippers.webp",
+      "note": "Fluffy slippers in a wet night forest. Brave choice."
+    },
+    {
+      "id": "teddy_bear",
+      "label": "Teddy bear",
+      "image": "assets/images/items/teddy_bear.webp",
+      "note": "A teddy bear. Sweet — but the crossroads will not be impressed."
+    },
+    {
+      "id": "umbrella",
+      "label": "Umbrella",
+      "image": "assets/images/items/umbrella.webp",
+      "note": "An umbrella. The spirits do not care about rain."
+    },
+    {
+      "id": "apple",
+      "label": "Apple",
+      "image": "assets/images/items/apple.webp",
+      "note": "An apple. Tasty, but not magical tonight."
+    }
+  ],
+  "points": {
+    "needed": 5,
+    "useless": -5
+  },
+  "ready": {
+    "question": "Your satchel is ready for the crossroads. Shall we set off?",
+    "yes": "Yes, let's go!",
+    "no": "Not yet",
+    "book_hint": "Everything you do tonight is written in your book — open it any time, top right."
+  },
+  "read_label": "Read the scroll"
 }

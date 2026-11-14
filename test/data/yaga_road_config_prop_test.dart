@@ -333,11 +333,11 @@ const Map<String, String> _authorTexts = {
   'rope_hint':
       'Three creatures know the way. Choose one and pull it down before the candle burns out!',
   'spell':
-      'Little hut, little hut, turn your back to the forest and your front to me!',
+      'Little hut, little hut, turn your face to me and your back to the forest!',
   'spell_wrong_front':
-      'Little hut, little hut, turn your front to the forest and your back to me!',
+      'Little hut, little hut, turn your face to the forest and your back to me!',
   'spell_wrong_moon':
-      'Little hut, little hut, turn your back to the moon and your front to the sea!',
+      'Little hut, little hut, turn your face to the sea and your back to the moon!',
   'spell_wrong_hop':
       'Little hut, little hut, hop on one leg and dance for me!',
   'apprentice_inside':

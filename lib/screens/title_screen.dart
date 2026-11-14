@@ -80,6 +80,12 @@ class _TitleScreenState extends State<TitleScreen> {
     );
   }
 
+  /// Debug builds only: straight into Baba Yaga's hut (15 Nov).
+  void _debugJumpToYagaHut() {
+    AudioService.instance.allowPlayback();
+    Navigator.pushNamed(context, Routes.yagaHut);
+  }
+
   /// Debug builds only: jump straight to the Wizard's road at the star space.
   void _debugJumpToWizardRoad() {
     AudioService.instance.allowPlayback();
@@ -232,6 +238,12 @@ class _TitleScreenState extends State<TitleScreen> {
                     tooltip: 'Debug: jump to the Yaga road ropes',
                     icon: const Icon(Icons.forest, color: HexColors.silverDark),
                     onPressed: _debugJumpToYagaRoad,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_yaga_hut'),
+                    tooltip: 'Debug: straight into Baba Yaga\'s hut',
+                    icon: const Icon(Icons.cottage, color: HexColors.silverDark),
+                    onPressed: _debugJumpToYagaHut,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_wizard_road'),

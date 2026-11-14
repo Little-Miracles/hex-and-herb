@@ -52,6 +52,20 @@ class StoryData {
   bool get loaded => _loaded;
   String get spellHeading => _spellHeading;
   List<String> get spellLines => _spellLines;
+
+  /// Scroll II (14 Nov): short charms for Baba Yaga and the Magician.
+  String _scroll2Heading = '';
+  List<String> _scroll2Lines = const [];
+  String get scroll2Heading => _scroll2Heading;
+  List<String> get scroll2Lines => _scroll2Lines;
+
+  /// The heading and lines written on a satchel scroll ([itemId] from the
+  /// storeroom); null for anything that is not a scroll.
+  (String, List<String>)? scrollText(String itemId) => switch (itemId) {
+        'crossroads_spell' => (_spellHeading, _spellLines),
+        'scroll_2' => (_scroll2Heading, _scroll2Lines),
+        _ => null,
+      };
   List<String> get decoys => _decoys;
 
   /// A calm pause between story steps, in milliseconds (data).
@@ -94,6 +108,13 @@ class StoryData {
       _spellHeading = spell['heading'].toString();
       _spellLines = [for (final s in spell['lines'] as List) s.toString()];
       _decoys = [for (final s in spell['decoys'] as List) s.toString()];
+      final scroll2 = story['scroll_2'];
+      if (scroll2 is Map) {
+        _scroll2Heading = scroll2['heading']?.toString() ?? '';
+        _scroll2Lines = [
+          for (final s in (scroll2['lines'] as List? ?? const [])) s.toString()
+        ];
+      }
 
       final sp = jsonDecode(await rootBundle
           .loadString('assets/data/scenes/intro_speakers.json'))

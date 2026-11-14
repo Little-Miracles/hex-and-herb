@@ -27,14 +27,16 @@ class AcademyTexts {
   /// Null until [load] runs; `''` on failure.
   String? _pageUnavailable;
 
+  /// Texts of the book pages that are still locked (tab id → text).
+  Map<String, String> _lockedPages = const {};
+
   /// Reads and decodes `assets/data/academy_texts.json`.
   ///
   /// On any error (missing file, malformed JSON, unexpected shape) the fields
   /// fall back to empty lists / an empty string so the getters never throw.
   Future<void> load() async {
     try {
-      final raw =
-          await rootBundle.loadString('assets/data/academy_texts.json');
+      final raw = await rootBundle.loadString('assets/data/academy_texts.json');
       final decoded = jsonDecode(raw);
 
       if (decoded is! Map<dynamic, dynamic>) {
@@ -51,6 +53,13 @@ class AcademyTexts {
       _scrollParagraphs = _coerceStringList(decoded['scroll_text']);
       _bookFirstPageParagraphs = _coerceStringList(decoded['book_first_page']);
       _pageUnavailable = decoded['page_unavailable']?.toString() ?? '';
+      final locked = decoded['locked_pages'];
+      _lockedPages = locked is Map
+          ? {
+              for (final e in locked.entries)
+                e.key.toString(): e.value.toString(),
+            }
+          : const {};
     } on FormatException catch (e) {
       debugPrint(
         '[AcademyTexts] Warning: malformed academy_texts.json — $e. '
@@ -98,6 +107,10 @@ class AcademyTexts {
   /// The data-driven "page not available" message; empty when unavailable.
   String get pageUnavailable => _pageUnavailable ?? '';
 
+  /// The text of a still-locked book page ('recipes', 'herbarium'); empty
+  /// when missing.
+  String lockedPage(String tab) => _lockedPages[tab] ?? '';
+
   /// True once the scroll text has loaded with at least one paragraph.
   bool get scrollLoaded =>
       _scrollParagraphs != null && _scrollParagraphs!.isNotEmpty;
@@ -112,5 +125,6 @@ class AcademyTexts {
     _scrollParagraphs = null;
     _bookFirstPageParagraphs = null;
     _pageUnavailable = null;
+    _lockedPages = const {};
   }
 }

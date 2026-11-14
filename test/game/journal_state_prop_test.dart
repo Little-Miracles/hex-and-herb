@@ -75,16 +75,20 @@ void main() {
     expect(journal.entry('spell')!.text, 'd');
   });
 
-  test('the real journal.json gives 10, 10 and 30 / 20 / 10', () async {
+  test(
+      'the real journal.json: 20 starting stars, no free walk points, 30 / 20 / 10',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final journal = JournalState();
     await journal.load();
     expect(journal.loaded, isTrue);
+    journal.complete('academy_trust');
     journal.complete('forest_walk');
     journal.complete('crossroads_reached');
-    expect(journal.score, 20);
+    expect(journal.score, 20, reason: 'only the starting stars');
     for (final entry in {1: 30, 2: 20, 3: 10, 7: 10}.entries) {
-      await Future<void>.delayed(const Duration(milliseconds: 30)); // let saves finish
+      await Future<void>.delayed(
+          const Duration(milliseconds: 30)); // let saves finish
       SharedPreferences.setMockInitialValues({});
       final fresh = JournalState();
       await fresh.load();
@@ -97,13 +101,29 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final first = JournalState();
     await first.load();
-    first.complete('forest_walk');
+    first.complete('academy_trust');
     first.open('spell');
     await Future<void>.delayed(const Duration(milliseconds: 50));
     final second = JournalState();
     await second.load();
-    expect(second.score, 10);
-    expect(second.entries.map((e) => e.def.id), ['forest_walk', 'spell']);
+    expect(second.score, 20);
+    expect(second.entries.map((e) => e.def.id), ['academy_trust', 'spell']);
     expect(second.entry('spell')!.done, isFalse);
+  });
+
+  propTest('the score may go below 0 and equals the sum of the entries',
+      (random) {
+    final gen = Gen(random);
+    final journal = JournalState.fromDefs(const []);
+    var sawNegative = false;
+    for (var i = 0; i < gen.intInRange(1, 30); i++) {
+      journal.record('e$i', text: 't', points: gen.intInRange(-8, 8));
+      sawNegative = sawNegative || journal.score < 0;
+      expect(journal.score,
+          journal.entries.fold<int>(0, (a, e) => a + e.points));
+    }
+    journal.record('low', text: 't', points: -(journal.score.abs() + 3));
+    expect(journal.score, lessThan(0));
+    expect(sawNegative || journal.score < 0, isTrue);
   });
 }

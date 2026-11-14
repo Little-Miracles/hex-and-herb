@@ -329,12 +329,10 @@ class _YagaHutScreenState extends State<YagaHutScreen>
 
   Offset _spin(Size size) {
     final box = MortarPanel.mortarRect(size);
-    return Offset(
-        box.center.dx, box.top + box.height * MortarPanel.cavityY);
+    return Offset(box.center.dx, box.top + box.height * MortarPanel.cavityY);
   }
 
-  Offset _bookCenter(Size size) => Offset(
-      size.width - 8 - 22,
+  Offset _bookCenter(Size size) => Offset(size.width - 8 - 22,
       MediaQuery.of(context).padding.top + TopBar.barHeight / 2);
 
   Offset _pouchSpot(Rect box) =>
@@ -362,9 +360,15 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     var i = 0;
     for (final item in kc.hunt.doneItems) {
       final pic = item == 'aloe' ? 'aloe_gel' : item;
-      final from = box.center + Offset((i - 1) * box.width * 0.2, -box.height * 0.2);
-      setState(() => _flights.add(_Flight(++_serial, '', from, book,
-          const Size(56, 56), IngredientImage(pic, size: 56),
+      final from =
+          box.center + Offset((i - 1) * box.width * 0.2, -box.height * 0.2);
+      setState(() => _flights.add(_Flight(
+          ++_serial,
+          '',
+          from,
+          book,
+          const Size(56, 56),
+          IngredientImage(pic, size: 56),
           Duration(milliseconds: 900 + 150 * i))));
       i++;
     }
@@ -483,9 +487,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final kc = _kitchen;
     final steps = _steps;
     if (kc == null || steps == null) return;
-    final zone = _hunting()
-        ? _zones(kc).pick(local, _mapFor(_lastSize, kc))
-        : null;
+    final zone =
+        _hunting() ? _zones(kc).pick(local, _mapFor(_lastSize, kc)) : null;
     if (zone?.id == _hoverZone) return;
     setState(() => _hoverZone = zone?.id);
     if (zone != null && zone.right && !steps.found.contains(zone.id)) {
@@ -584,7 +587,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final slot = _slotKeys[herb]?.currentContext?.findRenderObject();
     if (root is! RenderBox || slot is! RenderBox) return null;
     if (!slot.hasSize || !slot.attached) return null;
-    return root.globalToLocal(slot.localToGlobal(slot.size.center(Offset.zero)));
+    return root
+        .globalToLocal(slot.localToGlobal(slot.size.center(Offset.zero)));
   }
 
   void _flightDone(_Flight f) {
@@ -662,8 +666,9 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     if (_sideFor != size) {
       _sideFor = size;
       final map = PictureMap(size, const Alignment(0, 0), kc.picture);
-      _guideSide = chooseGuideSide(
-          map, kc.guide, [for (final z in kc.hunt.zones) map.rectToScreen(z.rect)]);
+      _guideSide = chooseGuideSide(map, kc.guide,
+          [for (final z in kc.hunt.zones) map.rectToScreen(z.rect)],
+          door: map.rectToScreen(kc.door));
     }
     return _guideSide;
   }
@@ -911,8 +916,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                       active: steps?.step == HutStep.done && !_askExit,
                       size: const Size(44, 44),
                       config: _play),
-                  ExitDoorButton(
-                      onTap: () => setState(() => _askExit = true)),
+                  ExitDoorButton(onTap: () => setState(() => _askExit = true)),
                 ],
               ),
             ),
@@ -950,6 +954,26 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   /// The goal line, and under it the three herbs while they are searched.
   Widget _hud(YagaKitchenConfig kc, HutSteps steps, YagaRoadConfig cfg) {
     final showStrip = steps.step == HutStep.herbHunt || _flying.isNotEmpty;
+    final mq = MediaQuery.of(context);
+    // A narrow (phone) screen: the bundles fill the top of the room, so the
+    // herb strip goes down to the bottom, where it covers none of them
+    // (15 Nov). The goal line stays on top; it lets taps through.
+    if (mq.size.aspectRatio < 0.65) {
+      return Positioned.fill(
+        child: Stack(children: [
+          PlayHud(stepText: _goalText(kc, steps), config: _play),
+          if (showStrip)
+            Positioned(
+              left: 8,
+              bottom: mq.padding.bottom + 12,
+              child: KeyedSubtree(
+                key: const ValueKey('hut_strip_bottom'),
+                child: _strip(kc, steps, cfg),
+              ),
+            ),
+        ]),
+      );
+    }
     return PlayHud(
       stepText: _goalText(kc, steps),
       config: _play,

@@ -47,11 +47,11 @@ void main() {
     final rig = await _toCards(tester);
     final texts = rig.cfg.texts;
     expect(texts['spell'],
-        'Little hut, little hut, turn your back to the forest and your front to me!');
+        'Little hut, little hut, turn your face to me and your back to the forest!');
     expect(texts['spell_wrong_front'],
-        'Little hut, little hut, turn your front to the forest and your back to me!');
+        'Little hut, little hut, turn your face to the forest and your back to me!');
     expect(texts['spell_wrong_moon'],
-        'Little hut, little hut, turn your back to the moon and your front to the sea!');
+        'Little hut, little hut, turn your face to the sea and your back to the moon!');
     expect(texts['spell_wrong_hop'],
         'Little hut, little hut, hop on one leg and dance for me!');
     for (final id in SpellCardId.values) {

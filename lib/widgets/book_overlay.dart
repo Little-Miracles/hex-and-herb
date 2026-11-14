@@ -402,7 +402,8 @@ class _OpenBook extends StatelessWidget {
             ),
 
             // ── Herbarium: the heading and the button on the left page ────
-            if (activeTab == BookTab.herbarium)
+            if (activeTab == BookTab.herbarium &&
+                (findThem || bookRecipeKnown()))
               Positioned.fromRect(
                 rect: Rect.fromLTRB(
                   math.max(g.leftPageX, 0) + w * 0.05,
@@ -430,43 +431,43 @@ class _OpenBook extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _RibbonTab(
-                    label: 'Tonight',
-                    color: HexColors.deepPurple,
-                    selected: activeTab == BookTab.tonight,
-                    maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(BookTab.tonight),
-                  ),
-                  const SizedBox(width: 12),
-                  _RibbonTab(
-                    label: 'Artifacts',
-                    color: const Color(0xFF5A3C20),
-                    selected: activeTab == BookTab.artifacts,
-                    maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(BookTab.artifacts),
-                  ),
-                  const SizedBox(width: 12),
-                  _RibbonTab(
-                    label: 'Recipes',
-                    color: HexColors.nearBlack,
-                    selected: activeTab == BookTab.recipes,
-                    maxWidth: ribbonMaxWidth,
-                    onTap: () => onSelectTab(BookTab.recipes),
-                  ),
-                  if (herbariumLabel != null) ...[
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _RibbonTab(
+                      label: 'Tonight',
+                      color: HexColors.deepPurple,
+                      selected: activeTab == BookTab.tonight,
+                      maxWidth: ribbonMaxWidth,
+                      onTap: () => onSelectTab(BookTab.tonight),
+                    ),
                     const SizedBox(width: 12),
                     _RibbonTab(
-                      label: herbariumLabel!,
-                      color: const Color(0xFF2F4A2A),
-                      selected: activeTab == BookTab.herbarium,
+                      label: 'Artifacts',
+                      color: const Color(0xFF5A3C20),
+                      selected: activeTab == BookTab.artifacts,
                       maxWidth: ribbonMaxWidth,
-                      onTap: () => onSelectTab(BookTab.herbarium),
+                      onTap: () => onSelectTab(BookTab.artifacts),
                     ),
+                    const SizedBox(width: 12),
+                    _RibbonTab(
+                      label: 'Recipes',
+                      color: HexColors.nearBlack,
+                      selected: activeTab == BookTab.recipes,
+                      maxWidth: ribbonMaxWidth,
+                      onTap: () => onSelectTab(BookTab.recipes),
+                    ),
+                    if (herbariumLabel != null) ...[
+                      const SizedBox(width: 12),
+                      _RibbonTab(
+                        label: herbariumLabel!,
+                        color: const Color(0xFF2F4A2A),
+                        selected: activeTab == BookTab.herbarium,
+                        maxWidth: ribbonMaxWidth,
+                        onTap: () => onSelectTab(BookTab.herbarium),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                ),
               ),
             ),
 
@@ -490,6 +491,10 @@ class _OpenBook extends StatelessWidget {
   }
 }
 
+/// True once the player has met the Water Spirit and taken his task: from
+/// then on the book shows the recipe and the herbs it needs.
+bool bookRecipeKnown() => JournalState.instance.has('guest_vodyanoy');
+
 /// The scrollable page content over the right page. Kept a real widget so
 /// text, recipes or pictures can be placed here later (req 7).
 class _RightPage extends StatelessWidget {
@@ -512,6 +517,24 @@ class _RightPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Before the Water Spirit's task the recipe and its herbs are unknown:
+    // the pages only promise what will grow there. Baba Yaga showing the
+    // herbs ("Find them") opens the Herbarium anyway.
+    if ((activeTab == BookTab.recipes || activeTab == BookTab.herbarium) &&
+        !findThem &&
+        !bookRecipeKnown()) {
+      // Only the promise: not the journal (its entries and the total belong
+      // to the Tonight page).
+      return SingleChildScrollView(
+        child: Text(
+          AcademyTexts.instance.lockedPage(
+              activeTab == BookTab.recipes ? 'recipes' : 'herbarium'),
+          key: const ValueKey('book_locked_page'),
+          style: HexColors.inkText(
+              fontSize: 18, fontWeight: FontWeight.w600, height: 1.4),
+        ),
+      );
+    }
     if (activeTab == BookTab.recipes) {
       final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
       // No recipe data: an empty tab, no error (7.7).
@@ -583,7 +606,8 @@ class _RibbonTab extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: ConstrainedBox(
         // Grows to fit the label (no fixed width) but never past [maxWidth].
-        constraints: BoxConstraints(minWidth: 44, minHeight: 44, maxWidth: maxWidth),
+        constraints:
+            BoxConstraints(minWidth: 44, minHeight: 44, maxWidth: maxWidth),
         child: DecoratedBox(
           // Ghostly glow sits behind the clipped ribbon when active (req 10).
           decoration: BoxDecoration(

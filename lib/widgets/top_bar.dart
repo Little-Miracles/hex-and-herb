@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'globe_button.dart';
+import 'satchel_button.dart';
 import 'score_counter.dart';
 
 /// The single thin control bar shown across the top of every screen.
@@ -15,7 +16,8 @@ import 'score_counter.dart';
 ///   centred on the screen — above the middle of the scroll / the book.
 /// - **Right:** the [bookButton], sized to fit the bar height, and just left
 ///   of it the [ScoreCounter] (the total from `JournalState`, always visible
-///   on every screen that has the book).
+///   on every screen that has the book) and, once packed, the
+///   [SatchelButton].
 ///
 /// No game UI sits at the bottom of the screen any more — the scroll and the
 /// open book are never covered by buttons.
@@ -58,6 +60,9 @@ class TopBar extends StatelessWidget {
                         if (bookButton != null) ...[
                           if (exitButton != null) exitButton!,
                           const ScoreCounter(),
+                          // The packed satchel, between the score and the
+                          // book (it appears once the satchel is packed).
+                          const SatchelButton(),
                           const SizedBox(width: 6),
                           bookButton!,
                         ],
