@@ -61,3 +61,20 @@ Texts the author gave: the order, the wormwood line, the base line, the borscht 
 ## Testing
 
 Unit tests for the rules; `propTest` for "wrong never counted twice and gathered only grows"; widget tests for the hut, the hit map on 1280x800 and 390x844, the cupboard, the vessels and the two new bottles.
+
+## Part D: Entrance and task note (18 November)
+- Data (`assets/data/yaga_kitchen.json`): `tableBook.rect` [x, y, w, h] in picture pixels (measured on the 1536x719 picture: [610, 354, 132, 70]), `entrance` (times, `handsHeight`, `bookMarginPx`, `minScale`, `viewSteps`), `task` (width, folded size, margins, `hintMs`), sound `creak`. Parsed into `EntranceCfg`, `TaskNoteCfg` and `YagaKitchenConfig.tableBook`.
+- `lib/game/hut_entrance.dart`: `chooseEntranceStop(screen, cfg)` returns an `EntranceStop` (side, view, scale, layout). It tries views nearest the middle first, both edges, and shrinks her step by step; the book must be fully on the screen and clear of her sprite by `bookMarginPx`. `hutAlignment` is the view maths of the screen.
+- `lib/game/task_note_place.dart`: `TaskNotePlace.clamp` and `initial` (pure; phone near the bottom).
+- `lib/widgets/play/task_note.dart`: `TaskNote` (drag, fold, window hint; `CustomSingleChildLayout` clamps with the real size, so a long translation cannot leave the screen). Taps outside the card pass through.
+- `lib/widgets/apprentice_hands.dart`: `ApprenticeHands` (the crossroads hands and sleeves, slide from the bottom).
+- `lib/screens/yaga_hut_screen.dart`: state `_Entrance` (none, waiting, walking, talking, ready); `_startEntrance`, `_openDoor`, `_entranceWho`, `_entranceReply`, `_entranceBook`, `_entranceReady`, `_bookTapped`. The goal line (`PlayHud`) is removed; `TaskNote` holds the strip. `YagaGuideFigure` got `opacity` for the fade-in.
+- `lib/screens/title_screen.dart`: the hut debug jump loads and solves `StoreroomState` first.
+- Decisions: on the first visit the view is fixed (no glide) and dragging is off until the book is tapped, so her stop stays clear of the book. The Herbarium no longer opens by itself on the first visit; the book on the table starts the hunt. The texts `hut_intro`, `goal_*` stay in the file, unused.
+- Testing: `test/screens/yaga_hut_play_test.dart` (entrance, later visit, note, one bubble), `test/game/hut_entrance_prop_test.dart`, `test/game/task_note_place_prop_test.dart`.
+
+## Part E: One scene from door to door (18 November, evening; by Claude)
+- `HutSteps` (pure): `gifts`, `giftsDone`, `takeGift(id)` (0 points), `yarnGiven`, `giveYarn()` (+`pointsYarn`), `finished`; saved as `gifts` and `yarn` in the v2 JSON. `payDoneRewards` pays only the base.
+- `KitchenStore`: ticks the gifts in the recipe when taken; puts `yarn_ball` into the satchel (`artifacts.json`).
+- Data: `gifts` (ginger, turmeric rects), `aloe.rect`, `idleMs`, `herbariumPictures`, `hunt.pointsBase` 10, `pointsYarn` 10, five `other` zones and sway spots; texts `enter_yaga_deal`, `idle_herbHunt_2/3`, `gifts_take`, `gift_*`, `gift_aloe_tip`, `yarn_bubble`, `yarn_ready`, `exit_go`, `task_gifts`, `decoy_other`.
+- Widgets: `AloePot` (code-drawn), `ApprenticeHands(open:)` (open palms picture), `MortarPanel` hands at the bottom holding the pestle (`hands_grip.webp`), `DoorBurst` on the road (warm light into the hut), real herb pictures with a bundle inset in `HerbariumPage`.

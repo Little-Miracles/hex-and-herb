@@ -44,6 +44,7 @@ import 'package:hex_and_herb/widgets/finale/brew_layer.dart';
 import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
+import 'package:hex_and_herb/widgets/play/task_note.dart';
 
 import '../helpers/kitchen_rig.dart';
 import '../helpers/quiet_fonts.dart';
@@ -262,6 +263,47 @@ void main() {
       await _leave(tester);
     });
 
+    shotTest('01b_entrance_who', (tester) async {
+      await _pumpHut(tester, size, introSeen: false);
+      await _settle(tester, rounds: 35);
+      await _shot(tester, '01b_entrance_who', name);
+      await _leave(tester);
+    });
+    shotTest('01c_entrance_hands', (tester) async {
+      await _pumpHut(tester, size, introSeen: false);
+      await _settle(tester, rounds: 35);
+      bubbleEntries(tester).last.onDone();
+      await _settle(tester, rounds: 12);
+      await _shot(tester, '01c_entrance_hands', name);
+      await _leave(tester);
+    });
+    shotTest('01d_entrance_book', (tester) async {
+      await _pumpHut(tester, size, introSeen: false);
+      await _settle(tester, rounds: 35);
+      bubbleEntries(tester).last.onDone();
+      await _settle(tester, rounds: 12);
+      bubbleEntries(tester).last.onDone();
+      await _settle(tester, rounds: 12);
+      bubbleEntries(tester).last.onDone();
+      await _settle(tester, rounds: 10);
+      await _shot(tester, '01d_entrance_book', name);
+      await _leave(tester);
+    });
+    shotTest('01e_task_note', (tester) async {
+      final hut = await _pumpHut(tester, size, introSeen: false);
+      await _settle(tester, rounds: 35);
+      for (var i = 0; i < 3; i++) {
+        bubbleEntries(tester).last.onDone();
+        await _settle(tester, rounds: 12);
+      }
+      final image = tester.widget<Image>(find.byKey(const Key('hut_picture')));
+      final map = PictureMap(
+          size, image.alignment.resolve(TextDirection.ltr), hut.kc.picture);
+      await tester.tapAt(map.rectToScreen(hut.kc.tableBook).center);
+      await _settle(tester, rounds: 10);
+      await _shot(tester, '01e_task_note', name);
+      await _leave(tester);
+    });
     shotTest('02_herb_hunt_cat', (tester) async {
       final hut = await _pumpHut(tester, size);
       await _settle(tester, rounds: 45);
@@ -295,6 +337,11 @@ void main() {
     shotTest('05_herbarium', (tester) async {
       await _pumpHut(tester, size);
       await _settle(tester, rounds: 10);
+      // A later visit: the note is folded, open it first.
+      if (find.byKey(TaskNote.tabKey).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(TaskNote.tabKey));
+        await _settle(tester, rounds: 6);
+      }
       await tester.tap(find.byType(ItemStrip));
       for (var i = 0; i < 40; i++) {
         await tester.runAsync(

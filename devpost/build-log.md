@@ -227,3 +227,16 @@ The rule that never changes: **every magic potion hides a real recipe.**
 | **Baba Yaga's spell follows the tale:** "turn your face to me and your back to the forest" | The order was reversed | As in the fairy tale |
 | **Points are provisional** | | To be balanced once the whole game is put together |
 | **Verified by Kiro:** spec `playthrough-polish`, 4 property tests added | Seven open findings (stale comments, one stale test name, a rule that lives in a widget) are listed in the spec's `tasks.md`; nothing was fixed | Review only, no behaviour changed |
+
+## 18 November — the hut gets an entrance and a task note (spec `yaga-kitchen`, part D)
+| What we decided | What we noticed | Why it matters |
+|---|---|---|
+| **The entrance.** First visit: empty hut, a creak and a flash at the door, Baba Yaga walks in and asks who is there, the apprentice's hands slide in and answer, she points at the book, the book pulses; tapping it opens the task note and starts the hunt. **The task note** (draggable, foldable parchment) replaces the goal line and the herb strip | The recordings showed the hut starting in the middle: the apprentice was invisible, and the strip covered the bundles. Her stop is chosen by maths so she never covers the book (`chooseEntranceStop`) | The player knows who came, why, and what to do. 4 property tests added (note stays on screen, her stop never meets the book on 300 random screens, first place of the note, one Baba Yaga bubble) |
+
+## 18 November (evening) — Baba Yaga's hut as one scene, door to door (by Claude, spec `yaga-kitchen` part E)
+| What we decided | What we noticed | Why it matters |
+|---|---|---|
+| **Nothing is free in her hut.** Baba Yaga asks for half of the herbs for her back; after the mortar the apprentice takes ginger, turmeric and aloe from her table himself; she thanks him with a **locked yarn ball** (the Dragon has the key) | Writing the whole scene step by step showed the holes: she helped for free, 35 of 50 points came for nothing, the gifts flew in by themselves | Every point now comes from an action (herbs 15, mortar 10, yarn ball 10). The yarn ball links the hut to the finale |
+| **No pointing hand in the hunt**; the cat and the herbal (real herb pictures) are the hints; all bundles sway, every bundle answers | The hand gave the answer away; only 7 of ~30 bundles reacted to a tap | The search is a search again |
+| **The way out**: the note disappears, a golden arrow over the door, no exit question | "Go back" was shown as a task; the exit icon was missed | The player knows the scene is over |
+| **Pictures from Gemini** (yarn ball, open hands, hands for the mortar) cut out of a green background in code; a warm light burst at the hut door; an aloe pot drawn in code | One mortar picture did not fit (sleeves ended in the air) and was replaced by another | 1 property test added (gifts in any order, yarn ball once, survives a reload); 793 tests pass |

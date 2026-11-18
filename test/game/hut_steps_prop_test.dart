@@ -244,7 +244,50 @@ void main() {
     final score = ledger.score;
     steps.payDoneRewards();
     steps.payDoneRewards();
-    expect(ledger.score - score, 15 + 20);
+    // 18 Nov: only the base is paid here; the gifts are taken by hand.
+    expect(ledger.score - score, cfg.pointsBase);
     expect(ledger.events.where((e) => e.id == 'yaga_base').length, 1);
+    expect(steps.gifts, isEmpty);
+  });
+
+  // 18 Nov: after the mortar the apprentice takes ginger, turmeric and aloe
+  // (no points), then Baba Yaga gives her yarn ball (+pointsYarn, once).
+  propTest('gifts in any order, any repeats: yarn once, after all gifts',
+      (random) {
+    final ledger = MemoryKitchenLedger();
+    final steps = HutSteps(cfg, ledger);
+    expect(steps.takeGift('ginger'), isFalse, reason: 'not before the base');
+    for (final id in rightIds) {
+      steps.tapBundle(id);
+    }
+    for (var i = 0; i < cfg.grindSteps; i++) {
+      steps.grind();
+    }
+    steps.payDoneRewards();
+    final score = ledger.score;
+    final ids = [...cfg.doneItems, 'nope'];
+    for (var i = 0; i < 12; i++) {
+      final id = ids[random.nextInt(ids.length)];
+      final before = steps.gifts.length;
+      final took = steps.takeGift(id);
+      expect(took, steps.gifts.length == before + 1);
+      if (!steps.giftsDone) {
+        expect(steps.giveYarn(), isFalse);
+        expect(steps.finished, isFalse);
+      }
+    }
+    for (final id in cfg.doneItems) {
+      steps.takeGift(id);
+    }
+    expect(ledger.score, score, reason: 'gifts give no points');
+    expect(steps.giveYarn(), isTrue);
+    expect(steps.giveYarn(), isFalse);
+    expect(steps.finished, isTrue);
+    expect(ledger.score - score, cfg.pointsYarn);
+    // It survives a reload.
+    final again = HutSteps(cfg, MemoryKitchenLedger())
+      ..restore(steps.toJson(), baseTaskDone: true);
+    expect(again.gifts, cfg.doneItems.toSet());
+    expect(again.finished, isTrue);
   });
 }

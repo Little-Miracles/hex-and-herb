@@ -10,10 +10,14 @@ Map<String, dynamic> _json() =>
         as Map<String, dynamic>;
 
 void main() {
-  test('the data file loads with the seven swaying bundles', () {
+  test('the data file loads; every hunt bundle sways, and the others too',
+      () {
     final cfg = YagaKitchenConfig.fromJson(_json());
+    // 18 Nov: all bundles under the ceiling sway, not only the seven of the
+    // hunt (o1..o5 are the other bundles).
     expect(cfg.herbs.map((h) => h.id).toSet(),
-        cfg.hunt.swayHerbIds.values.toSet());
+        containsAll(cfg.hunt.swayHerbIds.values));
+    expect(cfg.herbs.length, 12);
     // Every bundle is a painted one on the hut picture.
     expect(cfg.herbs.where((h) => h.drawn != null), isEmpty);
   });

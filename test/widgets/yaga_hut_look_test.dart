@@ -13,7 +13,9 @@ import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
 import 'package:hex_and_herb/screens/yaga_hut_screen.dart';
 
+import '../helpers/kitchen_rig.dart';
 import '../helpers/road_rig.dart';
+import 'package:hex_and_herb/game/hut_steps.dart';
 
 YagaRoadConfig _config() => YagaRoadConfig.fromJson(Map<String, dynamic>.from(
     jsonDecode(File('assets/data/scenes/yaga_road.json').readAsStringSync())
@@ -23,6 +25,7 @@ Future<YagaRoadConfig> _pumpHut(WidgetTester tester, Size size) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final cfg = _config();
+  final kc = kitchenConfig();
   await prepareRoad(tester);
   await tester.runAsync(() async {
     await StoryData.instance.load();
@@ -32,7 +35,14 @@ Future<YagaRoadConfig> _pumpHut(WidgetTester tester, Size size) async {
     notifier: LanguageState(),
     child: AudioStateScope(
       notifier: AudioState(),
-      child: MaterialApp(home: YagaHutScreen(config: cfg)),
+      child: MaterialApp(
+        // A later visit: the first visit has its own entrance and view.
+        home: YagaHutScreen(
+          config: cfg,
+          kitchen: kc,
+          steps: HutSteps(kc.hunt, MemoryKitchenLedger())..markIntroSeen(),
+        ),
+      ),
     ),
   ));
   await tester.pump();

@@ -19,6 +19,7 @@ class YagaGuideFigure extends StatelessWidget {
     required this.side,
     required this.speaking,
     required this.breath,
+    this.opacity = 1,
   });
 
   final GuideLayout layout;
@@ -33,6 +34,9 @@ class YagaGuideFigure extends StatelessWidget {
 
   /// 0..1 slow, looping with reverse.
   final Animation<double> breath;
+
+  /// 0..1; she fades in when she walks in at the door.
+  final double opacity;
 
   static const Key figureKey = Key('yaga_guide');
   static const Key shadowKey = Key('yaga_guide_shadow');
@@ -49,62 +53,65 @@ class YagaGuideFigure extends StatelessWidget {
     return Positioned.fromRect(
       rect: r.inflate(r.width * 0.2).translate(0, 0),
       child: IgnorePointer(
-        child: Center(
-          child: SizedBox(
-            width: r.width,
-            height: r.height,
-            child: Stack(clipBehavior: Clip.none, children: [
-              // The shadow under her feet.
-              Positioned(
-                key: shadowKey,
-                left: -r.width * 0.1,
-                right: -r.width * 0.1,
-                bottom: -r.height * 0.025,
-                height: r.height * 0.07,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.rectangle,
-                    gradient: RadialGradient(
-                      colors: [Color(0x99291606), Color(0x00291606)],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: breath,
-                  builder: (_, child) => Transform.scale(
-                    scale: 1 +
-                        (breathMax - 1) *
-                            Curves.easeInOut.transform(breath.value),
-                    alignment: Alignment.bottomCenter,
-                    child: child,
-                  ),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(
-                        end: speaking ? (side == 'left' ? tilt : -tilt) : 0),
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeOut,
-                    builder: (_, angle, child) => Transform.rotate(
-                        angle: angle,
-                        alignment: Alignment.bottomCenter,
-                        child: child),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      child: Image.asset(
-                        pose.image,
-                        key: ValueKey('yaga_guide_$poseKey'),
-                        fit: BoxFit.contain,
-                        alignment: Alignment.bottomCenter,
-                        errorBuilder: (_, __, ___) => PlaceholderWidget(
-                            label: pose.image.split('/').last,
-                            color: const Color(0xFF6B4A2B)),
+        child: Opacity(
+          opacity: opacity,
+          child: Center(
+            child: SizedBox(
+              width: r.width,
+              height: r.height,
+              child: Stack(clipBehavior: Clip.none, children: [
+                // The shadow under her feet.
+                Positioned(
+                  key: shadowKey,
+                  left: -r.width * 0.1,
+                  right: -r.width * 0.1,
+                  bottom: -r.height * 0.025,
+                  height: r.height * 0.07,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.rectangle,
+                      gradient: RadialGradient(
+                        colors: [Color(0x99291606), Color(0x00291606)],
                       ),
                     ),
                   ),
                 ),
-              ),
-            ]),
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: breath,
+                    builder: (_, child) => Transform.scale(
+                      scale: 1 +
+                          (breathMax - 1) *
+                              Curves.easeInOut.transform(breath.value),
+                      alignment: Alignment.bottomCenter,
+                      child: child,
+                    ),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                          end: speaking ? (side == 'left' ? tilt : -tilt) : 0),
+                      duration: const Duration(milliseconds: 350),
+                      curve: Curves.easeOut,
+                      builder: (_, angle, child) => Transform.rotate(
+                          angle: angle,
+                          alignment: Alignment.bottomCenter,
+                          child: child),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        child: Image.asset(
+                          pose.image,
+                          key: ValueKey('yaga_guide_$poseKey'),
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomCenter,
+                          errorBuilder: (_, __, ___) => PlaceholderWidget(
+                              label: pose.image.split('/').last,
+                              color: const Color(0xFF6B4A2B)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
           ),
         ),
       ),

@@ -85,9 +85,11 @@ HuntConfig huntFromJson(
     pointsDecoy: _int(json['pointsDecoy'], 'hunt.pointsDecoy'),
     pointsDone: _int(json['pointsDone'], 'hunt.pointsDone'),
     pointsBase: _int(json['pointsBase'], 'hunt.pointsBase'),
+    pointsYarn: json['pointsYarn'] is int ? json['pointsYarn'] as int : 10,
     texts: texts,
     swayHerbIds: {
-      for (final e in sway.entries) e.key: _str(e.value, 'hunt.swayHerbIds.${e.key}'),
+      for (final e in sway.entries)
+        e.key: _str(e.value, 'hunt.swayHerbIds.${e.key}'),
     },
     catEyes: CatEyesCfg(
       x: _num(eyes['x'], 'hunt.catEyes.x', hi: picture.width),
@@ -106,10 +108,55 @@ HuntConfig huntFromJson(
     leafLifeMs: _int(json['leafLifeMs'], 'hunt.leafLifeMs', lo: 1),
     minHitPx: _num(json['minHitPx'], 'hunt.minHitPx', lo: 1),
     decoyBubbleMs: _int(json['decoyBubbleMs'], 'hunt.decoyBubbleMs', lo: 1),
-    flyToSlotMs: _int(json['flyToSlotMs'], 'hunt.flyToSlotMs', lo: 400, hi: 800),
+    flyToSlotMs:
+        _int(json['flyToSlotMs'], 'hunt.flyToSlotMs', lo: 400, hi: 800),
     // Pouring and the pouch's flight together stay within 2 seconds.
     pourMs: _int(json['pourMs'], 'hunt.pourMs', lo: 1, hi: 1000),
     pouchFlyMs: _int(json['pouchFlyMs'], 'hunt.pouchFlyMs', lo: 1, hi: 1000),
+  );
+}
+
+/// `tableBook.rect` is [x, y, width, height] in picture pixels.
+Rect _tableBook(dynamic v, Size picture) {
+  final l = _list(_map(v, 'tableBook')['rect'], 'tableBook.rect');
+  if (l.length != 4) _bad('tableBook.rect');
+  final r = Rect.fromLTWH(
+    _num(l[0], 'tableBook.rect[0]', hi: picture.width),
+    _num(l[1], 'tableBook.rect[1]', hi: picture.height),
+    _num(l[2], 'tableBook.rect[2]', lo: 1, hi: picture.width),
+    _num(l[3], 'tableBook.rect[3]', lo: 1, hi: picture.height),
+  );
+  if (r.right > picture.width || r.bottom > picture.height) {
+    _bad('tableBook.rect');
+  }
+  return r;
+}
+
+EntranceCfg _entrance(dynamic v) {
+  final m = _map(v, 'entrance');
+  return EntranceCfg(
+    startMs: _int(m['startMs'], 'entrance.startMs'),
+    flashMs: _int(m['flashMs'], 'entrance.flashMs', lo: 1),
+    walkMs: _int(m['walkMs'], 'entrance.walkMs', lo: 1),
+    handsSlideMs: _int(m['handsSlideMs'], 'entrance.handsSlideMs', lo: 1),
+    handsHeight: _num(m['handsHeight'], 'entrance.handsHeight', lo: 0.1, hi: 1),
+    bookMarginPx: _num(m['bookMarginPx'], 'entrance.bookMarginPx', hi: 100),
+    minScale: _num(m['minScale'], 'entrance.minScale', lo: 0.2, hi: 1),
+    viewSteps: _int(m['viewSteps'], 'entrance.viewSteps', lo: 1, hi: 400),
+  );
+}
+
+TaskNoteCfg _task(dynamic v) {
+  final m = _map(v, 'task');
+  return TaskNoteCfg(
+    width: _num(m['width'], 'task.width', lo: 100, hi: 600),
+    foldedSize: _num(m['foldedSize'], 'task.foldedSize', lo: 44, hi: 120),
+    margin: _num(m['margin'], 'task.margin', hi: 100),
+    gap: _num(m['gap'], 'task.gap', hi: 200),
+    phoneBottomGap: _num(m['phoneBottomGap'], 'task.phoneBottomGap', hi: 200),
+    slotSize: _num(m['slotSize'], 'task.slotSize', lo: 20, hi: 100),
+    hintMs: _int(m['hintMs'], 'task.hintMs', lo: 1),
+    startBottom: m['startBottom'] == true,
   );
 }
 
@@ -159,6 +206,10 @@ class GuideCfg {
 
   final GuidePoseCfg point;
   final GuidePoseCfg herbs;
+
+  /// The same guide at [k] times her size (the entrance on a narrow screen).
+  GuideCfg scaled(double k) =>
+      GuideCfg(idleSec, heightFraction * k, feetY, leftX, rightX, point, herbs);
 }
 
 class SwayCfg {
@@ -169,8 +220,8 @@ class SwayCfg {
 }
 
 class PeekCfg {
-  const PeekCfg(this.id, this.image, this.edgeX, this.feetY, this.height,
-      this.dir);
+  const PeekCfg(
+      this.id, this.image, this.edgeX, this.feetY, this.height, this.dir);
   final String id;
   final String image;
   final double edgeX;
@@ -182,8 +233,8 @@ class PeekCfg {
 }
 
 class WalkCfg {
-  const WalkCfg(this.image, this.feetY, this.height, this.fromX, this.toX,
-      this.seconds);
+  const WalkCfg(
+      this.image, this.feetY, this.height, this.fromX, this.toX, this.seconds);
   final String image;
   final double feetY;
   final double height;
@@ -199,6 +250,53 @@ class SpiderCfg {
   final double restY;
   final double dropY;
   final double size;
+}
+
+/// The first visit: the empty hut, the creak, Baba Yaga's walk and the
+/// apprentice's hands (times in ms; [handsHeight] is a fraction of the
+/// screen height).
+class EntranceCfg {
+  const EntranceCfg({
+    this.startMs = 1000,
+    this.flashMs = 600,
+    this.walkMs = 1600,
+    this.handsSlideMs = 500,
+    this.handsHeight = 0.5,
+    this.bookMarginPx = 4,
+    this.minScale = 0.5,
+    this.viewSteps = 50,
+  });
+  final int startMs, flashMs, walkMs, handsSlideMs;
+  final double handsHeight;
+
+  /// Free space kept between Baba Yaga and the book on the table.
+  final double bookMarginPx;
+
+  /// She may shrink to this fraction of her size to fit beside the book.
+  final double minScale;
+
+  /// Views tried (0..1 across the picture) when looking for her place.
+  final int viewSteps;
+}
+
+/// The task note (logical pixels, ms).
+class TaskNoteCfg {
+  const TaskNoteCfg({
+    this.width = 280,
+    this.foldedSize = 48,
+    this.margin = 8,
+    this.gap = 12,
+    this.phoneBottomGap = 16,
+    this.slotSize = 40,
+    this.hintMs = 4500,
+    this.startBottom = false,
+  });
+  final double width, foldedSize, margin, gap, phoneBottomGap, slotSize;
+  final int hintMs;
+
+  /// The note first opens near the bottom on every screen, not only on a
+  /// phone (18 Nov: at the top it covered the cat and Baba Yaga's head).
+  final bool startBottom;
 }
 
 class KitchenTimings {
@@ -242,6 +340,13 @@ class YagaKitchenConfig {
     required this.timings,
     required this.texts,
     required this.hunt,
+    this.tableBook = const Rect.fromLTWH(610, 354, 132, 70),
+    this.entrance = const EntranceCfg(),
+    this.task = const TaskNoteCfg(),
+    this.herbariumPictures = const {},
+    this.aloe,
+    this.gifts = const {},
+    this.idleMs = 20000,
   });
 
   static const String assetPath = 'assets/data/yaga_kitchen.json';
@@ -251,6 +356,7 @@ class YagaKitchenConfig {
 
   final Size picture;
   final List<HerbSpot> herbs;
+
   /// The hut door in picture pixels.
   final Rect door;
   final GuideCfg guide;
@@ -265,10 +371,34 @@ class YagaKitchenConfig {
   /// The herb hunt rules, with the journal texts from [texts].
   final HuntConfig hunt;
 
+  /// The open book on the table (picture pixels).
+  final Rect tableBook;
+  final EntranceCfg entrance;
+  final TaskNoteCfg task;
+
+  /// Herbarium: a real picture of each herb (18 Nov), herb id to asset path.
+  /// A missing one keeps the bundle cut from the hut picture.
+  final Map<String, String> herbariumPictures;
+
+  /// The aloe pot on the table, [x, y, width, height] in picture pixels.
+  final Rect? aloe;
+
+  /// Ginger and turmeric on the table: id to [x, y, width, height] in
+  /// picture pixels (the aloe is [aloe]).
+  final Map<String, Rect> gifts;
+
+  /// Baba Yaga repeats a hint after this long without input (18 Nov: 6 s
+  /// made her talk all the time).
+  final int idleMs;
+
   String text(String key) {
     final t = texts[key];
     return (t == null || t.trim().isEmpty) ? kMissingText : t;
   }
+
+  /// A wrong bundle's line: its own, or the common `decoy_other`.
+  String decoyText(String id) =>
+      texts.containsKey('decoy_$id') ? text('decoy_$id') : text('decoy_other');
 
   HerbSpot? herb(String id) {
     for (final h in herbs) {
@@ -279,8 +409,8 @@ class YagaKitchenConfig {
 
   factory YagaKitchenConfig.fromJson(Map<String, dynamic> json) {
     final pic = _list(json['picture'], 'picture', min: 2);
-    final picture = Size(_num(pic[0], 'picture[0]', lo: 1),
-        _num(pic[1], 'picture[1]', lo: 1));
+    final picture = Size(
+        _num(pic[0], 'picture[0]', lo: 1), _num(pic[1], 'picture[1]', lo: 1));
     final spider = _map(json['spider'], 'spider');
     final walk = _map(json['walk'], 'walk');
 
@@ -298,7 +428,8 @@ class YagaKitchenConfig {
     final door =
         _rect(_map(json['door'], 'door')['rect'], 'door.rect', picture);
     final sw = _map(json['sway'], 'sway');
-    final sway = SwayCfg(_num(sw['minSec'], 'sway.minSec', lo: 0.5, hi: 30),
+    final sway = SwayCfg(
+        _num(sw['minSec'], 'sway.minSec', lo: 0.5, hi: 30),
         _num(sw['maxSec'], 'sway.maxSec', lo: 0.5, hi: 30),
         _num(sw['degrees'], 'sway.degrees', lo: 0, hi: 15));
     if (sway.minSec > sway.maxSec) _bad('sway.maxSec');
@@ -312,11 +443,14 @@ class YagaKitchenConfig {
       final fs = _list(m['faceSize'], '$f.faceSize', min: 2);
       return GuidePoseCfg(
           _str(m['image'], '$f.image'),
-          Size(_num(sz[0], '$f.size[0]', lo: 1), _num(sz[1], '$f.size[1]', lo: 1)),
-          Offset(_num(face[0], '$f.face[0]', hi: 1), _num(face[1], '$f.face[1]', hi: 1)),
+          Size(_num(sz[0], '$f.size[0]', lo: 1),
+              _num(sz[1], '$f.size[1]', lo: 1)),
+          Offset(_num(face[0], '$f.face[0]', hi: 1),
+              _num(face[1], '$f.face[1]', hi: 1)),
           Offset(_num(fs[0], '$f.faceSize[0]', hi: 1),
               _num(fs[1], '$f.faceSize[1]', hi: 1)));
     }
+
     final guide = GuideCfg(
         _int(gd['idleSec'], 'guide.idleSec', lo: 1, hi: 120),
         _num(gd['heightFraction'], 'guide.heightFraction', lo: 0.2, hi: 0.95),
@@ -386,6 +520,33 @@ class YagaKitchenConfig {
       timings: KitchenTimings(timings),
       texts: textsMap,
       hunt: huntFromJson(_map(json['hunt'], 'hunt'), picture, textsMap),
+      tableBook: _tableBook(json['tableBook'], picture),
+      entrance: _entrance(json['entrance']),
+      task: _task(json['task']),
+      aloe: json['aloe'] is Map && (json['aloe'] as Map)['rect'] is List
+          ? (() {
+              final r = ((json['aloe'] as Map)['rect'] as List)
+                  .map((e) => (e as num).toDouble())
+                  .toList();
+              return Rect.fromLTWH(r[0], r[1], r[2], r[3]);
+            })()
+          : null,
+      gifts: {
+        for (final e in ((json['gifts'] as Map?) ?? const {}).entries)
+          if (e.value is List && (e.value as List).length == 4)
+            e.key as String: Rect.fromLTWH(
+                ((e.value as List)[0] as num).toDouble(),
+                ((e.value as List)[1] as num).toDouble(),
+                ((e.value as List)[2] as num).toDouble(),
+                ((e.value as List)[3] as num).toDouble()),
+      },
+      idleMs: json['idleMs'] is int ? json['idleMs'] as int : 20000,
+      herbariumPictures: {
+        for (final e
+            in ((json['herbariumPictures'] as Map?) ?? const {}).entries)
+          if (e.key is String && e.value is String && e.key != 'note')
+            e.key as String: e.value as String,
+      },
     );
     for (final k in kKitchenTextKeys) {
       if (!cfg.texts.containsKey(k)) _bad('texts.$k');

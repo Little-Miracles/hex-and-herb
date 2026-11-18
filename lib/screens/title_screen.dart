@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart' as w;
 import '../data/dialogue_service.dart';
 import '../game/audio_service.dart';
 import '../game/finale/finale_debug.dart';
+import '../game/journal_state.dart';
 import '../game/rope_hint.dart';
+import '../game/storeroom_state.dart';
 import '../game/yaga_trip.dart';
 import '../main.dart';
 import '../theme.dart';
@@ -73,6 +75,7 @@ class _TitleScreenState extends State<TitleScreen> {
   /// Debug builds only: jump straight to the Yaga road at the ropes stage.
   void _debugJumpToYagaRoad() {
     AudioService.instance.allowPlayback();
+    _debugGiveWaterSpiritTask();
     Navigator.pushNamed(
       context,
       Routes.yaga,
@@ -81,9 +84,22 @@ class _TitleScreenState extends State<TitleScreen> {
   }
 
   /// Debug builds only: straight into Baba Yaga's hut (15 Nov).
-  void _debugJumpToYagaHut() {
+  /// The jump skips packing, so the satchel is marked packed here (debug
+  /// only) and the top bar looks like in the real game.
+  Future<void> _debugJumpToYagaHut() async {
     AudioService.instance.allowPlayback();
+    await StoreroomState.instance.load();
+    StoreroomState.instance.solve();
+    _debugGiveWaterSpiritTask();
+    if (!mounted) return;
     Navigator.pushNamed(context, Routes.yagaHut);
+  }
+
+  /// Debug jumps skip the crossroads, where the Water Spirit gives his task;
+  /// without it the book shows no herbs and no recipe (18 Nov). Debug only.
+  void _debugGiveWaterSpiritTask() {
+    JournalState.instance.open('guest_vodyanoy');
+    JournalState.instance.open('yaga_base');
   }
 
   /// Debug builds only: jump straight to the Wizard's road at the star space.

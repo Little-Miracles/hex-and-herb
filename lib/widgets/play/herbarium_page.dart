@@ -14,6 +14,7 @@ const double _rowMinWidth = 300;
 const double _rowFrameFrac = 0.30; // each of three: at least 25 %
 const double _columnFrameFrac = 0.5; // one per line: at least 40 %
 const double _frameAspect = 2.2; // frame height / frame width: a tall bundle
+const double _pictureAspect = 1.25; // the same for a real herb picture (18 Nov)
 
 /// Which part of the page to show. The open book puts the drawings on the
 /// right page and the heading, the bottom line and the button on the left.
@@ -114,6 +115,7 @@ class _HerbariumPageState extends State<HerbariumPage> {
             source: kc?.hunt.zone(id)?.rect,
             backdrop: _backdrop ?? '',
             provider: widget.provider,
+            picture: kc?.herbariumPictures[id],
           );
       final bottom = <Widget>[
         Text(
@@ -188,15 +190,20 @@ class _HerbEntry extends StatelessWidget {
     required this.source,
     required this.backdrop,
     required this.provider,
+    this.picture,
   });
   final String id, name, hint, backdrop;
+
+  /// The real picture of the herb; the hut bundle then sits small in the
+  /// corner, so the player still knows what to look for under the ceiling.
+  final String? picture;
   final double frameW, itemW;
   final Rect? source;
   final ImageProvider? provider;
 
   @override
   Widget build(BuildContext context) {
-    final frameH = frameW * _frameAspect;
+    final frameH = frameW * (picture != null ? _pictureAspect : _frameAspect);
     const pad = 4.0;
     return SizedBox(
       width: itemW,
@@ -217,17 +224,21 @@ class _HerbEntry extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(pad),
                 child: Center(
-                  child: source == null
-                      ? _Missing(
-                          name: name, w: frameW - 2 * pad, h: frameH - 2 * pad)
-                      : HerbCutout(
-                          imagePath: backdrop,
-                          provider: provider,
-                          source: source!,
-                          name: name,
-                          width: frameW - 2 * pad,
-                          height: frameH - 2 * pad,
-                        ),
+                  child: picture != null
+                      ? _withPicture(frameW - 2 * pad, frameH - 2 * pad)
+                      : source == null
+                          ? _Missing(
+                              name: name,
+                              w: frameW - 2 * pad,
+                              h: frameH - 2 * pad)
+                          : HerbCutout(
+                              imagePath: backdrop,
+                              provider: provider,
+                              source: source!,
+                              name: name,
+                              width: frameW - 2 * pad,
+                              height: frameH - 2 * pad,
+                            ),
                 ),
               ),
             ),
@@ -312,6 +323,62 @@ class _FindButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+extension on _HerbEntry {
+  /// The real picture fills the frame; the bundle from the hut picture sits
+  /// in the lower right corner on a parchment card.
+  Widget _withPicture(double w, double h) {
+    // The bundle keeps its own shape (never stretched): its height is about
+    // half the frame, its width follows the bundle's rectangle.
+    final r = source;
+    final ratio = r == null ? 0.45 : r.width / r.height;
+    final insetH = h * 0.55;
+    final insetW = (insetH - 6) * ratio + 6;
+    return SizedBox(
+      width: w,
+      height: h,
+      child: Stack(children: [
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Image.asset(picture!,
+                key: Key('herbarium_picture_$id'),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _Missing(name: name, w: w, h: h)),
+          ),
+        ),
+        if (source != null)
+          Positioned(
+            right: 4,
+            bottom: 4,
+            width: insetW,
+            height: insetH,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFDDB8),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: HexColors.ink.withOpacity(0.5)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x66000000), blurRadius: 4)
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: HerbCutout(
+                  imagePath: backdrop,
+                  provider: provider,
+                  source: source!,
+                  name: name,
+                  width: insetW - 6,
+                  height: insetH - 6,
+                ),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

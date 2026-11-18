@@ -69,7 +69,7 @@ void main() {
       final road = await prepareRoad(tester);
       final kc = kitchenConfig();
       final ledger = MemoryKitchenLedger(5);
-      final steps = HutSteps(kc.hunt, ledger);
+      final steps = HutSteps(kc.hunt, ledger)..markIntroSeen();
       if (withBase) {
         for (final id in ['thyme', 'marjoram', 'rosemary']) {
           steps.tapBundle(id);

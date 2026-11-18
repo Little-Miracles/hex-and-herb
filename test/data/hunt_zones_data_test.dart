@@ -10,12 +10,15 @@ void main() {
   final cfg = YagaKitchenConfig.fromJson(raw);
   final hunt = cfg.hunt;
 
-  test('exactly 7 zones: 3 right, 4 decoys', () {
-    expect(hunt.zones.length, 7);
+  // 18.11: five more bundles under the ceiling answer as wrong (other1..5,
+  // one common line), so a tap on any bundle has a result.
+  test('12 zones: 3 right, 4 named decoys, 5 other bundles', () {
+    expect(hunt.zones.length, 12);
     expect(hunt.zones.where((z) => z.right).map((z) => z.id).toSet(),
         {'thyme', 'marjoram', 'rosemary'});
     expect(hunt.zones.where((z) => !z.right).map((z) => z.id).toSet(),
-        {'dill', 'garlic', 'hops', 'wormwood'});
+        {'dill', 'garlic', 'hops', 'wormwood', 'other1', 'other2', 'other3',
+         'other4', 'other5'});
   });
 
   test('no two zones overlap by any area', () {
@@ -30,11 +33,13 @@ void main() {
 
   test('every zone has a swaying bundle and a ledger text', () {
     for (final z in hunt.zones) {
-      expect(cfg.herb(hunt.swayHerbIds[z.id]!), isNotNull, reason: z.id);
+      if (!z.id.startsWith('other')) {
+        expect(cfg.herb(hunt.swayHerbIds[z.id]!), isNotNull, reason: z.id);
+      }
       if (z.right) {
         expect(hunt.text('herb_found_${z.id}'), isNotEmpty);
       } else {
-        expect(hunt.text('decoy_${z.id}'), isNotEmpty);
+        expect(hunt.decoyText(z.id), isNotEmpty);
       }
     }
     expect(hunt.text('base_ready'), 'Herbal base ready');
@@ -46,7 +51,7 @@ void main() {
           'Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too.',
       'goal_herbHunt':
           'Find the three herbs from your book under the ceiling. Watch the cat.',
-      'goal_mortar': 'Grind the herbs: draw circles in the mortar.',
+      'goal_mortar': 'Grind the herbs with the pestle: draw circles in the stone bowl.',
       'herb_found_thyme': 'Herb found: Thyme',
       'herb_found_marjoram': 'Herb found: Marjoram',
       'herb_found_rosemary': 'Herb found: Rosemary',
@@ -54,11 +59,12 @@ void main() {
       'decoy_garlic':
           'Garlic? Are you hunting vampires or curing a Water Spirit?!',
       'decoy_hops': "Hops are for the Leshy's beer. Put them back.",
+      'decoy_other': 'Not that one, child. Look at your book!',
       'decoy_wormwood':
           'Wormwood! Bitter as my mother-in-law. Not that one.',
       'mortar_start': 'Round and round, child. Like stirring porridge.',
       'done_bubble':
-          'Not bad, apprentice! You did not even break my mortar. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.',
+          'Now that smells right! Not bad, apprentice — you did not even break my pestle. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.',
       'base_ready': 'Herbal base ready',
       'herbs_counter': 'Herbs {n}/3',
       'find_them': 'Find them',
@@ -72,6 +78,7 @@ void main() {
       'herbarium_bottom': "Find these three bundles under Baba Yaga's ceiling.",
     };
     expected.forEach((k, v) => expect(cfg.texts[k], v, reason: k));
+    // Author's lines (18.11): none of them is the TODO marker any more.
     for (final k in [
       'idle_herbHunt',
       'idle_mortar',
@@ -80,7 +87,7 @@ void main() {
       'slot_label_marjoram',
       'slot_label_rosemary',
     ]) {
-      expect(cfg.texts[k], kMissingText, reason: k);
+      expect(cfg.texts[k], isNot(kMissingText), reason: k);
     }
   });
 

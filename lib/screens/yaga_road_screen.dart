@@ -27,6 +27,8 @@ import '../widgets/glow_prints.dart';
 import '../widgets/hut_glade.dart';
 import '../widgets/intro_effects.dart' show DropRipples;
 import '../widgets/placeholder_asset.dart';
+import '../widgets/cover_frames.dart' show CoverMapper;
+import '../widgets/door_burst.dart';
 import '../widgets/road_flash.dart';
 import '../widgets/road_fog.dart';
 import '../widgets/rope_stage.dart';
@@ -202,10 +204,10 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     final cfg = _cfg;
     if (cfg != null) {
       evictFrames([
-        ...numberedFrames(cfg.glade.wait.dir, cfg.glade.wait.prefix,
-            cfg.glade.wait.count),
-        ...numberedFrames(cfg.glade.turn.dir, cfg.glade.turn.prefix,
-            cfg.glade.turn.count),
+        ...numberedFrames(
+            cfg.glade.wait.dir, cfg.glade.wait.prefix, cfg.glade.wait.count),
+        ...numberedFrames(
+            cfg.glade.turn.dir, cfg.glade.turn.prefix, cfg.glade.turn.count),
       ]);
     }
     final saved = _savedCacheBytes;
@@ -248,8 +250,7 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
   }
 
   /// Length of a sound in ms, from the config (also used with sound off).
-  int _ms(String sound) =>
-      (((_cfg?.sounds[sound]) ?? 0) * 1000).round();
+  int _ms(String sound) => (((_cfg?.sounds[sound]) ?? 0) * 1000).round();
 
   // ── Start ─────────────────────────────────────────────────────────────────
 
@@ -346,8 +347,8 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     _play('candle_out');
     _hutLoad = _preloadAll([
       ...kGhostFrames,
-      ...numberedFrames(cfg.glade.wait.dir, cfg.glade.wait.prefix,
-          cfg.glade.wait.count),
+      ...numberedFrames(
+          cfg.glade.wait.dir, cfg.glade.wait.prefix, cfg.glade.wait.count),
     ]).then((_) {
       _hutLoaded = true;
     });
@@ -397,7 +398,8 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
       setState(() => _handPrints.add(GlowPrint(
             at: Offset(pt.x, pt.y),
             heightFraction: 0.14,
-            rotation: (e.left ? -0.25 : 0.25) + (_random.nextDouble() - 0.5) * 0.3,
+            rotation:
+                (e.left ? -0.25 : 0.25) + (_random.nextDouble() - 0.5) * 0.3,
             hand: true,
             mirror: !e.left,
           )));
@@ -517,8 +519,8 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     // The turn frames start loading now; HutGlade also loads them itself.
     unawaited(_preloadAll(_turnFrames(cfg)));
 
-    await _wait(math.max(
-        (cfg.glade.ringsSec * 1000).round(), _ms('drop_ripple')));
+    await _wait(
+        math.max((cfg.glade.ringsSec * 1000).round(), _ms('drop_ripple')));
     if (!_go) return;
     _play('laugh_witch_cackle');
     await _wait(_ms('laugh_witch_cackle'));
@@ -568,8 +570,8 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     if (old != null) _bubbleClosed(old);
     final key = 'apprentice_wrong_${1 + _random.nextInt(3)}';
     final done = Completer<void>();
-    final req = _BubbleReq(++_bubbleId,
-        YagaRoadTexts.resolve(key, config: _cfg), null, done);
+    final req = _BubbleReq(
+        ++_bubbleId, YagaRoadTexts.resolve(key, config: _cfg), null, done);
     _wrongLine = req;
     setState(() => _bubbles.add(req));
   }
@@ -588,8 +590,8 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     await _wait(cfg.hut.openFadeMs);
     if (!_go) return;
     // The hut's exit result goes on to the crossroads (see ExitRelay).
-    ExitRelay.handOver(
-        Navigator.of(context).pushReplacementNamed<Object?, Object?>(_yagaHutRoute));
+    ExitRelay.handOver(Navigator.of(context)
+        .pushReplacementNamed<Object?, Object?>(_yagaHutRoute));
   }
 
   // ── Wrong pull ────────────────────────────────────────────────────────────
@@ -677,7 +679,10 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
   Future<void> _onWizardGoOn() async {
     final cfg = _cfg;
     final rules = _rules;
-    if (!_go || cfg == null || rules == null || _stage != RoadStage.wizardRoad) {
+    if (!_go ||
+        cfg == null ||
+        rules == null ||
+        _stage != RoadStage.wizardRoad) {
       return;
     }
     rules.wizardChoose(WizardChoice.goOn); // no points change here
@@ -863,9 +868,22 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
             opacity: _flashOpacity,
             duration: Duration(milliseconds: cfg?.wrong.flashMs ?? 400),
           ),
+          if (cfg != null)
+            LayoutBuilder(
+              builder: (_, c) => DoorBurst(
+                key: const Key('road_door_burst'),
+                on: _leaveOpacity > 0,
+                center: CoverMapper(c.biggest)
+                    .toScreen(cfg.glade.door.x, cfg.glade.door.y),
+                duration: Duration(milliseconds: cfg.hut.openFadeMs),
+              ),
+            ),
+          // Into the light: the screen ends warm, the hut fades in from it.
           RoadFlash(
             key: const Key('road_leave_fade'),
             opacity: _leaveOpacity,
+            color: const Color(0xFFFFE6B0),
+            curve: const Interval(0.55, 1, curve: Curves.easeIn),
             duration: Duration(milliseconds: cfg?.hut.openFadeMs ?? 700),
           ),
           if (cfg == null || _loadFailed || _waitingHut)
@@ -946,8 +964,8 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
           animation: _stepAnim,
           builder: (_, __) {
             final e = Curves.easeInOut.transform(_stepAnim.value);
-            final from = foggedOpacity(
-                cfg.road.fog.startOpacity, cfg.road.fog.reducePerStep, _stepFrom);
+            final from = foggedOpacity(cfg.road.fog.startOpacity,
+                cfg.road.fog.reducePerStep, _stepFrom);
             final to = foggedOpacity(
                 cfg.road.fog.startOpacity, cfg.road.fog.reducePerStep, _stepTo);
             return FadeTransition(

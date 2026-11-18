@@ -24,11 +24,13 @@ import 'package:hex_and_herb/widgets/fly_to_book.dart';
 import 'package:hex_and_herb/widgets/play/cat_eyes.dart';
 import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/top_bar.dart';
-import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
 import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/widgets/play/mortar_panel.dart';
 import 'package:hex_and_herb/widgets/play/pulse_glow.dart';
+import 'package:hex_and_herb/widgets/play/task_note.dart';
+import 'package:hex_and_herb/widgets/apprentice_hands.dart';
+import 'package:hex_and_herb/widgets/yaga_guide_figure.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
 
 import '../helpers/kitchen_rig.dart';
@@ -40,8 +42,14 @@ import '../helpers/z_order.dart';
 const Size _laptop = Size(1280, 800);
 const Size _phone = Size(390, 844);
 
-const String _intro =
-    'Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too.';
+const String _enterWho = "Fee-fi... who's there? Who dares to sneak into my hut?";
+const String _enterReply =
+    "Good evening, Grandmother Yaga! I'm the Academy apprentice. The Water Spirit is sick, and I need herbs for his elixir.";
+const String _enterBook =
+    'The Water Spirit, you say? Hmph. Well, since you asked politely... My book is on the table — go and look.';
+const String _taskDone = "Take ginger, turmeric and aloe from Baba Yaga's table.";
+const String _enterDeal =
+    'Only nothing in my hut is free! My back aches, and the herbs hang right under the ceiling. Find me thyme, marjoram and rosemary: half for my back, half for your Water Spirit.';
 const Map<String, String> _decoyText = {
   'dill': 'Dill? That is for pickles, not for a Water Spirit!',
   'garlic': 'Garlic? Are you hunting vampires or curing a Water Spirit?!',
@@ -128,6 +136,15 @@ Future<_Rig> _pumpHut(
   return _Rig(kc, steps, ledger, audio, sounds, play);
 }
 
+/// A later visit starts with the task note folded: open it.
+Future<void> _openNote(WidgetTester tester) async {
+  final tab = find.byKey(TaskNote.tabKey);
+  if (tab.evaluate().isEmpty) return;
+  await tester.tap(tab);
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 Future<void> _leave(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 10));
@@ -170,7 +187,7 @@ CatEyesState _cat(WidgetTester tester) =>
     tester.widget<CatEyes>(find.byKey(const Key('hut_cat_eyes'))).state;
 
 List<BubbleEntry> _talk(WidgetTester tester) =>
-    bubbleEntries(tester).where((e) => e.speaker == 'yaga').toList();
+    bubbleEntries(tester).where((e) => e.speaker == 'yaga_hut').toList();
 
 void _toMortar(HutSteps s) {
   for (final id in ['thyme', 'marjoram', 'rosemary']) {
@@ -185,25 +202,16 @@ void _toDone(HutSteps s) {
   }
 }
 
-Future<void> _openBookLoop(WidgetTester tester) async {
-  for (var i = 0; i < 40; i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pump(const Duration(milliseconds: 100));
-    if (find.byType(HerbariumPage).evaluate().isNotEmpty) break;
-  }
-  await tester.pump(const Duration(seconds: 1));
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('the goal line', () {
-    const goals = {
+  group('the task note', () {
+    const tasks = {
       HutStep.herbHunt:
-          'Find the three herbs from your book under the ceiling. Watch the cat.',
-      HutStep.mortar: 'Grind the herbs: draw circles in the mortar.',
-      HutStep.done: 'Done! Go back to the crossroads.',
+          'Find the three herbs from the book under the ceiling. Watch the cat.',
+      HutStep.mortar:
+          'Grind the herbs with the pestle: draw circles in the stone bowl.',
+      HutStep.done: _taskDone,
     };
     for (final size in [_laptop, _phone]) {
       for (final step in HutStep.values) {
@@ -216,7 +224,16 @@ void main() {
             });
             await tester.pump(const Duration(milliseconds: 600));
             expect(rig.steps.step, step);
-            expect(allText(tester), contains(goals[step]!));
+            expect(find.byKey(TaskNote.tabKey), findsOneWidget,
+                reason: 'a later visit: the note is folded');
+            await _openNote(tester);
+            expect(allText(tester), contains('Task'));
+            expect(allText(tester), contains(tasks[step]!));
+            // The old goal line and the old strip are gone.
+            expect(find.byType(GoalLineBar), findsNothing);
+            expect(find.byKey(const ValueKey('hut_strip_bottom')), findsNothing);
+            expect(find.byType(ItemStrip),
+                step == HutStep.herbHunt ? findsOneWidget : findsNothing);
             await _leave(tester);
           });
         });
@@ -225,96 +242,195 @@ void main() {
   });
 
   for (final size in [_laptop, _phone]) {
-    testWidgets('the goal line is above an open bubble, under the top bar '
+    testWidgets('the note is above an open bubble, under the top bar '
         '(${size.width.toInt()}x${size.height.toInt()})', (tester) async {
       await quietFonts(() async {
         await _pumpHut(tester, size, prepare: _toMortar);
         await tester.pump(const Duration(milliseconds: 600));
+        await _openNote(tester);
         expect(_talk(tester), isNotEmpty, reason: 'a bubble is open');
-        expect(paintsAbove(find.byType(GoalLineBar), find.byType(BubbleStage)),
+        expect(paintsAbove(find.byType(TaskNote), find.byType(BubbleStage)),
             isTrue);
-        expect(paintsAbove(find.byType(TopBar), find.byType(GoalLineBar)),
-            isTrue);
+        expect(paintsAbove(find.byType(TopBar), find.byType(TaskNote)), isTrue);
         await _leave(tester);
       });
     });
   }
 
-  group('first entry', () {
-    testWidgets('bubble, then the Herbarium, then the hunt starts once',
-        (tester) async {
-      await quietFonts(() async {
-        final rig = await _pumpHut(tester, _laptop, introSeen: false);
-        await _settle(tester, 1000);
-        // Baba Yaga speaks; the book is closed and the hunt has not begun.
-        expect(_talk(tester).map((e) => e.text), [_intro]);
-        expect(BookOverlay.isOpen, isFalse);
-        expect(rig.steps.introSeen, isFalse);
-        await _tapMouse(tester, _zoneAt(tester, _laptop, rig, 'thyme'));
-        expect(rig.steps.found, isEmpty, reason: 'no hunt before the intro');
-
-        // The bubble ends: the book opens on the Herbarium page.
-        _talk(tester).single.onDone();
-        await tester.pump();
-        await _openBookLoop(tester);
-        expect(BookOverlay.isOpen, isTrue);
-        expect(find.byType(HerbariumPage), findsNWidgets(2));
-        expect(find.byKey(kHerbariumFindKey), findsOneWidget);
-        expect(rig.steps.introSeen, isFalse);
-
-        // "Find them" closes the book and starts the hunt.
-        await tester.ensureVisible(find.byKey(kHerbariumFindKey));
-        await tester.pump();
-        await tester.tap(find.byKey(kHerbariumFindKey));
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pump(const Duration(seconds: 1));
-        expect(BookOverlay.isOpen, isFalse);
-        expect(rig.steps.introSeen, isTrue);
-        await _settle(tester, 500);
-        await _tapMouse(tester, _zoneAt(tester, _laptop, rig, 'thyme'));
-        expect(rig.steps.found, {'thyme'});
-
-        // Opening and closing the book again does not repeat the intro.
-        await tester.tap(find.byType(ItemStrip));
-        await _openBookLoop(tester);
-        expect(find.byKey(kHerbariumFindKey), findsNothing);
-        Navigator.of(tester.element(find.byType(YagaHutScreen)),
-                rootNavigator: true)
-            .pop();
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pump(const Duration(seconds: 1));
-        expect(_talk(tester).where((e) => e.text == _intro), isEmpty);
-        expect(rig.steps.found, {'thyme'}, reason: 'the hunt is unchanged');
-        tester.takeException();
-        await _leave(tester);
-      });
-    });
-
-    testWidgets('a seen intro is skipped: no bubble, no book, the hunt runs',
-        (tester) async {
+  group('a later visit', () {
+    testWidgets('no entrance: Baba Yaga stands there, the hunt runs, the note '
+        'is folded', (tester) async {
       await quietFonts(() async {
         final rig = await _pumpHut(tester, _laptop);
-        await _settle(tester, 1000);
+        await _settle(tester, 1500);
+        expect(find.byKey(YagaGuideFigure.figureKey), findsOneWidget);
         expect(_talk(tester), isEmpty);
         expect(BookOverlay.isOpen, isFalse);
+        expect(find.byKey(TaskNote.tabKey), findsOneWidget);
+        expect(find.byKey(const Key('hut_book_pulse')), findsNothing);
         await _tapMouse(tester, _zoneAt(tester, _laptop, rig, 'rosemary'));
         expect(rig.steps.found, {'rosemary'});
         await _leave(tester);
       });
     });
+  });
 
-    testWidgets('leaving before the hunt starts repeats the intro',
+  group('first entry', () {
+    for (final size in [_laptop, _phone]) {
+      testWidgets('empty hut, creak, Baba Yaga, the hands, the book, the note '
+          '(${size.width.toInt()}x${size.height.toInt()})', (tester) async {
+        await quietFonts(() async {
+          final rig = await _pumpHut(tester, size, introSeen: false);
+          // Empty hut: no Baba Yaga, no note, the hunt waits.
+          expect(find.byKey(YagaGuideFigure.figureKey), findsNothing);
+          expect(find.byType(TaskNote), findsNothing);
+          expect(find.byKey(const Key('hut_cat_eyes')), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(rig.sounds, isNot(contains('creak')));
+          await _tapMouse(tester, _zoneAt(tester, size, rig, 'thyme'));
+          expect(rig.steps.found, isEmpty, reason: 'no hunt before the book');
+          // After about a second the door creaks and she comes in.
+          await tester.pump(const Duration(milliseconds: 700));
+          expect(rig.sounds.where((k) => k == 'creak'), hasLength(1));
+          expect(find.byKey(YagaGuideFigure.figureKey), findsOneWidget);
+          await _settle(tester, 2500);
+          // She asks who is there.
+          expect(_talk(tester).map((e) => e.text), [_enterWho]);
+          // 18 Nov: the apprentice is there from the first second.
+          expect(find.byType(ApprenticeHands), findsOneWidget);
+          // Her bubble ends: the apprentice answers.
+          _talk(tester).single.onDone();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(find.byType(ApprenticeHands), findsOneWidget);
+          final reply = bubbleEntries(tester)
+              .where((e) => e.text == _enterReply)
+              .toList();
+          expect(reply, hasLength(1));
+          expect(reply.single.anchor.side, 'player');
+          expect(reply.single.anchor.y, lessThan(1),
+              reason: 'the tail points at the hands, above the bottom edge');
+          reply.single.onDone();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 700));
+          // The hands slide out; she points at the book.
+          expect(find.byType(ApprenticeHands), findsNothing);
+          expect(_talk(tester).map((e) => e.text), [_enterBook]);
+          expect(find.byKey(const Key('hut_book_pulse')), findsNothing);
+          _talk(tester).single.onDone();
+          await tester.pump();
+          // Her deal: nothing is free, half of the herbs for her back.
+          expect(_talk(tester).map((e) => e.text), [_enterDeal]);
+          expect(find.byKey(const Key('hut_book_pulse')), findsNothing);
+          _talk(tester).single.onDone();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          // The book pulses with its hint; the note is not there yet.
+          expect(tester
+              .widget<PulseGlow>(find.byKey(const Key('hut_book_pulse')))
+              .active, isTrue);
+          expect(find.text('Tap the book'), findsOneWidget);
+          expect(find.byType(TaskNote), findsNothing);
+          expect(rig.steps.introSeen, isFalse);
+          // Baba Yaga does not cover the book (checked in the property test);
+          // tapping the book opens the note and starts the hunt.
+          final book = _map(tester, size, rig.kc).rectToScreen(rig.kc.tableBook);
+          await _tapMouse(tester, book.center);
+          await tester.pump(const Duration(milliseconds: 600));
+          // Her herbal opens (the Herbarium page); "Find them" closes it.
+          for (var i = 0; i < 20 && find.text('Find them').evaluate().isEmpty; i++) {
+            await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 30)));
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await tester.tap(find.text('Find them'));
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(rig.steps.introSeen, isTrue);
+          expect(find.byKey(TaskNote.cardKey), findsOneWidget);
+          expect(allText(tester), contains('Task'));
+          expect(allText(tester), contains('Find the three herbs from the book'));
+          expect(find.text('You can drag this note anywhere or fold it up.'),
+              findsOneWidget);
+          expect(find.byKey(const Key('hut_book_pulse')), findsNothing);
+          await _settle(tester, 500);
+          await _tapMouse(tester, _zoneAt(tester, size, rig, 'thyme'));
+          expect(rig.steps.found, {'thyme'});
+          await _leave(tester);
+        });
+      });
+    }
+    testWidgets('leaving before the book is tapped repeats the entrance',
         (tester) async {
       await quietFonts(() async {
         final rig = await _pumpHut(tester, _laptop, introSeen: false);
-        await _settle(tester, 1000);
-        expect(_talk(tester).map((e) => e.text), [_intro]);
+        await _settle(tester, 4000);
+        expect(_talk(tester).map((e) => e.text), [_enterWho]);
         await _leave(tester);
         expect(rig.steps.introSeen, isFalse);
-
         await _pumpHut(tester, _laptop, again: rig);
-        await _settle(tester, 1000);
-        expect(_talk(tester).map((e) => e.text), [_intro]);
+        expect(find.byKey(YagaGuideFigure.figureKey), findsNothing);
+        await _settle(tester, 4000);
+        expect(_talk(tester).map((e) => e.text), [_enterWho]);
+        await _leave(tester);
+      });
+    });
+  });
+
+  group('one Baba Yaga bubble at a time', () {
+    // Property: after any sequence of lines (decoy answers, idle lines) at
+    // most one bubble of Baba Yaga is on the screen. 12 seeded sequences.
+    testWidgets('after any sequence of her lines at most one bubble is open',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await _pumpHut(tester, _laptop);
+        await _settle(tester, 1500);
+        const decoys = ['wormwood', 'garlic', 'dill', 'hops'];
+        for (var seed = 0; seed < 12; seed++) {
+          final random = math.Random(seed);
+          for (var i = 0; i < 12; i++) {
+            if (random.nextInt(4) == 0) {
+              // Quiet for a while: her idle line comes.
+              await tester.pump(Duration(milliseconds: 6000 + random.nextInt(4000)));
+            } else {
+              final id = decoys[random.nextInt(decoys.length)];
+              await _tapMouse(tester, _zoneAt(tester, _laptop, rig, id));
+              await tester.pump(Duration(milliseconds: random.nextInt(2500)));
+            }
+            expect(_talk(tester).length, lessThanOrEqualTo(1),
+                reason: 'seed $seed step $i');
+          }
+        }
+        await _leave(tester);
+      });
+    });
+  });
+
+  group('the task note', () {
+    testWidgets('drag, fold, open again; taps beside it reach the bundles',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await _pumpHut(tester, _laptop);
+        await _settle(tester, 1500);
+        await _openNote(tester);
+        final card = find.byKey(TaskNote.cardKey);
+        final before = tester.getTopLeft(card);
+        await tester.drag(find.text('Task'), const Offset(-300, -200));
+        await tester.pump();
+        expect(tester.getTopLeft(card) - before, const Offset(-300, -200));
+        // Folded and open again: the place stays.
+        final at = tester.getTopLeft(card);
+        await tester.tap(find.byKey(TaskNote.foldKey));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(card, findsNothing);
+        expect(tester.getTopLeft(find.byKey(TaskNote.tabKey)), at);
+        await tester.tap(find.byKey(TaskNote.tabKey));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.getTopLeft(card), at);
+        // The note covers none of the picture beside it.
+        await _tapMouse(tester, _zoneAt(tester, _laptop, rig, 'rosemary'));
+        expect(rig.steps.found, {'rosemary'});
         await _leave(tester);
       });
     });
@@ -552,7 +668,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1100));
         expect(rig.steps.step, HutStep.mortar);
         expect(find.byType(MortarPanel), findsOneWidget);
-        expect(allText(tester), contains('Grind the herbs: draw circles in the mortar.'));
+        await _openNote(tester);
+        expect(allText(tester), contains('Grind the herbs with the pestle: draw circles in the stone bowl.'));
         expect(_talk(tester).map((e) => e.text), contains(start));
         final image = tester.widget<Image>(find.byKey(const Key('hut_picture')));
         expect((image.alignment as Alignment).x, closeTo(0, 0.01),
@@ -606,7 +723,7 @@ void main() {
 
   group('the hut done flow', () {
     const doneText =
-        'Not bad, apprentice! You did not even break my mortar. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.';
+        'Now that smells right! Not bad, apprentice — you did not even break my pestle. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.';
 
     Future<void> grindAll(WidgetTester tester, Size size, {int times = 10}) async {
       final at = MortarPanel.mortarRect(size).center;
@@ -630,7 +747,32 @@ void main() {
         await quietFonts(() async {
           final rig = await _pumpHut(tester, size, prepare: _toDone);
           expect(rig.steps.step, HutStep.done);
-          expect(allText(tester), contains('Done! Go back to the crossroads.'));
+          await tester.pump(const Duration(milliseconds: 600));
+          await _openNote(tester);
+          expect(allText(tester), contains(_taskDone));
+          // 18 Nov: the gifts first; no door glow before everything is done.
+          expect(find.byKey(const Key('hut_door_pulse')), findsNothing);
+          await tester.pump(const Duration(milliseconds: 1000)); // the view glides to the gifts
+          for (final id in ['ginger', 'turmeric', 'aloe']) {
+            expect(find.byKey(Key('hut_gift_$id')), findsOneWidget);
+            await tester.tap(find.byKey(Key('hut_gift_$id')));
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+          expect(rig.steps.giftsDone, isTrue);
+          expect(rig.ledger.events.where((e) => e.id.startsWith('yaga_got_gin')),
+              hasLength(1));
+          await tester.pump(const Duration(milliseconds: 1000));
+          // Baba Yaga gives the yarn ball; her bubble ends: +10, all done.
+          final yarn = _talk(tester).where((e) => e.text.contains('yarn ball'));
+          expect(yarn, hasLength(1));
+          yarn.single.onDone();
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(rig.steps.finished, isTrue);
+          expect(rig.ledger.events.firstWhere((e) => e.id == 'yaga_yarn').points,
+              10);
+          expect(find.byKey(TaskNote.cardKey), findsNothing,
+              reason: 'going back is not a task');
+          expect(find.byKey(const Key('hut_door_arrow')), findsOneWidget);
           expect(
               tester
                   .widget<PulseGlow>(find.byKey(const Key('hut_door_pulse')))
@@ -641,9 +783,11 @@ void main() {
                   .widget<PulseGlow>(find.byKey(const Key('hut_bar_door_pulse')))
                   .active,
               isTrue);
+          // The door leads straight out: no question any more.
           await tester.tap(find.byKey(ExitDoorButton.buttonKey));
           await tester.pump(const Duration(milliseconds: 300));
-          expect(find.text('Back to the crossroads?'), findsOneWidget);
+          expect(find.text('Back to the crossroads?'), findsNothing);
+          await tester.pump(const Duration(seconds: 1));
           await _leave(tester);
         });
       });
@@ -673,7 +817,9 @@ void main() {
         expect(rig.steps.step, HutStep.done);
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byKey(const Key('hut_pour')), findsOneWidget);
-        expect(allText(tester), contains('Done! Go back to the crossroads.'));
+        await tester.pump(const Duration(milliseconds: 600));
+        await _openNote(tester);
+        expect(allText(tester), contains(_taskDone));
         expect(find.byType(MortarPanel), findsOneWidget,
             reason: 'the panel stays while the herbs pour');
 
@@ -686,16 +832,14 @@ void main() {
         expect(ms, lessThanOrEqualTo(2050), reason: 'pouch animation <= 2 s');
         expect(find.byKey(const Key('hut_pour')), findsNothing);
         expect(find.byType(MortarPanel), findsNothing);
-        // Ginger, turmeric and aloe fly to the book.
-        expect(find.byType(FlyToBook), findsNWidgets(3));
+        // 18 Nov: nothing flies by itself; the base is paid, the gifts wait
+        // on the table for the apprentice.
+        expect(find.byType(FlyToBook), findsNothing);
         final ids = rig.ledger.events.map((e) => e.id).toSet();
-        expect(ids, containsAll(['yaga_got_ginger', 'yaga_got_turmeric',
-            'yaga_got_aloe', 'yaga_base']));
-        final herbs = rig.ledger.events
-            .where((e) => const ['yaga_got_ginger', 'yaga_got_turmeric', 'yaga_got_aloe'].contains(e.id));
-        expect(herbs.fold<int>(0, (a, e) => a + e.points), 15);
+        expect(ids, contains('yaga_base'));
+        expect(ids, isNot(contains('yaga_got_ginger')));
         final base = rig.ledger.events.firstWhere((e) => e.id == 'yaga_base');
-        expect([base.points, base.text], [20, 'Herbal base ready']);
+        expect([base.points, base.text], [10, 'Herbal base ready']);
         await tester.pump(const Duration(seconds: 2));
         final count = rig.ledger.events.length;
         final score = rig.ledger.score;
@@ -708,7 +852,11 @@ void main() {
         expect(rig.ledger.score, score);
         expect(_talk(tester).where((e) => e.text == doneText), isEmpty);
         expect(find.byType(FlyToBook), findsNothing);
-        expect(allText(tester), contains('Done! Go back to the crossroads.'));
+        // The gifts are still on offer after the reload.
+        expect(find.byKey(const Key('hut_gift_ginger')), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 600));
+        await _openNote(tester);
+        expect(allText(tester), contains(_taskDone));
         await _leave(tester);
       });
     });

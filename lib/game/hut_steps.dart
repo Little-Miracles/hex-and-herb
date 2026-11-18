@@ -34,6 +34,7 @@ class HuntConfig {
     this.pointsDecoy = 1,
     this.pointsDone = 15,
     this.pointsBase = 20,
+    this.pointsYarn = 10,
     this.doneItems = const ['ginger', 'turmeric', 'aloe'],
     this.texts = const {},
     this.swayHerbIds = const {},
@@ -68,7 +69,11 @@ class HuntConfig {
   final int grindSteps;
   final int pointsHerb, pointsDecoy, pointsDone, pointsBase;
 
-  /// The satchel herbs that are paid when the hut is done.
+  /// Baba Yaga's yarn ball, her thanks once the gifts are taken (18 Nov).
+  final int pointsYarn;
+
+  /// Baba Yaga's gifts: after the mortar the apprentice takes them from her
+  /// shelf and pot (18 Nov; no points, they are a present).
   final List<String> doneItems;
 
   /// Journal texts by key (`herb_found_<id>`, `decoy_<id>`, `base_ready`).
@@ -104,6 +109,11 @@ class HuntConfig {
   Iterable<String> get rightIds => zones.where((z) => z.right).map((z) => z.id);
 
   String text(String key) => texts[key] ?? '';
+
+  /// Baba Yaga's answer to a wrong bundle: its own line, or the common one
+  /// for the other bundles under the ceiling (`decoy_other`, 18 Nov).
+  String decoyText(String id) =>
+      texts['decoy_$id'] ?? texts['decoy_other'] ?? '';
 }
 
 /// Rules of the hut quest without any UI: find the three right bundles, grind
@@ -121,6 +131,8 @@ class HutSteps extends ChangeNotifier {
   int _grind = 0;
   bool _rewards = false;
   bool _introSeen = false;
+  final Set<String> _gifts = <String>{};
+  bool _yarn = false;
 
   HutStep get step => _step;
   int get stepIndex => _step.index;
@@ -129,6 +141,15 @@ class HutSteps extends ChangeNotifier {
   int get grindSteps => _grind;
   bool get mortarOpen => _step == HutStep.mortar;
   bool get rewardsGiven => _rewards;
+
+  /// Gifts the apprentice has taken (ids from [HuntConfig.doneItems]).
+  Set<String> get gifts => Set<String>.unmodifiable(_gifts);
+  bool get giftsDone =>
+      _rewards && cfg.doneItems.every((id) => _gifts.contains(id));
+  bool get yarnGiven => _yarn;
+
+  /// Everything in the hut is done: only the way out is left.
+  bool get finished => _step == HutStep.done && _yarn;
 
   /// True once the herb hunt has started after Baba Yaga's intro. Leaving
   /// before that keeps it false, so the next entry repeats the intro.
@@ -154,7 +175,7 @@ class HutSteps extends ChangeNotifier {
     }
     if (!_penalised.add(z.id)) return BundleTap.decoyAgain;
     ledger.record('yaga_wrong_${z.id}',
-        text: cfg.text('decoy_${z.id}'), points: -cfg.pointsDecoy);
+        text: cfg.decoyText(z.id), points: -cfg.pointsDecoy);
     notifyListeners();
     return BundleTap.decoyFirst;
   }
@@ -175,12 +196,27 @@ class HutSteps extends ChangeNotifier {
   void payDoneRewards() {
     if (_step != HutStep.done || _rewards) return;
     _rewards = true;
-    final each = cfg.doneItems.isEmpty ? 0 : cfg.pointsDone ~/ cfg.doneItems.length;
-    for (final item in cfg.doneItems) {
-      ledger.record('yaga_got_$item', text: cfg.text('herb_found_$item'), points: each);
-    }
     ledger.record('yaga_base', text: cfg.text('base_ready'), points: cfg.pointsBase);
     notifyListeners();
+  }
+
+  /// The apprentice takes gift [id] from Baba Yaga's shelf. Only after the
+  /// base is made; each gift once. True when it was taken now.
+  bool takeGift(String id) {
+    if (!_rewards || _yarn || !cfg.doneItems.contains(id)) return false;
+    if (!_gifts.add(id)) return false;
+    ledger.record('yaga_got_$id', text: cfg.text('gift_$id'), points: 0);
+    notifyListeners();
+    return true;
+  }
+
+  /// Baba Yaga gives her yarn ball, once all gifts are taken.
+  bool giveYarn() {
+    if (!giftsDone || _yarn) return false;
+    _yarn = true;
+    ledger.record('yaga_yarn', text: cfg.text('yarn_ready'), points: cfg.pointsYarn);
+    notifyListeners();
+    return true;
   }
 
   Map<String, dynamic> toJson() => {
@@ -191,6 +227,8 @@ class HutSteps extends ChangeNotifier {
         'grind': _grind,
         'rewards': _rewards,
         'introSeen': _introSeen,
+        'gifts': _gifts.toList()..sort(),
+        'yarn': _yarn,
       };
 
   /// Restores what [toJson] wrote. The old format (`gathered`, no `v`) becomes
@@ -220,6 +258,8 @@ class HutSteps extends ChangeNotifier {
     _grind = 0;
     _rewards = false;
     _introSeen = false;
+    _gifts.clear();
+    _yarn = false;
   }
 
   void _setDone({required bool rewards}) {
@@ -228,6 +268,11 @@ class HutSteps extends ChangeNotifier {
     _step = HutStep.done;
     _rewards = rewards;
     _introSeen = true;
+    // An old save that was done had its gifts and thanks already.
+    if (rewards) {
+      _gifts.addAll(cfg.doneItems);
+      _yarn = true;
+    }
   }
 
   void _restoreNew(Map raw) {
@@ -256,5 +301,14 @@ class HutSteps extends ChangeNotifier {
     _grind = step == HutStep.herbHunt ? 0 : grind;
     _rewards = step == HutStep.done && raw['rewards'] == true;
     _introSeen = step != HutStep.herbHunt || raw['introSeen'] == true;
+    if (_rewards) {
+      final g = raw['gifts'];
+      if (g is List) {
+        for (final id in g) {
+          if (id is String && cfg.doneItems.contains(id)) _gifts.add(id);
+        }
+      }
+      _yarn = raw['yarn'] == true && giftsDone;
+    }
   }
 }

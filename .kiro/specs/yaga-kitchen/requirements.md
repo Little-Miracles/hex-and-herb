@@ -106,3 +106,51 @@ All positions, names, points, timings and texts live in `assets/data/yaga_kitche
 
 1. THE project SHALL have unit tests for the rules, a property test (the score never counts the same wrong item twice; the Gathered_Set only grows), and widget tests (hut opens, hit map on two screen sizes, cupboard opens and closes, vessels paint, both new bottles).
 2. `devpost/build-log.md` SHALL get the 12 November entry; the README sections "How it is built" and "Property-based testing" SHALL be updated.
+
+## Part D: Entrance and task note (18 November)
+Source: the author's screen recordings of the hut. The hut started in the middle, the apprentice was invisible, and the goal line and herb strip covered the bundles.
+
+### Requirement 11: The entrance (first visit)
+1. WHILE `introSeen` is false, WHEN the hut opens, THE hut SHALL be empty (no Baba Yaga, no task note) and the cat's eyes SHALL keep blinking.
+2. WHEN `entrance.startMs` has passed, THE door SHALL creak (`creak`) with a short soft flash at `door.rect`, and Baba Yaga SHALL appear at the door and glide to her place facing the player.
+3. THE stop of Baba Yaga SHALL NOT intersect `tableBook.rect` mapped to the screen, and the book SHALL be fully on the screen, for every screen from 0.45 to 2.2 aspect ratio; WHERE nothing fits she MAY shrink down to `entrance.minScale`.
+4. WHEN she has arrived, she SHALL say `enter_yaga_who`; WHEN it ends, THE apprentice's hands (`hands_book_sleeves.webp` with the hands picture) SHALL slide in from the bottom edge and the apprentice SHALL say `enter_apprentice_reply` with the bubble tail at the hands; WHEN it ends, THE hands SHALL slide out.
+5. THEN Baba Yaga SHALL say `enter_yaga_book` in the pose `point`; WHEN it ends, THE book on the table SHALL pulse with the hint `book_tap_hint`.
+6. WHEN the book is tapped, THE task note SHALL open, `introSeen` SHALL become true and the herb hunt SHALL start; BEFORE that, taps on bundles SHALL do nothing and the view SHALL NOT be dragged.
+7. WHILE `introSeen` is true, THE hut SHALL skip the entrance: Baba Yaga stands in her place and the task note is there, folded.
+8. THE debug jump to the hut SHALL also mark the satchel packed (debug builds only), so the top bar shows the satchel as in the real game.
+
+### Requirement 12: The task note
+1. THE hut SHALL show a parchment note with `task_title`, the text of the step (`task_herbHunt`, `task_mortar`, `task_done`) and, during the hunt, the herb strip; THE old goal line and top herb strip SHALL be gone.
+2. THE player SHALL be able to drag the note; its rectangle SHALL always lie fully inside the screen and below the top bar.
+3. THE player SHALL be able to fold the note to a tab and open it again; its place and folded state SHALL be kept for the visit.
+4. THE first time the note is open, `task_window_hint` SHALL show once and fade.
+5. THE note SHALL NOT take taps outside its own rectangle.
+6. ON a screen with an aspect ratio below 0.65 the note SHALL first appear near the bottom.
+7. WHEN the hut is done, THE note SHALL say `task_done` and the door button in the top bar SHALL pulse.
+
+### Requirement 13: One bubble of Baba Yaga
+1. AT any time at most one bubble of Baba Yaga SHALL be on the screen (a new line replaces her older bubble).
+
+## Part E: One scene from door to door (18 November, evening)
+The author's playthrough showed holes in the logic: Baba Yaga helped for free, the gifts flew in by themselves (35 of 50 points for nothing), a pointing hand gave the answer away, "go back" was shown as a task, and the way out was a small icon plus a question.
+
+### Requirement 14: Baba Yaga's deal
+1. AFTER `enter_yaga_book`, Baba Yaga SHALL say `enter_yaga_deal` (half of the herbs for her back, half for the Water Spirit) before the book pulses.
+2. WHEN the book on the table is tapped, THE Herbarium page SHALL open with "Find them".
+3. ON the first visit the apprentice's hands with the book SHALL be on screen from the first line.
+
+### Requirement 15: The hunt without a pointing hand
+1. DURING the hunt no pointing hand SHALL show; the cat and the herbal are the hints.
+2. Baba Yaga's idle line SHALL come only after `idleMs` (20 s) without input and SHALL take turns over three lines.
+3. ALL bundles under the ceiling SHALL sway; five more bundles (`other1..5`) answer as wrong with `decoy_other`, −1 once each.
+
+### Requirement 16: Gifts and the yarn ball
+1. AFTER the mortar, ginger, turmeric (table) and the aloe pot SHALL glow and the apprentice's open hands SHALL wait; each gift SHALL be taken by a tap, once, for 0 points.
+2. WHEN all gifts are taken, Baba Yaga SHALL give the locked yarn ball (`yarn_bubble`), +`pointsYarn` (10) once; it SHALL go into the satchel (`yarn_ball`).
+3. THE mortar SHALL pay `pointsBase` (10); the hut maximum SHALL be 35.
+4. A reload in the middle of the gifts SHALL offer the gifts again; nothing SHALL be paid twice.
+
+### Requirement 17: The way out
+1. WHEN the yarn ball is given, THE task note SHALL disappear, a golden arrow SHALL bob over the door and Baba Yaga SHALL say `exit_go`.
+2. THEN a tap on the door (picture or top bar) SHALL leave at once, without the exit question.

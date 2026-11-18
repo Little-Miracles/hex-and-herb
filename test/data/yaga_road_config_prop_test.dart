@@ -341,7 +341,7 @@ const Map<String, String> _authorTexts = {
   'spell_wrong_hop':
       'Little hut, little hut, hop on one leg and dance for me!',
   'apprentice_inside':
-      'So this is Baba Yaga\'s hut\u2026 It smells of herbs and smoke.',
+      'Baba Yaga\'s hut\u2026 herbs, smoke \u2014 and somebody\'s eyes in the dark.',
   'apprentice_wizard':
       'Oops! This is the Wizard\'s castle\u2026 I was going to Baba Yaga!',
   'btn_go_on': 'Go on to the Wizard',

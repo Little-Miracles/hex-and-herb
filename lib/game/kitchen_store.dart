@@ -25,6 +25,9 @@ class KitchenStore {
   /// The satchel item the made base becomes.
   static const String baseItemId = 'herbal_base';
 
+  /// Baba Yaga's locked yarn ball (18 Nov): the Dragon's key opens it.
+  static const String yarnItemId = 'yarn_ball';
+
   /// The Journal task that tells the old gathering was finished.
   static const String baseTaskId = 'yaga_base';
 
@@ -79,18 +82,16 @@ class KitchenStore {
     try {
       if (!satchel.loaded) await satchel.load();
       satchel.collect(baseItemId);
+      if (steps.yarnGiven) satchel.collect(yarnItemId);
     } catch (e) {
       debugPrint('[KitchenStore] could not collect the base: $e');
     }
   }
 
   /// Found herbs are ticked in the recipe; ginger, turmeric and aloe once the
-  /// hut pays them.
+  /// apprentice takes them from Baba Yaga's shelf.
   void _tick(HutSteps steps, YagaKitchenConfig cfg, RecipeStore recipes) {
-    final items = <String>{
-      ...steps.found,
-      if (steps.rewardsGiven) ...cfg.hunt.doneItems,
-    };
+    final items = <String>{...steps.found, ...steps.gifts};
     for (final item in items) {
       if (_ticked.add(item)) recipes.setTicked(recipeId, item, true);
     }

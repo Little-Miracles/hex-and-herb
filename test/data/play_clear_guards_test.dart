@@ -30,13 +30,7 @@ void main() {
       _scan(jsonDecode(f.readAsStringSync()), f.path.split('/').last, found);
     }
     expect(found.toSet(), {
-      // Baba Yaga repeat lines and the screen reader labels of the strip.
-      'yaga_kitchen.json.texts.idle_herbHunt',
-      'yaga_kitchen.json.texts.idle_mortar',
-      'yaga_kitchen.json.texts.idle_done',
-      'yaga_kitchen.json.texts.slot_label_thyme',
-      'yaga_kitchen.json.texts.slot_label_marjoram',
-      'yaga_kitchen.json.texts.slot_label_rosemary',
+      // Baba Yaga's lines were supplied by the author on 18.11.
       // Wizard repeat lines.
       'finale_lab.json.texts.idle_table',
       'finale_lab.json.texts.idle_telescope',

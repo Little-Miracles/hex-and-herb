@@ -30,3 +30,25 @@ Rules: Dart 3.1, no new package, texts word for word from the author (missing = 
 - [x] 6. Tests: rules, property test, widget tests, vessels, bottles
 - [x] 7. Build log (12 Nov), README ("How it is built", "Property-based testing")
 - [x] 8. Full `flutter analyze` and `flutter test` once
+
+## Part D: Entrance and task note (18 November)
+- [x] 9. Data: `tableBook`, `entrance`, `task`, `creak` in `yaga_kitchen.json`; config parsing (`test/data/yaga_kitchen_config_test.dart` loads the real file)
+- [x] 10. Entrance
+  - [x] 10.1 `chooseEntranceStop`, `hutAlignment` (`test/game/hut_entrance_prop_test.dart`: stop never meets the book, 300 random screens)
+  - [x] 10.2 Empty hut, creak, flash, walk, bubbles, hands, book pulse, tap (`yaga_hut_play_test.dart` "first entry", laptop and phone)
+  - [x] 10.3 Later visit has no entrance (`yaga_hut_play_test.dart` "a later visit"); leaving early repeats it ("leaving before the book is tapped")
+- [x] 11. Task note
+  - [x] 11.1 `TaskNotePlace` (`test/game/task_note_place_prop_test.dart`: inside the screen after any drags; first place)
+  - [x] 11.2 `TaskNote` widget, hut integration, old goal line and strip removed (`yaga_hut_play_test.dart` "the task note", drag and fold test)
+- [x] 12. One Baba Yaga bubble at a time (`yaga_hut_play_test.dart` "one Baba Yaga bubble at a time", 12 seeded sequences)
+- [x] 13. Satchel in the top bar; debug jump marks it packed (the top bar already shows `SatchelButton` in the hut)
+- [x] 14. Existing tests updated: `yaga_hut_look_test.dart`, `hut_exit_flow_test.dart` (later visit), shots in `play_clear_shots_test.dart`
+- [x] 15. Build log (18 Nov); full `flutter analyze` and `flutter test` once
+
+## Part E: One scene from door to door (18 November, evening; by Claude)
+- [x] 16. Deal line, hands from the first line, book opens the Herbarium (`yaga_hut_play_test.dart` "first entry")
+- [x] 17. No pointing hand, rarer idle lines in turn, all bundles sway, `other1..5` wrong bundles (`hunt_zones_data_test.dart`, `yaga_kitchen_config_test.dart`)
+- [x] 18. Gifts taken by hand, yarn ball once, points 15 + 10 + 10 (`hut_steps_prop_test.dart` "gifts in any order…", `yaga_hut_play_test.dart` "a done hut…")
+- [x] 19. Way out: note gone, arrow, no question (`yaga_hut_play_test.dart` "a done hut…")
+- [x] 20. Debug jumps give the Water Spirit's task; full `flutter analyze` and `flutter test` once (793 passed)
+- [ ] 21. Next (author's evening playthrough): telescope hint, hands in the mortar wider, gifts stay in the palms, pause + keep progress, short repeat visit, gender-free "stranger", Wizard idle texts, finale pictures, no exit question in the lab

@@ -11,6 +11,7 @@
         { "id": "scroll_2", "label": "Scroll II", "image": "assets/images/items/spell_scroll.webp", "collected": false, "gather": true, "action": "scroll_2_text" },
         { "id": "candle", "label": "A candle", "image": "assets/images/items/candle.webp", "collected": false, "gather": true },
         { "id": "herbal_base", "label": "Herbal base", "image": "assets/images/finale/herbal_base.webp", "collected": false, "gather": false },
+        { "id": "yarn_ball", "label": "Baba Yaga's yarn ball (locked)", "image": "assets/images/yaga_road/yarn_ball_locked.webp", "collected": false, "gather": false },
         { "id": "magician_part", "label": "The Magician's part", "image": "assets/images/finale/magician_part.webp", "collected": false, "gather": false },
         { "id": "elixir", "label": "Vodyanoy's Morning Elixir", "image": "assets/images/finale/elixir.webp", "collected": false, "gather": false },
         { "id": "flaxseed_oil_spoon", "label": "Spoon of flaxseed oil", "image": "assets/images/finale/flaxseed_oil_spoon.webp", "collected": false, "gather": false }

@@ -37,6 +37,10 @@
     "yaga": {
       "start": "laugh_witch_cackle"
     },
+    "yaga_hut": {
+      "start": "voice_yaga",
+      "loop": "voice_yaga_loop"
+    },
     "skeleton": {
       "start": "laugh_skeleton_giggle"
     },

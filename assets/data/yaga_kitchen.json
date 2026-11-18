@@ -12,7 +12,12 @@
   { "id": "h4", "rect": [745, 95, 797, 195] },
   { "id": "h5", "rect": [798, 105, 838, 205] },
   { "id": "h14", "rect": [916, 80, 947, 172] },
-  { "id": "h18", "rect": [950, 88, 1000, 172] }
+  { "id": "h18", "rect": [950, 88, 1000, 172] },
+  { "id": "o1", "rect": [839, 100, 884, 195] },
+  { "id": "o2", "rect": [700, 206, 728, 300] },
+  { "id": "o3", "rect": [729, 205, 762, 282] },
+  { "id": "o4", "rect": [764, 205, 802, 295] },
+  { "id": "o5", "rect": [478, 235, 512, 305] }
  ],
  "spider": {
   "rect": [
@@ -55,7 +60,8 @@
  "sounds": {
   "purr": "purr",
   "grind": "grind",
-  "chime": "academy_chimes"
+  "chime": "academy_chimes",
+  "creak": "creak"
  },
  "timings": {
   "peekMinSec": 10,
@@ -74,7 +80,12 @@
    { "id": "garlic", "right": false, "rect": [746, 95, 796, 195] },
    { "id": "marjoram", "right": true, "rect": [798, 105, 838, 205] },
    { "id": "dill", "right": false, "rect": [917, 80, 946, 172] },
-   { "id": "hops", "right": false, "rect": [951, 88, 999, 172] }
+   { "id": "hops", "right": false, "rect": [951, 88, 999, 172] },
+   { "id": "other1", "right": false, "rect": [839, 100, 884, 195] },
+   { "id": "other2", "right": false, "rect": [700, 206, 728, 300] },
+   { "id": "other3", "right": false, "rect": [729, 205, 762, 282] },
+   { "id": "other4", "right": false, "rect": [764, 205, 802, 295] },
+   { "id": "other5", "right": false, "rect": [478, 235, 512, 305] }
   ],
   "swayHerbIds": {
    "thyme": "h1",
@@ -101,22 +112,48 @@
   "pouchFlyMs": 1000,
   "pointsHerb": 5,
   "pointsDecoy": 1,
-  "pointsDone": 15,
-  "pointsBase": 20
+  "pointsDone": 0,
+  "pointsBase": 10,
+  "pointsYarn": 10
  },
  "texts": {
+  "enter_yaga_who": "Fee-fi... who's there? Who dares to sneak into my hut?",
+  "enter_apprentice_reply": "Good evening, Grandmother Yaga! I'm the Academy apprentice. The Water Spirit is sick, and I need herbs for his elixir.",
+  "enter_yaga_book": "The Water Spirit, you say? Hmph. Well, since you asked politely... My book is on the table — go and look.",
+  "book_tap_hint": "Tap the book",
+  "task_title": "Task",
+  "task_herbHunt": "Find the three herbs from the book under the ceiling. Watch the cat.",
+  "task_mortar": "Grind the herbs with the pestle: draw circles in the stone bowl.",
+  "task_done": "Done! Go back to the crossroads — tap the door at the top.",
+  "task_window_hint": "You can drag this note anywhere or fold it up.",
   "hut_intro": "Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too.",
   "goal_herbHunt": "Find the three herbs from your book under the ceiling. Watch the cat.",
-  "goal_mortar": "Grind the herbs: draw circles in the mortar.",
+  "goal_mortar": "Grind the herbs with the pestle: draw circles in the stone bowl.",
   "herb_found_thyme": "Herb found: Thyme",
   "herb_found_marjoram": "Herb found: Marjoram",
   "herb_found_rosemary": "Herb found: Rosemary",
+  "enter_yaga_deal": "Only nothing in my hut is free! My back aches, and the herbs hang right under the ceiling. Find me thyme, marjoram and rosemary: half for my back, half for your Water Spirit.",
+  "idle_herbHunt_2": "Ask my cat — he knows every herb by its smell.",
+  "idle_herbHunt_3": "Forgot what they look like? Look in your herbal again.",
+  "gifts_take": "Ginger and turmeric are on my table, the aloe is in the pot. Take them yourself, child — my back, you know.",
+  "gift_aloe_tip": "Cut the aloe leaf at the edge. The clear gel inside is what heals.",
+  "yarn_bubble": "And this is for your kindness — my guiding yarn ball. It finds the way by itself, but it is locked. The Dragon at the crossroads has the key — ask him.",
+  "exit_go": "Off you go. The Water Spirit won't wait.",
+  "task_gifts": "Take ginger, turmeric and aloe from Baba Yaga's table.",
+  "gift_ginger": "Ginger from Baba Yaga's table",
+  "gift_turmeric": "Turmeric from Baba Yaga's table",
+  "gift_aloe": "Aloe from Baba Yaga's pot",
+  "yarn_ready": "Baba Yaga's yarn ball (locked)",
+  "decoy_other": "Not that one, child. Look at your book!",
   "decoy_dill": "Dill? That is for pickles, not for a Water Spirit!",
   "decoy_garlic": "Garlic? Are you hunting vampires or curing a Water Spirit?!",
   "decoy_hops": "Hops are for the Leshy's beer. Put them back.",
   "decoy_wormwood": "Wormwood! Bitter as my mother-in-law. Not that one.",
   "mortar_start": "Round and round, child. Like stirring porridge.",
-  "done_bubble": "Not bad, apprentice! You did not even break my mortar. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.",
+  "mortar_counter": "Circle",
+  "mortar_half": "Faster, faster! Halfway there.",
+  "mortar_too_fast": "Easy, easy! A leaf flew out — and my cat caught it. One more circle!",
+  "done_bubble": "Now that smells right! Not bad, apprentice — you did not even break my pestle. Here — ginger, turmeric and aloe from my own shelf. Take it all to the crossroads.",
   "base_ready": "Herbal base ready",
   "herbs_counter": "Herbs {n}/3",
   "find_them": "Find them",
@@ -128,16 +165,58 @@
   "herbarium_name_rosemary": "Rosemary",
   "herbarium_hint_rosemary": "Silver-green needles, like a little pine",
   "herbarium_bottom": "Find these three bundles under Baba Yaga's ceiling.",
-  "idle_herbHunt": "TODO: text from author",
-  "idle_mortar": "TODO: text from author",
-  "idle_done": "TODO: text from author",
-  "slot_label_thyme": "TODO: text from author",
-  "slot_label_marjoram": "TODO: text from author",
-  "slot_label_rosemary": "TODO: text from author",
+  "idle_herbHunt": "Look up, not at your boots! The bundles hang right under the ceiling. Or ask my cat — he never misses a thing.",
+  "idle_mortar": "The herbs won't grind themselves, dear. Round and round — my grandmother did it faster, and she was three hundred years old!",
+  "idle_done": "What are you waiting for? The door is behind you. The Water Spirit is drying out at the crossroads!",
+  "slot_label_thyme": "Thyme",
+  "slot_label_marjoram": "Marjoram",
+  "slot_label_rosemary": "Rosemary",
   "exit_question": "Back to the crossroads?",
   "exit_yes": "Yes",
   "exit_stay": "Stay",
   "back_from_yaga_base": "The hut smells of herbs on you. Now the Wizard!"
+ },
+ "gifts": {
+  "note": "Baba Yaga's gifts on the table (18 Nov), [x, y, width, height] in picture pixels; the aloe is the pot (aloe.rect).",
+  "ginger": [794, 378, 60, 44],
+  "turmeric": [858, 376, 46, 48]
+ },
+ "idleMs": 20000,
+ "aloe": {
+  "note": "The code-drawn aloe pot on the table (18 Nov), [x, y, width, height] in picture pixels.",
+  "rect": [752, 344, 46, 80]
+ },
+ "herbariumPictures": {
+  "note": "Herbarium: a real picture of each herb (cut from the author's pictures, 18 Nov).",
+  "thyme": "assets/images/yaga_road/herbarium_thyme.webp",
+  "marjoram": "assets/images/yaga_road/herbarium_marjoram.webp",
+  "rosemary": "assets/images/yaga_road/herbarium_rosemary.webp"
+ },
+ "tableBook": {
+  "note": "The open book on the table, [x, y, width, height] in picture pixels.",
+  "rect": [610, 354, 132, 70]
+ },
+ "entrance": {
+  "note": "First visit: the empty hut, the creak, Baba Yaga's walk, the apprentice's hands. Times in ms, sizes as fractions of the screen height.",
+  "startMs": 1000,
+  "flashMs": 600,
+  "walkMs": 1600,
+  "handsSlideMs": 500,
+  "handsHeight": 0.5,
+  "bookMarginPx": 4,
+  "minScale": 0.5,
+  "viewSteps": 50
+ },
+ "task": {
+  "note": "The task note. Sizes in logical pixels, times in ms.",
+  "width": 280,
+  "foldedSize": 48,
+  "margin": 8,
+  "gap": 12,
+  "phoneBottomGap": 16,
+  "slotSize": 40,
+  "hintMs": 4500,
+  "startBottom": true
  },
  "door": {
   "rect": [

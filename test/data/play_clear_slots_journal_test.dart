@@ -40,7 +40,7 @@ void main() {
     expect(j.complete('yaga_base'), isTrue);
     final award = j.lastAward.value!;
     expect(award.text, 'Herbal base ready');
-    expect(award.points, 20);
+    expect(award.points, 10); // 18 Nov: the mortar gives 10, the yarn ball 10
     // The entry itself still reads as before.
     expect(j.entry('yaga_base')!.text, "Find the herbal base at Baba Yaga's");
 

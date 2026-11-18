@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game/journal_state.dart';
 import '../theme.dart';
 import 'score_counter.dart';
+import 'play/translated.dart';
 import 'top_bar.dart';
 
 /// The one-line text of an award: the sign (`+`, or the minus sign U+2212),
@@ -167,8 +168,7 @@ class _PointsRiseState extends State<PointsRise>
           // Pops in slightly, then rises about 80 px.
           final pop = rise < 0.24 ? 0.6 + 0.4 * (rise / 0.24) : 1.0;
           final riseOffset = 90 * (1 - Curves.easeOut.transform(rise));
-          final at = Offset.lerp(
-              start + Offset(0, riseOffset), goal, flyE)!;
+          final at = Offset.lerp(start + Offset(0, riseOffset), goal, flyE)!;
           final scale = pop * (1 - 0.65 * flyE);
           final opacity = t >= PointsRise.landAt
               ? (1 - (t - PointsRise.landAt) / (1 - PointsRise.landAt))
@@ -213,17 +213,20 @@ class _PointsRiseState extends State<PointsRise>
                               ConstrainedBox(
                                 constraints: BoxConstraints(
                                     maxWidth: mq.size.width * 0.8),
-                                child: Text(
-                                  widget.reason,
-                                  key: PointsRise.reasonKey,
-                                  textAlign: TextAlign.center,
-                                  style: HexColors.inkText(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: HexColors.silver,
-                                  ).copyWith(
-                                    decoration: TextDecoration.none,
-                                    shadows: _shadows,
+                                child: MaybeTranslated(
+                                  source: widget.reason,
+                                  builder: (shown) => Text(
+                                    shown,
+                                    key: PointsRise.reasonKey,
+                                    textAlign: TextAlign.center,
+                                    style: HexColors.inkText(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: HexColors.silver,
+                                    ).copyWith(
+                                      decoration: TextDecoration.none,
+                                      shadows: _shadows,
+                                    ),
                                   ),
                                 ),
                               ),

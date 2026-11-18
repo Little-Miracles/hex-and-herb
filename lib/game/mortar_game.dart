@@ -44,6 +44,12 @@ class MortarGame {
     return true;
   }
 
+  /// Takes back the last circle (it was too fast: the herbs flew out, so the
+  /// player owes one more circle).
+  void refund() {
+    if (_circles > 0) _circles--;
+  }
+
   /// The pointer was lifted. A partial circle is dropped. A tap is one step.
   /// True when the tap gave a step.
   bool pointerUp({required bool wasTap}) {

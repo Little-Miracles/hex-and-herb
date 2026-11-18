@@ -21,3 +21,24 @@ class TranslatedBuilder extends StatelessWidget {
     );
   }
 }
+
+/// Like [TranslatedBuilder], but safe without a [LanguageScope] above it
+/// (overlays in tests, bare widget tests): then it shows [source] as is.
+class MaybeTranslated extends StatelessWidget {
+  const MaybeTranslated(
+      {super.key, required this.source, required this.builder});
+  final String source;
+  final Widget Function(String shown) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<LanguageScope>();
+    final lang = scope?.notifier?.language;
+    if (lang == null || lang.code == 'en') return builder(source);
+    return ValueListenableBuilder<int>(
+      valueListenable: TranslationService.instance.revision,
+      builder: (_, __, ___) =>
+          builder(TranslationService.instance.t(source, lang.code)),
+    );
+  }
+}

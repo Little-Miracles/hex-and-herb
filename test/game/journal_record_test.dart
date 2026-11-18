@@ -39,7 +39,7 @@ void main() {
     await j.load();
     j.open('yaga_base');
     expect(j.record('yaga_base', text: 'carved box', points: 999), isTrue);
-    expect(j.score, 20, reason: 'the points come from journal.json');
+    expect(j.score, 10, reason: 'the points come from journal.json');
     expect(j.entry('yaga_base')!.text, 'Find the herbal base at Baba Yaga\'s');
   });
 

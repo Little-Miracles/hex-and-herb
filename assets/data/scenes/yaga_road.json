@@ -185,7 +185,7 @@
   },
   "hut": {
     "backdrop": "assets/images/yaga_road/yaga_hut_inside.webp",
-    "openFadeMs": 700,
+    "openFadeMs": 1000,
     "focusX": {
       "phonePortrait": 0.84,
       "tabletPortrait": 0.84,
@@ -237,7 +237,7 @@
     "spell_wrong_front": "Little hut, little hut, turn your face to the forest and your back to me!",
     "spell_wrong_moon": "Little hut, little hut, turn your face to the sea and your back to the moon!",
     "spell_wrong_hop": "Little hut, little hut, hop on one leg and dance for me!",
-    "apprentice_inside": "So this is Baba Yaga's hut… It smells of herbs and smoke.",
+    "apprentice_inside": "Baba Yaga's hut… herbs, smoke — and somebody's eyes in the dark.",
     "hut_drag_hint": "‹ drag to look around ›",
     "apprentice_wizard": "Oops! This is the Wizard's castle… I was going to Baba Yaga!",
     "btn_go_on": "Go on to the Wizard",
