@@ -31,10 +31,7 @@ void main() {
     }
     expect(found.toSet(), {
       // Baba Yaga's lines were supplied by the author on 18.11.
-      // Wizard repeat lines.
-      'finale_lab.json.texts.idle_table',
-      'finale_lab.json.texts.idle_telescope',
-      'finale_lab.json.texts.idle_done',
+      // The Wizard's repeat lines were written on 19.11.
       // Brew repeat line.
       'finale_quest.json.quests.vodyanoy.texts.idle_brew',
     });

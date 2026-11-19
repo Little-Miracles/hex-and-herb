@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../game/frame_cache.dart' show kHandsBook, kHandsBookSleeves;
+import '../game/frame_cache.dart' show kHandsBookSleeves;
 
 /// The apprentice's hands holding the book, as at the crossroads: the square
 /// hands picture stands on the bottom edge and the sleeves continue below
@@ -17,7 +17,17 @@ class ApprenticeHands extends StatelessWidget {
   /// Open palms (taking Baba Yaga's gifts) instead of the book.
   final bool open;
 
-  static const String openPicture = 'assets/images/crossroads/hands_open.webp';
+  static const String openPicture =
+      'assets/images/crossroads/hands_open_wide.webp';
+
+  /// The book hands with the sleeves drawn on down and out at the sides, so
+  /// they leave through the bottom edge instead of ending in a straight cut
+  /// (19 Nov playthrough).
+  static const String bookPicture =
+      'assets/images/crossroads/hands_book_wide.webp';
+
+  /// Extra width of the wide pictures on each side (360 of 1200 px).
+  static const double sideExtra = 0.3;
 
   /// Where the top of the book is in the square hands picture (fraction of
   /// its side); the apprentice's bubble tail points there.
@@ -44,11 +54,11 @@ class ApprenticeHands extends StatelessWidget {
             height: w,
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned(
-                left: 0,
+                left: -w * sideExtra,
                 top: 0,
-                width: w,
+                width: w * (1 + 2 * sideExtra),
                 height: w,
-                child: Image.asset(open ? openPicture : kHandsBook,
+                child: Image.asset(open ? openPicture : bookPicture,
                     fit: BoxFit.fill,
                     errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),

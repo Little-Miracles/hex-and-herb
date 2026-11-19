@@ -28,7 +28,12 @@ class TelescopeView extends StatefulWidget {
     required this.onSolved,
     this.degPerPx = 0.5,
     this.ringTapDeg = 30,
+    this.hint = '',
   });
+
+  /// One line over the lens: what to do with the rings (19 Nov). Empty = no
+  /// line.
+  final String hint;
 
   final TelescopeGame game;
 
@@ -81,6 +86,8 @@ class TelescopeView extends StatefulWidget {
   static const Key ringsKey = Key('telescope_rings');
   static const Key vialLabelKey = Key('telescope_vial_label');
   static const Key arrowsKey = Key('telescope_ring_arrows');
+  static const Key hintKey = Key('telescope_hint');
+  static const Key fingerKey = Key('telescope_finger');
 
   /// Reveal timings in ms: stars, beam, fill (all over by [revealMs]).
   static const int starsMs = 600, beamEndMs = 1600, fillFromMs = 1100;
@@ -94,12 +101,35 @@ class TelescopeView extends StatefulWidget {
 }
 
 class _TelescopeViewState extends State<TelescopeView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _reveal = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: TelescopeView.revealMs));
+  // The finger slides along the first ring that is not at the top yet,
+  // towards the notch, until the player touches a ring (19 Nov).
+  // Four slides, then it rests (an endless loop would never let the scene
+  // settle).
+  late final AnimationController _finger = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400))
+    ..addStatusListener((st) {
+      if (st != AnimationStatus.completed || _touched || !mounted) return;
+      if (++_fingerRuns < 4) {
+        _finger.forward(from: 0);
+      } else {
+        setState(() => _touched = true);
+      }
+    })
+    ..forward();
+  int _fingerRuns = 0;
+  bool _touched = false;
   int? _ring;
   bool _reported = false;
+
+  void _touch() {
+    if (_touched) return;
+    _finger.stop();
+    setState(() => _touched = true);
+  }
 
   @override
   void initState() {
@@ -118,6 +148,7 @@ class _TelescopeViewState extends State<TelescopeView>
   void dispose() {
     widget.game.removeListener(_changed);
     _reveal.dispose();
+    _finger.dispose();
     super.dispose();
   }
 
@@ -172,6 +203,21 @@ class _TelescopeViewState extends State<TelescopeView>
             ),
           ),
         ),
+        if (widget.hint.isNotEmpty && !_revealing)
+          Positioned(
+            left: 12,
+            right: 64,
+            top: top,
+            child: IgnorePointer(
+              child: Text(
+                widget.hint,
+                key: TelescopeView.hintKey,
+                maxLines: 2,
+                style: bubbleTextStyle().copyWith(
+                    fontSize: 16, color: HexColors.silverBright),
+              ),
+            ),
+          ),
         Positioned(
           right: 8,
           top: top,
@@ -209,6 +255,7 @@ class _TelescopeViewState extends State<TelescopeView>
       dragStartBehavior: DragStartBehavior.down,
       onHorizontalDragStart: (d) {
         if (_revealing) return;
+        _touch();
         final c = Offset(side / 2, side / 2);
         _ring = TelescopeGeometry.ringAt((d.localPosition - c).distance / side);
       },
@@ -228,6 +275,7 @@ class _TelescopeViewState extends State<TelescopeView>
             dist > TelescopeGeometry.outerOut) {
           return;
         }
+        _touch();
         final ring = TelescopeGeometry.ringAt(dist);
         final angle = ring == 0 ? widget.game.inner : widget.game.outer;
         widget.game.dragRing(ring, TelescopeView.tapTurn(angle, widget.ringTapDeg));
@@ -258,6 +306,7 @@ class _TelescopeViewState extends State<TelescopeView>
                   painter: RingHintPainter(
                       inner: widget.game.inner, outer: widget.game.outer),
                 ),
+              if (!_revealing && !_touched) _fingerHint(side),
               CustomPaint(
                 painter: StarBeamPainter(
                     to: Offset(v.center.dx, v.top + v.height * 0.2), t: beam),
@@ -274,6 +323,52 @@ class _TelescopeViewState extends State<TelescopeView>
           );
         },
       ),
+    );
+  }
+
+  /// A finger on the gem of the first ring that is not at the top, sliding
+  /// the way the drag turns it to the notch (a drag to the right turns the
+  /// ring clockwise).
+  Widget _fingerHint(double side) {
+    final g = widget.game;
+    final int ring;
+    if (g.inner.abs() > TelescopeGame.toleranceDeg) {
+      ring = 0;
+    } else if (g.outer.abs() > TelescopeGame.toleranceDeg) {
+      ring = 1;
+    } else {
+      return const SizedBox.shrink();
+    }
+    final deg = ring == 0 ? g.inner : g.outer;
+    final r = side *
+        (ring == 0
+            ? (TelescopeGeometry.innerIn + TelescopeGeometry.innerOut) / 2
+            : (TelescopeGeometry.outerIn + TelescopeGeometry.outerOut) / 2);
+    final a = deg * math.pi / 180;
+    final gem = Offset(side / 2, side / 2) + Offset(math.sin(a), -math.cos(a)) * r;
+    final dir = deg > 0 ? -1.0 : 1.0;
+    const icon = 40.0;
+    return AnimatedBuilder(
+      animation: _finger,
+      builder: (_, __) {
+        final t = Curves.easeInOut.transform(_finger.value);
+        final dx = dir * side * 0.12 * t;
+        final fade = t < 0.85 ? 1.0 : (1 - t) / 0.15;
+        return Positioned(
+          left: gem.dx + dx - icon * 0.3,
+          top: gem.dy - icon * 0.1,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: fade.clamp(0.0, 1.0),
+              child: const Icon(Icons.touch_app,
+                  key: TelescopeView.fingerKey,
+                  size: icon,
+                  color: HexColors.silverBright,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 6)]),
+            ),
+          ),
+        );
+      },
     );
   }
 }

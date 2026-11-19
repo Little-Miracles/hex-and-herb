@@ -7,6 +7,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
+import '../game/place_store.dart';
+import '../game/visit_store.dart';
 import '../data/finale_config.dart';
 import '../data/play_clear_config.dart';
 import '../data/scene_data.dart';
@@ -228,11 +231,16 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   bool get _go => mounted && _alive;
 
+  /// Which visit to the laboratory this is (1 = first; 0 while counters are off).
+  int _visit = 0;
+
   @override
   void initState() {
     super.initState();
     // The laboratory is reached: this trip is over.
     YagaTrip.instance.reset();
+    PlaceStore.instance.save('/wizard-lab');
+    _visit = VisitStore.instance.bump(VisitStore.wizardLabVisits);
     _intro = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _pulseClock = makePulseClock(this);
@@ -288,7 +296,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   Future<void> _wait(int ms) {
     final c = Completer<void>();
     late final Timer t;
-    t = Timer(Duration(milliseconds: math.max(0, ms)), () {
+    t = PausableTimer(Duration(milliseconds: math.max(0, ms)), () {
       _timers.remove(t);
       c.complete();
     });
@@ -362,6 +370,16 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       unawaited(_startFinale());
       return;
     }
+    // Visit 2 and later: no greeting; one line, then the saved step goes on.
+    if (_visit >= 2 && await _revisitReady()) {
+      if (!_go) return;
+      _intro.value = 1.0;
+      _swirl.repeat();
+      if (cfg.lab.pan.startAfterGreeting) _startPan(cfg);
+      unawaited(_startFinale(silent: true));
+      await _sayRevisit();
+      return;
+    }
     // A saved table step: the greeting was played, the room shows at once.
     if (await _savedAtTable()) {
       if (!_go) return;
@@ -415,6 +433,39 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   }
 
   // ── The finale: gathering the Magician's part ────────────────────────────
+
+  /// True when the Magician's part was collected before.
+  bool _partCollected() =>
+      _satchel.isCollected(_partId) || _progress.labDone;
+
+  /// True when this laboratory was greeted before (or is finished), so a
+  /// later visit can skip the greeting.
+  Future<bool> _revisitReady() async {
+    try {
+      if (!_progress.loaded) await _progress.load();
+      if (!_satchel.loaded) await _satchel.load();
+      return _partCollected() || _progress.lab?['greeted'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// One line of the Magician: "you already have it" or "welcome back", in
+  /// list order. A missing list says nothing.
+  Future<void> _sayRevisit() async {
+    try {
+      final lab = widget.labConfig ?? await LabConfig.load();
+      if (lab == null || !_go) return;
+      final list = lab.revisit[
+          _partCollected() ? 'revisit_done' : 'revisit_progress'];
+      final line = VisitStore.line(list ?? const [], _visit - 1);
+      if (line != null) {
+        await _say('', _Key.wizardSpeaker, wizard: true, text: line);
+      }
+    } catch (e) {
+      debugPrint('[WizardLabScreen] revisit line failed: $e');
+    }
+  }
 
   /// True when the saved laboratory is at the table and was greeted before.
   Future<bool> _savedAtTable() async {
@@ -744,6 +795,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               game: _telescope!,
               stars: _lab!.stars,
               vialLabel: _lab!.text('vial_label'),
+              hint: _lab!.texts['telescope_hint'] ?? '',
               ringTapDeg: _lab!.ringTapDeg,
               onClose: _closeTelescope,
               onSolved: _starlightCaught,
@@ -773,8 +825,11 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                       active: _vialFull && !_askExit,
                       size: const Size(44, 44),
                       config: _play),
+                  // Done (the vial is full): the door leads straight out,
+                  // as in the hut (19 Nov). Before that the question stays.
                   ExitDoorButton(
-                      onTap: () => setState(() => _askExit = true)),
+                      onTap: () =>
+                          _vialFull ? _leave() : setState(() => _askExit = true)),
                 ],
               ),
             ),
@@ -1050,7 +1105,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         GestureDetector(
           key: const Key('lab_door_zone'),
           behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _askExit = true),
+          // Like the top-bar door: straight out once the vial is full.
+          onTap: () => _vialFull ? _leave() : setState(() => _askExit = true),
         ),
       ]),
     );

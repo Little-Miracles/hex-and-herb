@@ -760,3 +760,8 @@ Run only the tests of this feature while working (`flutter test test/finale/`), 
 5. Lab rectangles, cauldron and gauge anchors, and star points are first guesses in JSON; the author tunes them.
 6. The lab door reuses `Yes` and `Stay`.
 7. The Wizard asks once, when gathering starts; he does not ask again on return.
+
+## Part F: Telescope hint, idle texts, straight exit (19 November)
+- `TelescopeView(hint:)` shows the line under the top edge (`telescope_hint`, max 2 lines, right margin 64 for the close button). `_fingerHint` draws `Icons.touch_app` on the gem of the first ring outside `TelescopeGame.toleranceDeg`; `_finger` (1400 ms) runs 4 times (`_fingerRuns`), `_touch()` stops it on the first drag start or tap.
+- `WizardLabScreen`: `idle_<step>` is read from `finale_lab.json`; the bar door calls `_leave()` when `_vialFull`, else sets `_askExit`.
+- Known gap: the door zone in the picture (`lab_door_zone`) still asks; see `devpost/verify_2026-11-19.md`.

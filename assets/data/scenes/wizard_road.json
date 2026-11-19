@@ -159,7 +159,7 @@
     "baba": {
       "frames": { "dir": "assets/images/wizard_road", "prefix": "yaga_swing", "count": 37, "fps": 12 },
       "frameSize": [553, 600],
-      "heightFraction": 0.70,
+      "heightFraction": 0.84,
       "startX": -0.10,
       "stopX": 0.45,
       "y": 0.95,
@@ -208,7 +208,7 @@
   "texts": {
     "wizard_greeting": "Who's there at my door? Read the spell, and I'll know if you're a friend!",
     "spell_right": "Moon and stars, light the way — a friend has come to stay!",
-    "spell_wrong_1": "Moon and stars, hide the way — a stranger came to play!",
+    "spell_wrong_1": "Moon and stars, hide the way — someone new came to play!",
     "spell_wrong_2": "Sun and clouds, rain all day — a friend has gone away!",
     "spell_wrong_3": "Moon and stars, fall and sway — turn the tower into clay!",
     "gate_moon": "Moon Gate",

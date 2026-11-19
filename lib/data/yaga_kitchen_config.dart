@@ -175,8 +175,36 @@ class HerbSpot {
 
 /// One picture of Baba Yaga the guide.
 class GuidePoseCfg {
-  const GuidePoseCfg(this.image, this.size, this.face, this.faceSize);
+  const GuidePoseCfg(this.image, this.size, this.face, this.faceSize,
+      {this.frames = const [],
+      this.fps = 15,
+      this.tip,
+      this.mirrorSide,
+      this.anchorX = 0.5});
   final String image;
+
+  /// Frames of a short move played once, the last one stays (19 Nov: she
+  /// raises her arm to the door). Empty for a still picture.
+  final List<String> frames;
+  final double fps;
+
+  /// Her fingertip in the LAST frame (fractions of the sprite), when she
+  /// points to the left. Null when the pose does not point.
+  final Offset? tip;
+
+  /// The edge at which the picture is mirrored, so she turns into the room
+  /// ('left' for pointing to the left, 'right' for sitting down to the
+  /// right). Null: never mirrored.
+  final String? mirrorSide;
+
+  /// Where her body stands in the FIRST frame (fraction of the sprite
+  /// width): this x is put at her place, so a move does not jump.
+  final double anchorX;
+
+  bool mirroredAt(String side) => mirrorSide != null && side == mirrorSide;
+
+  /// [anchorX] as it stands on screen at [side].
+  double anchorAt(String side) => mirroredAt(side) ? 1 - anchorX : anchorX;
 
   /// Picture pixels (width, height).
   final Size size;
@@ -192,7 +220,8 @@ class GuidePoseCfg {
 
 class GuideCfg {
   const GuideCfg(this.idleSec, this.heightFraction, this.feetY, this.leftX,
-      this.rightX, this.point, this.herbs);
+      this.rightX, this.point, this.herbs,
+      {this.angry, this.pointLeft, this.sit});
   final int idleSec;
 
   /// Her height as a fraction of the PICTURE height (not the screen).
@@ -207,9 +236,21 @@ class GuideCfg {
   final GuidePoseCfg point;
   final GuidePoseCfg herbs;
 
+  /// Cross, with the spoon (a wrong bundle, too fast at the mortar, back in
+  /// a finished hut; 19 Nov). Null when the data has none: [point] is used.
+  final GuidePoseCfg? angry;
+
+  /// She raises her arm and points to the door (the hut is done; 19 Nov).
+  final GuidePoseCfg? pointLeft;
+
+  /// She sits down on an upturned mortar while the apprentice looks for the
+  /// herbs (19 Nov).
+  final GuidePoseCfg? sit;
+
   /// The same guide at [k] times her size (the entrance on a narrow screen).
   GuideCfg scaled(double k) =>
-      GuideCfg(idleSec, heightFraction * k, feetY, leftX, rightX, point, herbs);
+      GuideCfg(idleSec, heightFraction * k, feetY, leftX, rightX, point, herbs,
+          angry: angry, pointLeft: pointLeft, sit: sit);
 }
 
 class SwayCfg {
@@ -446,6 +487,23 @@ class YagaKitchenConfig {
       final sz = _list(m['size'], '$f.size', min: 2);
       final face = _list(m['face'], '$f.face', min: 2);
       final fs = _list(m['faceSize'], '$f.faceSize', min: 2);
+      final frames = <String>[];
+      var fps = 15.0;
+      if (m['frames'] is Map) {
+        final fr = _map(m['frames'], '$f.frames');
+        final dir = _str(fr['dir'], '$f.frames.dir');
+        final prefix = _str(fr['prefix'], '$f.frames.prefix');
+        final count = _int(fr['count'], '$f.frames.count', lo: 1, hi: 200);
+        fps = _num(fr['fps'], '$f.frames.fps', lo: 1, hi: 60);
+        for (var i = 1; i <= count; i++) {
+          frames.add('$dir/${prefix}_${i.toString().padLeft(2, '0')}.webp');
+        }
+      }
+      Offset? tip;
+      if (m['tip'] != null) {
+        final t = _list(m['tip'], '$f.tip', min: 2);
+        tip = Offset(_num(t[0], '$f.tip[0]', hi: 1), _num(t[1], '$f.tip[1]', hi: 1));
+      }
       return GuidePoseCfg(
           _str(m['image'], '$f.image'),
           Size(_num(sz[0], '$f.size[0]', lo: 1),
@@ -453,7 +511,16 @@ class YagaKitchenConfig {
           Offset(_num(face[0], '$f.face[0]', hi: 1),
               _num(face[1], '$f.face[1]', hi: 1)),
           Offset(_num(fs[0], '$f.faceSize[0]', hi: 1),
-              _num(fs[1], '$f.faceSize[1]', hi: 1)));
+              _num(fs[1], '$f.faceSize[1]', hi: 1)),
+          frames: frames,
+          fps: fps,
+          tip: tip,
+          mirrorSide: m['mirrorSide'] is String
+              ? m['mirrorSide'] as String
+              : (tip != null ? 'left' : null),
+          anchorX: m['anchorX'] == null
+              ? 0.5
+              : _num(m['anchorX'], '$f.anchorX', hi: 1));
     }
 
     final guide = GuideCfg(
@@ -463,7 +530,10 @@ class YagaKitchenConfig {
         _num(gd['leftX'], 'guide.leftX', hi: picture.width),
         _num(gd['rightX'], 'guide.rightX', hi: picture.width),
         pose('point'),
-        pose('herbs'));
+        pose('herbs'),
+        angry: poses.containsKey('angry') ? pose('angry') : null,
+        pointLeft: poses.containsKey('point_left') ? pose('point_left') : null,
+        sit: poses.containsKey('sit') ? pose('sit') : null);
 
     final peeks = <PeekCfg>[];
     final peekRows = _list(json['peeks'], 'peeks', min: 1);

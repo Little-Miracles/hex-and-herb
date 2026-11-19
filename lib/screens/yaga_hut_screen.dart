@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
+import '../game/place_store.dart';
+import '../game/visit_store.dart';
 import '../data/play_clear_config.dart';
 import '../data/story_data.dart';
 import '../data/yaga_kitchen_config.dart';
@@ -17,6 +20,7 @@ import '../game/hut_entrance.dart';
 import '../game/hut_exit.dart';
 import '../game/hut_guide_layout.dart';
 import '../game/hut_hit.dart' show PictureMap;
+import '../game/frame_cache.dart' show preloadFrames;
 import '../game/hut_steps.dart';
 import '../game/kitchen_store.dart';
 import '../theme.dart' show HexColors;
@@ -29,6 +33,7 @@ import '../widgets/fly_to_book.dart';
 import '../widgets/herb_motion.dart' show HerbGaps;
 import '../widgets/hut_inside_effects.dart';
 import '../widgets/hut_life.dart';
+import '../widgets/hut_visitors.dart';
 import '../widgets/hut_spots.dart' show SwayingBundle;
 import '../widgets/ingredient_image.dart';
 import '../widgets/play/cat_eyes.dart';
@@ -193,6 +198,134 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   /// Which picture the hands hold: the book (entrance) or open palms (gifts).
   bool _handsOpen = false;
 
+  /// Gifts lying in the open palms (19 Nov: they used to vanish on landing).
+  final List<String> _held = [];
+
+  /// Baba Yaga's yarn ball lies in the palms, waiting for a tap.
+  bool _yarnInHands = false;
+
+  /// Cross pose until this moment of [_crossClock] (ms).
+  int _crossUntilMs = 0;
+  final Stopwatch _crossClock = Stopwatch()..start();
+
+  /// The hut was already finished when the apprentice came in.
+  bool _cameBackDone = false;
+
+  /// The door icon has come down from the top bar to Baba Yaga's fingertip
+  /// (19 Nov); 0 while it is up there, 1 when it is at her finger.
+  late final AnimationController _doorDrop = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+  final GlobalKey _barDoorKey = GlobalKey();
+  Offset? _doorFrom;
+
+  /// Once her arm is up, the door icon comes down to her finger.
+  void _dropDoorSoon() {
+    final kc = _kitchen;
+    final pose = kc?.guide.pointLeft;
+    final ms = pose == null || pose.frames.isEmpty
+        ? 300
+        : (pose.frames.length * 1000 / pose.fps).round();
+    PausableTimer(Duration(milliseconds: ms), () {
+      if (!mounted || _doorFrom != null) return;
+      final box = _barDoorKey.currentContext?.findRenderObject();
+      final from = box is RenderBox && box.hasSize
+          ? box.localToGlobal(box.size.center(Offset.zero))
+          : Offset(_lastSize.width - 120, 40);
+      setState(() => _doorFrom = from);
+      _doorDrop.forward(from: 0);
+    });
+  }
+
+  /// Her fingertip on screen (the door icon waits there), kept on screen.
+  Offset? _fingerTip(Size size, YagaKitchenConfig kc) {
+    final pose = kc.guide.pointLeft;
+    final tip = pose?.tip;
+    if (pose == null || tip == null) return null;
+    final side = _guideSideFor(size, kc);
+    final map = PictureMap(size, _alignmentFor(size), kc.picture);
+    final r = GuideLayout.compute(map, _guideCfg(kc), pose, side).sprite;
+    final tx = pose.mirroredAt(side) ? 1 - tip.dx : tip.dx;
+    final p = r.topLeft + Offset(tx * r.width, tip.dy * r.height);
+    // The door covers the end of her finger, so the hand goes into it.
+    const half = _fingerDoorSide / 2;
+    final dx = (pose.mirroredAt(side) ? 1 : -1) * (half - 18);
+    return Offset((p.dx + dx).clamp(half + 4, size.width - half - 4),
+        p.dy.clamp(120.0, size.height - half - 4));
+  }
+
+  static const double _fingerDoorSide = 84;
+
+  /// The big door at her fingertip: it flies down from the top bar, grows
+  /// and pulses; gold on dark wood, so it reads as a real way out. A tap
+  /// leaves the hut.
+  Widget _fingerDoor(Size size, YagaKitchenConfig kc) {
+    final to = _fingerTip(size, kc);
+    final from = _doorFrom;
+    if (to == null || from == null) return const SizedBox.shrink();
+    const side = _fingerDoorSide;
+    return AnimatedBuilder(
+      key: const Key('hut_finger_door'),
+      animation: Listenable.merge([_doorDrop, _pulseClock]),
+      builder: (_, __) {
+        final t = Curves.easeInOutCubic.transform(_doorDrop.value);
+        final c = Offset.lerp(from, to, t)!;
+        final grow = 0.5 + 0.5 * t;
+        final pulse = t < 1
+            ? 1.0
+            : 1 + 0.05 * math.sin(_pulseClock.value * 2 * math.pi);
+        return Positioned(
+          left: c.dx - side / 2,
+          top: c.dy - side / 2,
+          width: side,
+          height: side,
+          child: Transform.scale(
+            scale: grow * pulse,
+            child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  PulseGlow(
+                      clock: _pulseClock,
+                      active: t >= 1 && !_askExit,
+                      size: const Size(side, side),
+                      config: _play),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _leave,
+                    child: Container(
+                      key: ExitDoorButton.buttonKey,
+                      width: side,
+                      height: side,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(colors: [
+                          Color(0xFF6B4423),
+                          Color(0xFF3A2414),
+                        ]),
+                        border: Border.all(
+                            color: HexColors.goldenGlow, width: 3),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Color(0xAA000000),
+                              blurRadius: 10,
+                              offset: Offset(0, 3)),
+                        ],
+                      ),
+                      child: const Icon(Icons.meeting_room_rounded,
+                          size: 52, color: HexColors.goldenGlow),
+                    ),
+                  ),
+                ]),
+          ),
+        );
+      },
+    );
+  }
+
+
+  /// Which visit to the hut this is (1 = first; 0 while the counters are off).
+  int _visit = 0;
+
   /// Baba Yaga's idle lines take turns instead of one line again and again.
   int _idleTurn = 0;
   bool _noteStartsFolded = true;
@@ -226,6 +359,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
         vsync: this, duration: const Duration(milliseconds: 600));
     _handsSlide = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
+    PlaceStore.instance.save('/yaga-hut');
+    _visit = VisitStore.instance.bump(VisitStore.yagaHutVisits);
     _config = widget.config ?? YagaRoadConfig.lastGood;
     _kitchen = widget.kitchen ?? YagaKitchenConfig.lastGood;
     _steps = widget.steps;
@@ -282,6 +417,8 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     if (!mounted || _flowBegun || steps == null || kc == null) return;
     _flowBegun = true;
     _prevStep = steps.step;
+    _cameBackDone = steps.finished;
+    if (steps.finished) _dropDoorSoon();
     if (steps.step != HutStep.herbHunt || steps.introSeen) {
       setState(() {
         _huntStarted = true;
@@ -295,9 +432,19 @@ class _YagaHutScreenState extends State<YagaHutScreen>
         _doneSaid = true;
         if (!steps.finished) _offerGifts();
       }
+      _sayRevisit(steps, kc);
       return;
     }
     _startEntrance(kc);
+  }
+
+  /// Visit 2 and later: one line, then the saved step goes on. The lines
+  /// come in list order (visit 2 = line 1); a missing list says nothing.
+  void _sayRevisit(HutSteps steps, YagaKitchenConfig kc) {
+    if (_visit < 2) return;
+    final list = kc.revisit[steps.finished ? 'revisit_done' : 'revisit_progress'];
+    final line = VisitStore.line(list ?? const [], _visit - 1);
+    if (line != null) _say('revisit', 'yaga', 'yaga_hut', line);
   }
 
   EntranceStop _entranceStop(Size size, YagaKitchenConfig kc) {
@@ -323,16 +470,17 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       _guideSide = stop.side;
       _sideFor = _lastSize;
       _noteStartsFolded = false;
-      // The apprentice is in the hut from the first second: the hands with
-      // the book are there for the first line too (18 Nov).
-      _handsOn = true;
+      // Baba Yaga speaks first; the apprentice's hands with the book and
+      // the answer come after her words (19 Nov playthrough: they came too
+      // early). The apprentice's opening line waits for that too.
+      _bubbleOpen = false;
+      _handsOn = false;
       _handsOpen = false;
     });
-    _handsSlide.duration = Duration(milliseconds: kc.entrance.handsSlideMs);
-    _handsSlide.forward(from: 0);
+    _handsSlide.value = 0;
     _pos.value = stop.view;
     _entranceTimer =
-        Timer(Duration(milliseconds: kc.entrance.startMs), () => _openDoor(kc));
+        PausableTimer(Duration(milliseconds: kc.entrance.startMs), () => _openDoor(kc));
   }
 
   void _openDoor(YagaKitchenConfig kc) {
@@ -366,7 +514,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       _bubbleOpen = false;
       _handsOn = true;
     });
-    if (_handsSlide.value < 1) _handsSlide.forward();
+    if (_handsSlide.value < 1) _handsSlide.forward(from: 0);
     _say('enter_apprentice', 'player', 'player_hands',
         kc.text('enter_apprentice_reply'),
         onClosed: () => _entranceBook(kc));
@@ -414,6 +562,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
 
   void _stepsChanged() {
     if (!mounted) return;
+    PlaceStore.instance.save('/yaga-hut');
     setState(() {
       // The reactions of the hunt end with the hunt.
       if (_steps?.step != HutStep.herbHunt) {
@@ -508,6 +657,10 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _glideToGifts(kc);
     _handsSlide.duration = Duration(milliseconds: kc.entrance.handsSlideMs);
     setState(() {
+      // Back in the hut with some gifts already taken: they are in the palms.
+      _held
+        ..clear()
+        ..addAll(kc.hunt.doneItems.where(steps.gifts.contains));
       _giftsOn = true;
       _handsOn = true;
       _handsOpen = true;
@@ -565,15 +718,32 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     setState(() => _flights.add(_Flight(++_serial, '', from, to,
         const Size(64, 64), IngredientImage(pic, size: 64),
         const Duration(milliseconds: 700))));
+    // It lands and stays in the palms.
+    PausableTimer(const Duration(milliseconds: 700), () {
+      if (mounted && !_held.contains(id)) setState(() => _held.add(id));
+    });
     if (id == 'aloe') {
       _say('gift_aloe', 'yaga', 'yaga_hut', kc.text('gift_aloe_tip'));
     }
     if (steps.giftsDone) {
-      Timer(const Duration(milliseconds: 900), () {
+      PausableTimer(const Duration(milliseconds: 900), () {
         if (mounted) _giveYarn();
       });
     }
   }
+
+  /// Where held gift number [i] lies in the palms (side by side, centred).
+  Offset _heldSpot(Size size, YagaKitchenConfig kc, int i) {
+    final c = _handsCenter(size, kc);
+    final n = math.max(1, _held.length);
+    final side = size.height * kc.entrance.handsHeight;
+    final gap = side * 0.16;
+    return Offset(c.dx + (i - (n - 1) / 2) * gap, c.dy);
+  }
+
+  /// Where the yarn ball lies: over the palms, above the gifts.
+  Offset _yarnSpot(Size size, YagaKitchenConfig kc) =>
+      _handsCenter(size, kc) - const Offset(0, 40);
 
   /// Where the open hands hold what they are given.
   Offset _handsCenter(Size size, YagaKitchenConfig kc) {
@@ -587,23 +757,50 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     final steps = _steps;
     if (!mounted || kc == null || steps == null || steps.yarnGiven) return;
     setState(() => _giftsOn = false);
-    final hands = _handsCenter(_lastSize, kc);
+    final hands = _yarnSpot(_lastSize, kc);
     final face = _yagaAnchor(_lastSize, kc);
     final from = Offset(_lastSize.width * face.x, _lastSize.height * face.y);
     setState(() => _flights.add(_Flight(++_serial, '', from, hands,
         const Size(96, 96), const _YarnBall(size: 96),
         const Duration(milliseconds: 900))));
-    _say('yarn', 'yaga', 'yaga_hut', kc.text('yarn_bubble'), onClosed: () {
-      if (!mounted) return;
+    // It lands and stays in the palms, glowing, until the apprentice taps it
+    // (19 Nov: it used to leave at once and nobody saw it).
+    PausableTimer(const Duration(milliseconds: 900), () {
+      if (mounted && !steps.yarnGiven) setState(() => _yarnInHands = true);
+    });
+    _say('yarn', 'yaga', 'yaga_hut', kc.text('yarn_bubble'));
+  }
+
+  /// The apprentice taps the yarn ball in the palms: it goes to the satchel
+  /// with the gifts, the hands go down and Baba Yaga shows the door.
+  void _takeYarn() {
+    final kc = _kitchen;
+    final steps = _steps;
+    if (!mounted || kc == null || steps == null || !_yarnInHands) return;
+    final hands = _yarnSpot(_lastSize, kc);
+    _playSound('chime');
+    setState(() => _yarnInHands = false);
+    {
       steps.giveYarn();
-      setState(() => _flights.add(_Flight(++_serial, '', hands,
-          _bookCenter(_lastSize), const Size(96, 96),
-          const _YarnBall(size: 96), const Duration(milliseconds: 800))));
+      _dropDoorSoon();
+      final book = _bookCenter(_lastSize);
+      setState(() {
+        _flights.add(_Flight(++_serial, '', hands, book, const Size(96, 96),
+            const _YarnBall(size: 96), const Duration(milliseconds: 800)));
+        // The gifts go to the satchel with the yarn ball.
+        for (var i = 0; i < _held.length; i++) {
+          final pic = _held[i] == 'aloe' ? 'aloe_leaf_whole' : _held[i];
+          _flights.add(_Flight(++_serial, '', _heldSpot(_lastSize, kc, i),
+              book, const Size(64, 64), IngredientImage(pic, size: 64),
+              Duration(milliseconds: 800 + 120 * (i + 1))));
+        }
+        _held.clear();
+      });
       _handsSlide.reverse().then((_) {
         if (mounted) setState(() => _handsOn = false);
       });
       _say('exit', 'yaga', 'yaga_hut', kc.text('exit_go'));
-    });
+    }
   }
 
   /// One grind step from the panel (a circle or a tap).
@@ -631,6 +828,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   void _tooFast() {
     if (_steps?.step != HutStep.mortar) return;
     _playSound('purr');
+    _beCross(1500);
   }
 
   @override
@@ -640,6 +838,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _walk.dispose();
     _flash.dispose();
     _handsSlide.dispose();
+    _doorDrop.dispose();
     _steps?.removeListener(_stepsChanged);
     _glide.dispose();
     _breathe.dispose();
@@ -668,6 +867,13 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   void _begin(YagaRoadConfig cfg, double range) {
     if (_started || !mounted) return;
     _started = true;
+    // Her moves (sitting down, pointing to the door) load early, so they
+    // play at once when their moment comes.
+    final g = _kitchen?.guide;
+    if (g != null) {
+      preloadFrames(context, [...?g.sit?.frames, ...?g.pointLeft?.frames])
+          .ignore();
+    }
     if (range <= _minRange) {
       _pos.value = 0.5;
       return;
@@ -680,7 +886,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _glide.addStatusListener((status) {
       if (status != AnimationStatus.completed || !mounted) return;
       setState(() => _hintOn = true);
-      _hintTimer = Timer(Duration(milliseconds: cfg.hut.hintMs), () {
+      _hintTimer = PausableTimer(Duration(milliseconds: cfg.hut.hintMs), () {
         if (mounted) setState(() => _hintOn = false);
       });
     });
@@ -787,6 +993,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     }
   }
 
+
   /// The book on the table, at least 44 px each way so a finger finds it.
   Rect _bookHit(PictureMap map, YagaKitchenConfig kc) {
     final r = map.rectToScreen(kc.tableBook);
@@ -821,6 +1028,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     });
     final r = steps.tapBundle(zone.id);
     if (r == BundleTap.decoyFirst || r == BundleTap.decoyAgain) {
+      _beCross(kc.hunt.decoyBubbleMs);
       _say('decoy', 'yaga', 'yaga_hut', kc.decoyText(zone.id),
           autoCloseMs: kc.hunt.decoyBubbleMs, showClose: false);
     }
@@ -975,8 +1183,37 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   GuideCfg _guideCfg(YagaKitchenConfig kc) =>
       _guideScale == 1 ? kc.guide : kc.guide.scaled(_guideScale);
 
-  GuidePoseCfg _poseCfg(YagaKitchenConfig kc) =>
-      _steps?.step == HutStep.mortar ? kc.guide.herbs : kc.guide.point;
+  /// Which picture of Baba Yaga stands now (19 Nov): the pouch while she
+  /// talks and gives, the bundle while the apprentice looks for herbs and
+  /// grinds, cross for a moment after a mistake and when the apprentice
+  /// comes back to a finished hut.
+  GuidePoseCfg _poseCfg(YagaKitchenConfig kc) {
+    final g = kc.guide;
+    final angry = g.angry ?? g.point;
+    if (_crossUntilMs > _crossClock.elapsedMilliseconds) return angry;
+    final steps = _steps;
+    if (steps == null) return g.point;
+    // Done: she raises her arm and points to the door (19 Nov).
+    if (steps.finished) return g.pointLeft ?? (_cameBackDone ? angry : g.point);
+    switch (steps.step) {
+      case HutStep.herbHunt:
+        // She sits down on her mortar while the apprentice looks.
+        return _huntStarted ? (g.sit ?? g.herbs) : g.point;
+      case HutStep.mortar:
+        return g.herbs;
+      case HutStep.done:
+        return g.point;
+    }
+  }
+
+  /// Baba Yaga is cross for [ms] (a wrong bundle, too fast at the mortar).
+  void _beCross(int ms) {
+    if (!mounted) return;
+    setState(() => _crossUntilMs = _crossClock.elapsedMilliseconds + ms);
+    PausableTimer(Duration(milliseconds: ms + 20), () {
+      if (mounted) setState(() {});
+    });
+  }
 
   /// The bubble of Baba Yaga: beside her, its tail stops at her face.
   SpeakerAnchor _yagaAnchor(Size size, YagaKitchenConfig kc) {
@@ -1011,6 +1248,13 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       if (_bookPulse) map.rectToScreen(kc.tableBook).inflate(6),
       // The mortar is what the player works on: bubbles keep off it.
       if (_steps?.mortarOpen ?? false) MortarPanel.mortarRect(size).inflate(8),
+      // The big door at her finger: her words never cover it (19 Nov).
+      if (_doorFrom != null && _fingerTip(size, kc) != null)
+        Rect.fromCenter(
+                center: _fingerTip(size, kc)!,
+                width: _fingerDoorSide,
+                height: _fingerDoorSide)
+            .inflate(12),
     ];
   }
 
@@ -1073,6 +1317,9 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                             child: const AloePot()),
                       if (map != null)
                         HutLife(map: map, cfg: kc!, random: _random),
+                      // A bat, a pumpkin, a ghost or the cat crosses the
+                      // hut now and then (19 Nov).
+                      if (map != null) HutVisitors(map: map, random: _random),
                       if (map != null && steps!.finished) ...[
                         _doorPulse(map.rectToScreen(kc!.door)),
                         _doorArrow(map.rectToScreen(kc.door)),
@@ -1130,6 +1377,20 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                 slide: _handsSlide,
                 open: _handsOpen,
                 height: size.height * kc.entrance.handsHeight),
+          if (kitchenOn && _handsOn && _handsOpen)
+            for (var i = 0; i < _held.length; i++)
+              Positioned(
+                key: Key('held_gift_${_held[i]}'),
+                left: _heldSpot(size, kc, i).dx - 32,
+                top: _heldSpot(size, kc, i).dy - 32,
+                width: 64,
+                height: 64,
+                child: IgnorePointer(
+                  child: IngredientImage(
+                      _held[i] == 'aloe' ? 'aloe_leaf_whole' : _held[i],
+                      size: 64),
+                ),
+              ),
           if (kitchenOn && (steps.mortarOpen || _pouchStage != 0))
             Positioned.fill(
               child: MortarPanel(
@@ -1223,6 +1484,34 @@ class _YagaHutScreenState extends State<YagaHutScreen>
                           ),
                       ],
                     )),
+          // Over the bubbles, so nothing covers the ball waiting for a tap.
+          if (kitchenOn && _handsOn && _yarnInHands)
+            Positioned(
+              key: const Key('held_yarn'),
+              left: _yarnSpot(size, kc).dx - 60,
+              top: _yarnSpot(size, kc).dy - 60,
+              width: 120,
+              height: 120,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _takeYarn,
+                child: Stack(alignment: Alignment.center, children: [
+                  PulseGlow(
+                      clock: _pulseClock,
+                      active: true,
+                      size: const Size(120, 120),
+                      config: _play),
+                  AnimatedBuilder(
+                    animation: _pulseClock,
+                    builder: (_, child) => Transform.scale(
+                        scale: 1 +
+                            0.08 * math.sin(_pulseClock.value * 2 * math.pi),
+                        child: child),
+                    child: const _YarnBall(size: 96),
+                  ),
+                ]),
+              ),
+            ),
           // The task note replaces the old goal line and herb strip. It lets
           // taps outside the card through.
           if (cfg != null && kitchenOn && _huntStarted && !steps.finished)
@@ -1252,12 +1541,18 @@ class _YagaHutScreenState extends State<YagaHutScreen>
             ),
           // The door in the picture is easy to miss: the same exit button
           // as in the Wizard's lab is always in the bar.
+          if (kitchenOn && _doorFrom != null) _fingerDoor(size, kc),
           TopBar(
             bookButton: const BookButton(),
             exitButton: SizedBox(
+              key: _barDoorKey,
               width: 44,
               height: 44,
-              child: Stack(
+              // Once the door came down to Baba Yaga's finger, the top one
+              // is hidden (the same door, now where she points).
+              child: _doorFrom != null
+                  ? const SizedBox.shrink()
+                  : Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
@@ -1492,7 +1787,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       key: YagaGuideFigure.figureKey,
       layout: layout,
       pose: pose,
-      poseKey: steps.step == HutStep.mortar ? 'herbs' : 'point',
+      poseKey: pose.image,
       side: side,
       speaking: _talks.any((t) => t.speaker == 'yaga'),
       breath: _breathe,

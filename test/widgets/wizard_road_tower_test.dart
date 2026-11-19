@@ -26,7 +26,7 @@ const String _greeting =
     "Who's there at my door? Read the spell, and I'll know if you're a friend!";
 const Map<TowerCard, String> _cardTexts = {
   TowerCard.right: 'Moon and stars, light the way — a friend has come to stay!',
-  TowerCard.wrongHide: 'Moon and stars, hide the way — a stranger came to play!',
+  TowerCard.wrongHide: 'Moon and stars, hide the way — someone new came to play!',
   TowerCard.wrongRain: 'Sun and clouds, rain all day — a friend has gone away!',
   TowerCard.wrongClay: 'Moon and stars, fall and sway — turn the tower into clay!',
 };

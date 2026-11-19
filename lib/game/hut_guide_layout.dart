@@ -22,10 +22,12 @@ class GuideLayout {
         .toScreen(Offset(side == 'left' ? cfg.leftX : cfg.rightX, cfg.feetY));
     const margin = 6.0;
     final maxLeft = math.max(margin, map.screen.width - margin - w);
-    final left = (centre.dx - w / 2).clamp(margin, maxLeft).toDouble();
+    final left =
+        (centre.dx - w * pose.anchorAt(side)).clamp(margin, maxLeft).toDouble();
     final sprite = Rect.fromLTWH(left, centre.dy - h, w, h);
+    final fx = pose.mirroredAt(side) ? 1 - pose.face.dx : pose.face.dx;
     final face = Rect.fromCenter(
-      center: sprite.topLeft + Offset(pose.face.dx * w, pose.face.dy * h),
+      center: sprite.topLeft + Offset(fx * w, pose.face.dy * h),
       width: pose.faceSize.dx * w,
       height: pose.faceSize.dy * h,
     );

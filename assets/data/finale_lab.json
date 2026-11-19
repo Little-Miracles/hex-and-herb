@@ -1,6 +1,15 @@
 {
   "note": "Rectangles are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). The table row order and the view targets (tableX, telescopeX: fractions of the picture width) are in table.",
   "guest": "vodyanoy",
+  "revisit_done": [
+    "The vial is already yours. Do not waste the stars' time.",
+    "Back again? The essence is in your satchel. Go on.",
+    "Even the telescope is tired of you. Off you go — the crossroads wait."
+  ],
+  "revisit_progress": [
+    "Welcome back. The work is where you left it.",
+    "Ah, you returned. Let us finish what we started."
+  ],
   "found_prefix": "Found: ",
   "wrong_prefix": "Not this one: ",
   "points_right": 5,
@@ -39,13 +48,14 @@
     "table_counter": "{n}/3",
     "goal_table": "Take lemon, flaxseed oil and honey from the Wizard's table.",
     "goal_telescope": "Catch the starlight: turn the telescope rings.",
-    "idle_table": "TODO: text from author",
-    "idle_telescope": "TODO: text from author",
-    "idle_done": "TODO: text from author",
+    "idle_table": "Lemon, flaxseed oil, honey — all on my table. Do not keep the stars waiting.",
+    "idle_telescope": "Drag the rings round with your finger until the stars line up.",
+    "idle_done": "The vial is full. The door is behind you — the Water Spirit is waiting.",
     "wrong_olive_oil": "Olive oil? Good for a salad, not for this elixir.",
     "wrong_lime": "A lime is not a lemon, apprentice. Look again.",
     "wrong_maple_syrup": "Sweet, but the recipe asks for honey.",
     "starlight": "Starlight caught. Go — the Water Spirit is waiting.",
-    "vial_label": "Starlight vial"
+    "vial_label": "Starlight vial",
+    "telescope_hint": "Slide each ring left or right until its blue gem stands under the gold notch."
   }
 }

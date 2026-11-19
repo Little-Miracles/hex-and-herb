@@ -31,9 +31,9 @@ void main() {
     expect(lab.text('starlight'), 'Starlight caught. Go — the Water Spirit is waiting.');
   });
 
-  test('missing texts hold the marker; decoy lines stay author-supplied', () {
+  test('repeat lines (19 Nov) and decoy lines are supplied', () {
     for (final k in ['idle_table', 'idle_telescope', 'idle_done']) {
-      expect(lab.text(k), kMissingText, reason: k);
+      expect(lab.text(k), isNot(kMissingText), reason: k);
     }
     for (final k in ['wrong_olive_oil', 'wrong_lime', 'wrong_maple_syrup']) {
       expect(lab.text(k), isNot(kMissingText), reason: k);

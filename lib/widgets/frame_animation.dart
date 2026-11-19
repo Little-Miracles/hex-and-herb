@@ -26,6 +26,7 @@ class FrameAnimationWidget extends StatefulWidget {
     this.placeholderLabel = 'Animation',
     this.width,
     this.height,
+    this.loading,
   }) : assert(frames.length > 0, 'frames must not be empty'),
        assert(fps > 0, 'fps must be positive');
 
@@ -38,6 +39,10 @@ class FrameAnimationWidget extends StatefulWidget {
   final String placeholderLabel;
   final double? width;
   final double? height;
+
+  /// Shown while the frames load instead of the coloured placeholder (a
+  /// character must not flash as a box; 19 Nov).
+  final Widget? loading;
 
   @override
   State<FrameAnimationWidget> createState() => _FrameAnimationWidgetState();
@@ -115,6 +120,7 @@ class _FrameAnimationWidgetState extends State<FrameAnimationWidget>
   Widget build(BuildContext context) {
     // Show placeholder while frames are being precached.
     if (!_precached) {
+      if (widget.loading != null) return widget.loading!;
       return PlaceholderWidget(
         color: widget.placeholderColor,
         label: widget.placeholderLabel,

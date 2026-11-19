@@ -48,9 +48,9 @@ void main() {
   test('texts equal the author words', () {
     const expected = {
       'hut_intro':
-          'Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too.',
+          'Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too — listen to him.',
       'goal_herbHunt':
-          'Find the three herbs from your book under the ceiling. Watch the cat.',
+          'Find the three herbs from your book under the ceiling. Listen to the cat: it purrs near the right ones.',
       'goal_mortar': 'Grind the herbs with the pestle: draw circles in the stone bowl.',
       'herb_found_thyme': 'Herb found: Thyme',
       'herb_found_marjoram': 'Herb found: Marjoram',

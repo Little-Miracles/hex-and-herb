@@ -155,3 +155,10 @@
 - [x] 14. Final checkpoint
   - Run `flutter analyze` (no errors) and the full test suite once; confirm `pubspec.yaml` has no new dependency; confirm no Cyrillic in the repository files of this feature; ask the user if anything is unclear.
     - _Requirements: 14.7–14.10, 12.2_
+
+## Part F: Telescope hint, idle texts, straight exit (19 November)
+- [x] 15. Telescope hint line and sliding finger (4 times, gone after the first touch) in `telescope_view.dart`; `telescope_hint` in `finale_lab.json`
+- [x] 16. `idle_table`, `idle_telescope`, `idle_done` filled in `finale_lab.json`
+- [x] 17.1 Bar door leaves at once when the vial is full
+- [x] 17.2 Door in the picture does the same (fixed by Claude 19 Nov: `lab_door_zone` leaves at once when the vial is full)
+- [x] 18. Verified by Kiro on 19 Nov, see `devpost/verify_2026-11-19.md`

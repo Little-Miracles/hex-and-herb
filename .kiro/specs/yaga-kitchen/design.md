@@ -78,3 +78,12 @@ Unit tests for the rules; `propTest` for "wrong never counted twice and gathered
 - `KitchenStore`: ticks the gifts in the recipe when taken; puts `yarn_ball` into the satchel (`artifacts.json`).
 - Data: `gifts` (ginger, turmeric rects), `aloe.rect`, `idleMs`, `herbariumPictures`, `hunt.pointsBase` 10, `pointsYarn` 10, five `other` zones and sway spots; texts `enter_yaga_deal`, `idle_herbHunt_2/3`, `gifts_take`, `gift_*`, `gift_aloe_tip`, `yarn_bubble`, `yarn_ready`, `exit_go`, `task_gifts`, `decoy_other`.
 - Widgets: `AloePot` (code-drawn), `ApprenticeHands(open:)` (open palms picture), `MortarPanel` hands at the bottom holding the pestle (`hands_grip.webp`), `DoorBurst` on the road (warm light into the hut), real herb pictures with a bundle inset in `HerbariumPage`.
+## Part F: Baba Yaga alive, the door at her finger (19 November)
+- Data: `guide.poses` in `yaga_kitchen.json` gains `sit`, `angry`, `point_left`. `GuidePoseCfg` (`yaga_kitchen_config.dart`) has `frames`, `fps`, `tip`, `mirrorSide` (default `left` when `tip` is set), `anchorX`; `mirroredAt(side)` and `anchorAt(side)` are pure.
+- `GuideLayout.compute` (`hut_guide_layout.dart`) puts `anchorX` of the sprite at her place and mirrors the face point when the pose is mirrored, so bubbles keep pointing at her face.
+- `YagaGuideFigure` cross-fades poses (`AnimatedSwitcher`, key per pose) and plays `frames` once through `FrameAnimationWidget(loop: false, loading: first frame)`.
+- `YagaHutScreen._poseCfg`: angry (timed by `_crossUntilMs`) > `point_left` (finished) > `sit` (hunt started) > `herbs` (mortar) > `point`. `_beCross(ms)` sets the angry time.
+- Door: `_dropDoorSoon` waits as long as the `point_left` frames, then `_doorFrom` is the top-bar door centre; `_doorDrop` (900 ms) moves it to `_fingerTip`. `_fingerDoor` is drawn over the scene, the bar door shows `SizedBox.shrink()`. `_avoid` adds its rectangle.
+- Palms: `_held` (gifts), `_yarnInHands`; `_takeYarn` flies both to the book button, then `giveYarn()` and `_dropDoorSoon()`.
+- `HutVisitors` (`lib/widgets/hut_visitors.dart`): one `AnimationController` per crossing, the gap is a `PausableTimer`; positions come from the picture map (ceiling 120, middle 380, floor 690).
+- Tests: `yaga_hut_play_test.dart`, `hunt_zones_data_test.dart`, `play_clear_guards_test.dart` updated.

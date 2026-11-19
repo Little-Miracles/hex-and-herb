@@ -208,7 +208,7 @@ void main() {
   group('the task note', () {
     const tasks = {
       HutStep.herbHunt:
-          'Find the three herbs from the book under the ceiling. Watch the cat.',
+          'Find the three herbs from the book under the ceiling. Listen to the cat: it purrs near the right ones.',
       HutStep.mortar:
           'Grind the herbs with the pestle: draw circles in the stone bowl.',
       HutStep.done: _taskDone,
@@ -296,8 +296,8 @@ void main() {
           await _settle(tester, 2500);
           // She asks who is there.
           expect(_talk(tester).map((e) => e.text), [_enterWho]);
-          // 18 Nov: the apprentice is there from the first second.
-          expect(find.byType(ApprenticeHands), findsOneWidget);
+          // 19 Nov: she speaks first; the hands come after her words.
+          expect(find.byType(ApprenticeHands), findsNothing);
           // Her bubble ends: the apprentice answers.
           _talk(tester).single.onDone();
           await tester.pump();
@@ -762,12 +762,29 @@ void main() {
           expect(rig.ledger.events.where((e) => e.id.startsWith('yaga_got_gin')),
               hasLength(1));
           await tester.pump(const Duration(milliseconds: 1000));
-          // Baba Yaga gives the yarn ball; her bubble ends: +10, all done.
+          // Baba Yaga gives the yarn ball; it stays in the palms until the
+          // apprentice taps it (19 Nov): +10, all done.
           final yarn = _talk(tester).where((e) => e.text.contains('yarn ball'));
           expect(yarn, hasLength(1));
           yarn.single.onDone();
+          // It flies 900 ms, then lies in the palms.
+          await tester.pump(const Duration(milliseconds: 1000));
+          expect(rig.steps.finished, isFalse, reason: 'the ball waits in the palms');
+          expect(find.byKey(const Key('held_yarn')), findsOneWidget);
+          await tester.tap(find.byKey(const Key('held_yarn')));
           await tester.pump(const Duration(milliseconds: 300));
           expect(rig.steps.finished, isTrue);
+          // She raises her arm (38 frames at 15 fps), then the door icon
+          // comes down from the top bar to her finger (19 Nov).
+          expect(find.byKey(const Key('hut_finger_door')), findsNothing);
+          await pumpFor(tester, 2800, step: 100);
+          await pumpFor(tester, 1000, step: 100);
+          expect(find.byKey(const Key('hut_finger_door')), findsOneWidget);
+          final door = tester.getCenter(find.descendant(
+              of: find.byKey(const Key('hut_finger_door')),
+              matching: find.byKey(ExitDoorButton.buttonKey)));
+          expect(door.dx, inInclusiveRange(0, size.width));
+          expect(door.dy, inInclusiveRange(0, size.height));
           expect(rig.ledger.events.firstWhere((e) => e.id == 'yaga_yarn').points,
               10);
           expect(find.byKey(TaskNote.cardKey), findsNothing,
@@ -778,11 +795,8 @@ void main() {
                   .widget<PulseGlow>(find.byKey(const Key('hut_door_pulse')))
                   .active,
               isTrue);
-          expect(
-              tester
-                  .widget<PulseGlow>(find.byKey(const Key('hut_bar_door_pulse')))
-                  .active,
-              isTrue);
+          // The top-bar door came down to her finger: up there it is gone.
+          expect(find.byKey(const Key('hut_bar_door_pulse')), findsNothing);
           // The door leads straight out: no question any more.
           await tester.tap(find.byKey(ExitDoorButton.buttonKey));
           await tester.pump(const Duration(milliseconds: 300));

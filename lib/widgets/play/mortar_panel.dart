@@ -369,9 +369,12 @@ class _MortarPanelState extends State<MortarPanel>
       ),
       Positioned(
         key: const Key('mortar_hands'),
-        left: left,
+        // The wide picture: the same square hands with the sleeves drawn on
+        // down and out, so they leave through the bottom edge instead of
+        // ending in mid-air at the sides (19 Nov).
+        left: left - hs * _gripSide,
         top: top,
-        width: hs,
+        width: hs * (1 + 2 * _gripSide),
         height: hs,
         child: IgnorePointer(
           child: Image.asset(_handsGrip,
@@ -579,7 +582,10 @@ class _MortarPanelState extends State<MortarPanel>
 
 /// The apprentice's hands for the mortar (Gemini picture, 18 Nov) and where
 /// the right fist grips (fractions of the square picture).
-const String _handsGrip = 'assets/images/crossroads/hands_grip.webp';
+const String _handsGrip = 'assets/images/crossroads/hands_grip_wide.webp';
+
+/// Extra width of the wide hands picture on each side (360 of 1200 px).
+const double _gripSide = 0.3;
 const Offset _fist = Offset(0.63, 0.50);
 
 // -- Drawing --------------------------------------------------------------------

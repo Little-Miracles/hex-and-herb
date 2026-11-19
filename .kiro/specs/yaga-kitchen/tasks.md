@@ -51,4 +51,15 @@ Rules: Dart 3.1, no new package, texts word for word from the author (missing = 
 - [x] 18. Gifts taken by hand, yarn ball once, points 15 + 10 + 10 (`hut_steps_prop_test.dart` "gifts in any order…", `yaga_hut_play_test.dart` "a done hut…")
 - [x] 19. Way out: note gone, arrow, no question (`yaga_hut_play_test.dart` "a done hut…")
 - [x] 20. Debug jumps give the Water Spirit's task; full `flutter analyze` and `flutter test` once (793 passed)
-- [ ] 21. Next (author's evening playthrough): telescope hint, hands in the mortar wider, gifts stay in the palms, pause + keep progress, short repeat visit, gender-free "stranger", Wizard idle texts, finale pictures, no exit question in the lab
+- [x] 21. (Done on 19 Nov, see part F and `pause-save-revisits`; the Wizard items are in `finale-vodyanoy` part F.) Author's evening playthrough list: telescope hint, hands in the mortar wider, gifts stay in the palms, pause + keep progress, short repeat visit, gender-free "stranger", Wizard idle texts, finale pictures, no exit question in the lab
+
+## Part F: Baba Yaga alive, the door at her finger (19 November)
+- [x] 22. Entrance: Baba Yaga speaks first, the hands answer after her words
+- [x] 23. Poses `sit`, `angry`, `point_left` with `frames`, `fps`, `tip`, `mirrorSide`, `anchorX`; `GuideLayout` and `YagaGuideFigure` follow
+- [x] 24. Golden round door from the top bar to her fingertip (`hut_finger_door`); top-bar door hides; bubbles avoid it
+- [x] 25. Gifts and the yarn ball stay in the palms; the yarn ball (`held_yarn`) goes to the satchel on tap
+- [x] 26. Wide hands pictures (`hands_book_wide`, `hands_open_wide`, `hands_grip_wide`, `ApprenticeHands.sideExtra`)
+- [x] 27. `HutVisitors` (bat, pumpkin, ghost, cat every 6 to 14 s)
+- [x] 28. Cat text line; `FrameAnimationWidget.loading`; the hut preloads the pose frames
+- [x] 29. Book ribbons stop before the close button; "someone new"; kick scene 0.84; four satchel pictures
+- [x] 30. Verified by Kiro on 19 Nov, see `devpost/verify_2026-11-19.md`

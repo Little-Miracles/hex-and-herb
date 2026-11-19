@@ -154,3 +154,30 @@ The author's playthrough showed holes in the logic: Baba Yaga helped for free, t
 ### Requirement 17: The way out
 1. WHEN the yarn ball is given, THE task note SHALL disappear, a golden arrow SHALL bob over the door and Baba Yaga SHALL say `exit_go`.
 2. THEN a tap on the door (picture or top bar) SHALL leave at once, without the exit question.
+
+## Part F: Baba Yaga alive, the door at her finger (19 November; by Claude, verified by Kiro)
+Requirements 16.2 (the yarn ball goes to the satchel at once) and 17.1 (a golden arrow over the door) are replaced by 21 and 22 below.
+
+### Requirement 18: The entrance order
+1. ON the first visit Baba Yaga SHALL speak first (`enter_yaga_who`); the apprentice's hands SHALL slide in and answer only after her words.
+### Requirement 19: Her poses
+1. THE guide SHALL have the poses `point` (entrance, gifts), `sit`, `herbs` (mortar), `angry` and `point_left`.
+2. DURING the herb hunt she SHALL sit on an upturned mortar (`sit`, 55 frames played once, the last frame stays); the picture SHALL be mirrored at the right edge (`mirrorSide`) and her body SHALL stay at `anchorX` so the move does not jump.
+3. AFTER a wrong bundle or a circle faster than 260 ms she SHALL show `angry` for 1.5 to 2 s.
+4. WHEN the hut is finished she SHALL show `point_left` (38 frames, once); the picture SHALL be mirrored at the left edge and `tip` SHALL name her fingertip in the last frame.
+5. A pose SHALL accept `frames` (dir, prefix, count, fps), `fps`, `tip`, `mirrorSide` and `anchorX` in `yaga_kitchen.json`; a pose without `frames` stays a still picture.
+6. THE hut SHALL preload the frames of her poses when it begins; while frames load, the first frame (or nothing) SHALL show, never a coloured box (`FrameAnimationWidget.loading`).
+### Requirement 20: Visitors
+1. EVERY 6 to 14 s one of bat, pumpkin, ghost or cat SHALL cross the hut (never the same one twice in a row); it SHALL take no taps and SHALL stop with the pause.
+### Requirement 21: Gifts and the yarn ball stay in the palms
+1. A taken gift SHALL land and stay in the open palms.
+2. THE yarn ball (`held_yarn`) SHALL lie in the palms, glowing, until the apprentice taps it; only then it and the gifts SHALL fly to the satchel and `giveYarn()` SHALL run.
+3. THE hands pictures SHALL be wide with sleeves drawn on: `hands_book_wide`, `hands_open_wide` (`ApprenticeHands.sideExtra`), `hands_grip_wide` (mortar).
+### Requirement 22: The golden door
+1. WHEN her arm is up (the length of `point_left`), a round golden door (`hut_finger_door`) SHALL come down from the top bar to her fingertip, grow and pulse; the door in the top bar SHALL hide.
+2. A tap on it SHALL leave the hut at once. Bubbles SHALL keep off it (`_avoid`).
+3. A visit to a finished hut SHALL show the same door.
+### Requirement 23: Cat texts
+1. THE cat hint SHALL be the line "Listen to the cat: it purrs near the right ones"; no visible hint SHALL be added (the author's choice).
+### Requirement 24: Small fixes
+1. BOOK ribbons SHALL stop before the close button; `wizard_road.json` SHALL say "someone new"; the kick scene SHALL show Baba Yaga at `heightFraction` 0.84; four satchel pictures SHALL live in `assets/images/finale/`.

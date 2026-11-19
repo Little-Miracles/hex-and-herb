@@ -153,7 +153,12 @@ void main() {
         await _settle(tester);
         await tester.tap(find.byType(ExitDoorButton));
         await tester.pump(const Duration(milliseconds: 200));
-        await tester.tap(find.byKey(ExitQuestion.yesKey));
+        // Done: the door leads straight out, no question (19 Nov).
+        if (at != _At.done) {
+          await tester.tap(find.byKey(ExitQuestion.yesKey));
+        } else {
+          expect(find.byKey(ExitQuestion.yesKey), findsNothing);
+        }
         await pumpFor(tester, 1500, step: 100);
         expect(
             result, [at == _At.done ? LabExit.leftWithEssence : LabExit.left]);

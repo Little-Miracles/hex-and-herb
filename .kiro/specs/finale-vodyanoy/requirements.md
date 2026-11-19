@@ -337,3 +337,14 @@ Tip: keep rosemary and ginger tiny — they quickly take over the taste.
 8. WHERE a slot has no path in the Slot_Config, THE Game SHALL always draw the code drawing.
 9. THE design document SHALL list all Picture_Slots with id, path, size and position.
 10. THE picture files of Picture_Slots SHALL follow the size limits of the tech rules (at most 150 KB per sprite), and the Game SHALL need no `pubspec.yaml` change beyond listing the folder `assets/images/finale/`.
+
+## Part F: Telescope hint, idle texts, straight exit (19 November; by Claude, verified by Kiro)
+
+### Requirement 15: Telescope hint
+1. WHILE the Telescope_View is open and not revealing, one line (`telescope_hint` in `finale_lab.json`) SHALL show over the lens; an empty text SHALL show no line.
+2. A finger icon SHALL slide on the first ring that is not at the top, towards the notch (the direction the drag turns it); it SHALL slide 4 times, then rest, and SHALL be gone after the first touch of a ring.
+### Requirement 16: Idle texts
+1. AFTER a quiet time the Wizard SHALL say `idle_table`, `idle_telescope` or `idle_done` for the current step; none SHALL stay `TODO: text from author`.
+### Requirement 17: The straight exit
+1. WHEN the Starlight_Vial is full, the door in the top bar SHALL leave the laboratory at once, without the question; before that it SHALL still ask.
+2. THE door in the picture SHALL do the same as the door in the top bar.

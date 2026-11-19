@@ -122,18 +122,18 @@
   "enter_yaga_book": "The Water Spirit, you say? Hmph. Well, since you asked politely... My book is on the table — go and look.",
   "book_tap_hint": "Tap the book",
   "task_title": "Task",
-  "task_herbHunt": "Find the three herbs from the book under the ceiling. Watch the cat.",
+  "task_herbHunt": "Find the three herbs from the book under the ceiling. Listen to the cat: it purrs near the right ones.",
   "task_mortar": "Grind the herbs with the pestle: draw circles in the stone bowl.",
   "task_done": "Done! Go back to the crossroads — tap the door at the top.",
   "task_window_hint": "You can drag this note anywhere or fold it up.",
-  "hut_intro": "Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too.",
-  "goal_herbHunt": "Find the three herbs from your book under the ceiling. Watch the cat.",
+  "hut_intro": "Three herbs hang under my ceiling: thyme, marjoram and rosemary. Look in your book — it shows you what they look like. My cat knows them too — listen to him.",
+  "goal_herbHunt": "Find the three herbs from your book under the ceiling. Listen to the cat: it purrs near the right ones.",
   "goal_mortar": "Grind the herbs with the pestle: draw circles in the stone bowl.",
   "herb_found_thyme": "Herb found: Thyme",
   "herb_found_marjoram": "Herb found: Marjoram",
   "herb_found_rosemary": "Herb found: Rosemary",
   "enter_yaga_deal": "Only nothing in my hut is free! My back aches, and the herbs hang right under the ceiling. Find me thyme, marjoram and rosemary: half for my back, half for your Water Spirit.",
-  "idle_herbHunt_2": "Ask my cat — he knows every herb by its smell.",
+  "idle_herbHunt_2": "Listen to my cat — he purrs when your hand is near the right herb.",
   "idle_herbHunt_3": "Forgot what they look like? Look in your herbal again.",
   "gifts_take": "Ginger and turmeric are on my table, the aloe is in the pot. Take them yourself, child — my back, you know.",
   "gift_aloe_tip": "Cut the aloe leaf at the edge. The clear gel inside is what heals.",
@@ -165,7 +165,7 @@
   "herbarium_name_rosemary": "Rosemary",
   "herbarium_hint_rosemary": "Silver-green needles, like a little pine",
   "herbarium_bottom": "Find these three bundles under Baba Yaga's ceiling.",
-  "idle_herbHunt": "Look up, not at your boots! The bundles hang right under the ceiling. Or ask my cat — he never misses a thing.",
+  "idle_herbHunt": "Look up, not at your boots! The bundles hang right under the ceiling. Or listen to my cat — he purrs when you are close.",
   "idle_mortar": "The herbs won't grind themselves, dear. Round and round — my grandmother did it faster, and she was three hundred years old!",
   "idle_done": "What are you waiting for? The door is behind you. The Water Spirit is drying out at the crossroads!",
   "slot_label_thyme": "Thyme",
@@ -261,6 +261,69 @@
     "faceSize": [
      0.34,
      0.16
+    ]
+   },
+   "angry": {
+    "image": "assets/images/wizard_road/yaga_angry.webp",
+    "size": [
+     388,
+     720
+    ],
+    "face": [
+     0.74,
+     0.125
+    ],
+    "faceSize": [
+     0.22,
+     0.12
+    ]
+   },
+   "sit": {
+    "image": "assets/images/yaga_road/yaga_sit_55.webp",
+    "size": [
+     478,
+     720
+    ],
+    "face": [
+     0.42,
+     0.2
+    ],
+    "faceSize": [
+     0.2,
+     0.1
+    ],
+    "frames": {
+     "dir": "assets/images/yaga_road",
+     "prefix": "yaga_sit",
+     "count": 55,
+     "fps": 15
+    },
+    "mirrorSide": "right",
+    "anchorX": 0.4
+   },
+   "point_left": {
+    "image": "assets/images/yaga_road/yaga_point_left_38.webp",
+    "size": [
+     527,
+     720
+    ],
+    "face": [
+     0.55,
+     0.11
+    ],
+    "faceSize": [
+     0.2,
+     0.12
+    ],
+    "frames": {
+     "dir": "assets/images/yaga_road",
+     "prefix": "yaga_point_left",
+     "count": 38,
+     "fps": 15
+    },
+    "tip": [
+     0.0,
+     0.122
     ]
    },
    "herbs": {

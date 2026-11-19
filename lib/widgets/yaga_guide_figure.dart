@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/yaga_kitchen_config.dart';
 import '../game/hut_guide_layout.dart';
+import 'frame_animation.dart';
 import 'placeholder_asset.dart';
 
 /// Baba Yaga standing in her hut, near an edge of the screen, with a soft
@@ -97,14 +98,35 @@ class YagaGuideFigure extends StatelessWidget {
                           child: child),
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 250),
-                        child: Image.asset(
-                          pose.image,
+                        child: Transform(
                           key: ValueKey('yaga_guide_$poseKey'),
-                          fit: BoxFit.contain,
-                          alignment: Alignment.bottomCenter,
-                          errorBuilder: (_, __, ___) => PlaceholderWidget(
-                              label: pose.image.split('/').last,
-                              color: const Color(0xFF6B4A2B)),
+                          alignment: Alignment.center,
+                          transform: pose.mirroredAt(side)
+                              ? (Matrix4.identity()..scale(-1.0, 1.0, 1.0))
+                              : Matrix4.identity(),
+                          child: pose.frames.isNotEmpty
+                              // A short move played once; the last frame stays.
+                              ? FrameAnimationWidget(
+                                  frames: pose.frames,
+                                  fps: pose.fps,
+                                  loop: false,
+                                  placeholderLabel: 'yaga',
+                                  // While loading: the first frame, or
+                                  // nothing; never a coloured box.
+                                  loading: Image.asset(pose.frames.first,
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                      errorBuilder: (_, __, ___) =>
+                                          const SizedBox.shrink()),
+                                )
+                              : Image.asset(
+                                  pose.image,
+                                  fit: BoxFit.contain,
+                                  alignment: Alignment.bottomCenter,
+                                  errorBuilder: (_, __, ___) => PlaceholderWidget(
+                                      label: pose.image.split('/').last,
+                                      color: const Color(0xFF6B4A2B)),
+                                ),
                         ),
                       ),
                     ),

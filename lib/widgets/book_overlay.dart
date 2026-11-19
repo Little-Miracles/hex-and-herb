@@ -427,7 +427,10 @@ class _OpenBook extends StatelessWidget {
               height: ribbonH,
               // Four ribbons must not run past the page on a narrow screen:
               // they shrink together instead (unchanged when they fit).
-              width: (g.outerRight - firstRibbonLeft).clamp(44.0, w),
+              // They also stop before the close button in the corner (it
+              // covered the last ribbon; 19 Nov).
+              width: (math.min(g.outerRight, w - 6 - 44 - 8) - firstRibbonLeft)
+                  .clamp(44.0, w),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
