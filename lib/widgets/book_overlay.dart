@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
 import '../data/academy_prefs.dart';
 import '../data/finale_config.dart';
 import '../data/academy_texts.dart';
@@ -230,7 +231,7 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
     // The book stays open on the same tab; only a message appears.
     setState(() => _printMessage = true);
     _messageTimer?.cancel();
-    _messageTimer = Timer(const Duration(seconds: 5), () {
+    _messageTimer = PausableTimer(const Duration(seconds: 5), () {
       if (mounted) setState(() => _printMessage = false);
     });
   }

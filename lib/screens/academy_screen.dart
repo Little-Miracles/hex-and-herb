@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
 import '../data/academy_prefs.dart';
 import '../data/academy_texts.dart';
 import '../game/audio_service.dart';
@@ -864,7 +865,7 @@ class _AcademyContinueState extends State<_AcademyContinue>
     _wiggle = AnimationController(vsync: this, duration: _wiggleDuration);
     // Wiggle once as soon as it appears, then every ~4 s until pressed.
     WidgetsBinding.instance.addPostFrameCallback((_) => _runWiggle());
-    _repeat = Timer.periodic(_wigglePeriod, (_) => _runWiggle());
+    _repeat = PausableTimer.periodic(_wigglePeriod, (_) => _runWiggle());
   }
 
   void _runWiggle() {

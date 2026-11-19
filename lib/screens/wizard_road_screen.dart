@@ -7,6 +7,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../game/pause_controller.dart';
+import '../game/place_store.dart';
+import '../game/visit_store.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
@@ -53,6 +56,8 @@ class WizardRoadArgs {
     this.startAtStarSpace = false,
     this.startAtYaga = false,
     this.startAtCastle = false,
+    this.startAtDoor = false,
+    this.forceGates = false,
   });
 
   /// Skip the veil and the footprints and start in the star space.
@@ -63,6 +68,13 @@ class WizardRoadArgs {
 
   /// Debug jump: the castle is already open, the Wizard asks, spell cards.
   final bool startAtCastle;
+
+  /// A later trip after the gates were passed once: no stars, gates or
+  /// spell; the open tower with its blinking door. Set by the screen itself.
+  final bool startAtDoor;
+
+  /// Debug jump: the gates are played even after they were passed once.
+  final bool forceGates;
 }
 
 /// The Wizard's road: a small stage machine (see the design document).
@@ -216,6 +228,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     _pull = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     _reveal = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+    PlaceStore.instance.save('/wizard', const {'startAtStarSpace': true});
     WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
   }
 
@@ -255,7 +268,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
   Future<void> _wait(int ms) {
     final c = Completer<void>();
     late final Timer t;
-    t = Timer(Duration(milliseconds: math.max(0, ms)), () {
+    t = PausableTimer(Duration(milliseconds: math.max(0, ms)), () {
       _timers.remove(t);
       c.complete();
     });
@@ -336,6 +349,10 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         _stage = WizardStage.castle;
       });
       await _runCastle(cfg);
+    } else if (args.startAtDoor ||
+        (!args.forceGates &&
+            VisitStore.instance.count(VisitStore.wizardRoadTrips) > 0)) {
+      await _runDoorShortcut(cfg);
     } else if (args.startAtStarSpace) {
       // Skips the veil and the footprints (debug jump, glowing sign).
       _starSpaceEntered = true;
@@ -349,6 +366,26 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     } else {
       await _runVeil(cfg);
     }
+  }
+
+  /// A later trip: the castle is open and the Wizard is hidden, only the
+  /// blinking door is left to tap.
+  Future<void> _runDoorShortcut(WizardRoadConfig cfg) async {
+    _starSpaceEntered = true;
+    _fadeIn.value = 1;
+    _pull.value = 0;
+    _mistIn.value = 1;
+    _puffOut.value = 1;
+    _life.repeat();
+    setState(() {
+      _veilOn = false;
+      _towerOn = true;
+      _towerReady = true;
+      _wordsRight = true;
+      _puffOn = true;
+      _stage = WizardStage.door;
+    });
+    _preloadLab();
   }
 
   // ── Veil and footprints ───────────────────────────────────────────────────
@@ -627,6 +664,8 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     final cfg = _cfg;
     if (!_go || cfg == null || _stage != WizardStage.starSpace) return;
     final rect = _gates.gateRect(gate.index);
+    // The gates were passed once: the next trip goes straight to the door.
+    VisitStore.instance.bump(VisitStore.wizardRoadTrips);
     setState(() {
       _stage = WizardStage.castle;
       _gateLit = true;
@@ -731,6 +770,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     unawaited(_sfx?.stopAll()); // the cackle must not run into the hit
     await _kick.kick();
     if (!_go) return;
+    VisitStore.instance.bump(VisitStore.yagaKicks);
     setState(() => _stage = WizardStage.leaving);
     Navigator.of(context).pop(WizardExit.yagaKick);
   }

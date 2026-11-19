@@ -347,6 +347,7 @@ class YagaKitchenConfig {
     this.aloe,
     this.gifts = const {},
     this.idleMs = 20000,
+    this.revisit = const {},
   });
 
   static const String assetPath = 'assets/data/yaga_kitchen.json';
@@ -390,6 +391,10 @@ class YagaKitchenConfig {
   /// Baba Yaga repeats a hint after this long without input (18 Nov: 6 s
   /// made her talk all the time).
   final int idleMs;
+
+  /// Baba Yaga's lines for a later visit (`revisit_progress`, `revisit_done`).
+  /// A missing list is empty: she says nothing.
+  final Map<String, List<String>> revisit;
 
   String text(String key) {
     final t = texts[key];
@@ -541,6 +546,13 @@ class YagaKitchenConfig {
                 ((e.value as List)[3] as num).toDouble()),
       },
       idleMs: json['idleMs'] is int ? json['idleMs'] as int : 20000,
+      revisit: {
+        for (final k in const ['revisit_progress', 'revisit_done'])
+          k: [
+            for (final v in (json[k] is List ? json[k] as List : const []))
+              if (v is String && v.trim().isNotEmpty) v
+          ],
+      },
       herbariumPictures: {
         for (final e
             in ((json['herbariumPictures'] as Map?) ?? const {}).entries)

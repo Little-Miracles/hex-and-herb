@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../game/pause_controller.dart';
 import '../game/journal_state.dart';
 import '../theme.dart';
 
@@ -120,7 +121,7 @@ class _ScoreCounterState extends State<ScoreCounter>
           ScoreCounter._flightExpected;
       if (flies) {
         _wait?.cancel();
-        _wait = Timer(ScoreCounter.maxWait, _catchUp);
+        _wait = PausableTimer(ScoreCounter.maxWait, _catchUp);
       } else if (_wait == null) {
         _catchUp();
       }

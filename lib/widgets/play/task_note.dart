@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' show Text;
 
+import '../../game/pause_controller.dart';
 import '../../data/yaga_kitchen_config.dart' show TaskNoteCfg;
 import '../../game/task_note_place.dart';
 import '../../theme.dart';
@@ -80,11 +81,11 @@ class TaskNoteState extends State<TaskNote> {
     if (_hintShown) return;
     _hintShown = true;
     _hintOn = true;
-    _hintTimer = Timer(Duration(milliseconds: widget.cfg.hintMs), () {
+    _hintTimer = PausableTimer(Duration(milliseconds: widget.cfg.hintMs), () {
       if (!mounted) return;
       setState(() => _hintOn = false);
       // The line leaves the card after its fade.
-      _hintGone = Timer(const Duration(milliseconds: 600), () {
+      _hintGone = PausableTimer(const Duration(milliseconds: 600), () {
         if (mounted) setState(() {});
       });
     });

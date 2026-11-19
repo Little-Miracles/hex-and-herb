@@ -118,6 +118,7 @@ class LabConfig {
     required this.vialRect,
     required this.doorRect,
     required this.texts,
+    this.revisit = const {},
   });
 
   static const String assetPath = 'assets/data/finale_lab.json';
@@ -140,6 +141,10 @@ class LabConfig {
   final List<double> telescopeStart;
   final List<Offset> stars;
   final Map<String, String> texts;
+
+  /// The Magician's lines for a later visit (`revisit_done`,
+  /// `revisit_progress`). A missing list is empty: he says nothing.
+  final Map<String, List<String>> revisit;
 
   /// A text by key; a missing key shows the author placeholder.
   String text(String key) => texts[key] ?? kMissingText;
@@ -190,6 +195,13 @@ class LabConfig {
       vialRect: _r(_m(j['vial'])['rect']),
       doorRect: _r(_m(j['door'])['rect']),
       texts: _m(j['texts']).map((k, v) => MapEntry(k, _s(v))),
+      revisit: {
+        for (final k in const ['revisit_done', 'revisit_progress'])
+          k: [
+            for (final v in (j[k] is List ? j[k] as List : const []))
+              if (v is String && v.trim().isNotEmpty) v
+          ],
+      },
     );
   }
 

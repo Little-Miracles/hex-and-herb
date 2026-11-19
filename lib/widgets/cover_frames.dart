@@ -1,3 +1,4 @@
+import '../game/pause_controller.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class _CoverFramesState extends State<CoverFrames> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(
+    _timer = PausableTimer.periodic(
       Duration(microseconds: (1e6 / widget.fps).round()),
       (_) {
         if (!mounted) return;

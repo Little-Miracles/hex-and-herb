@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../game/pause_controller.dart';
 import '../game/spell_game.dart';
 import '../theme.dart';
 import 'spell_line_text.dart';
@@ -151,7 +152,7 @@ class _PlaqueSlotState extends State<_PlaqueSlot> {
     if (widget.done == old.done) return;
     _timer?.cancel();
     if (widget.done) {
-      _timer = Timer(_flight, () {
+      _timer = PausableTimer(_flight, () {
         if (mounted) setState(() => _collapsed = true);
       });
     } else {

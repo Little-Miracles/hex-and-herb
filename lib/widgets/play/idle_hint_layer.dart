@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import '../../game/pause_controller.dart';
 import '../../data/play_clear_config.dart';
 import '../../game/idle_hint.dart';
 import 'hand_pointer.dart';
@@ -117,7 +118,7 @@ class _IdleHintLayerState extends State<IdleHintLayer> {
     _hint.input(_virtualMs);
     _setPointer(false);
     if (!widget.active) return;
-    _timer = Timer(Duration(milliseconds: widget.config.idleMs), () {
+    _timer = PausableTimer(Duration(milliseconds: widget.config.idleMs), () {
       _virtualMs += widget.config.idleMs;
       _evaluate();
     });

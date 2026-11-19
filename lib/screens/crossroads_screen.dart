@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
 import '../data/finale_config.dart';
 import '../data/guest_data.dart';
 import '../data/guest_layout.dart';
@@ -34,6 +35,9 @@ import '../game/finale/warmth_game.dart';
 import '../game/frame_cache.dart';
 import '../game/hut_exit.dart';
 import '../game/journal_state.dart';
+import '../game/kitchen_store.dart';
+import '../game/place_store.dart';
+import '../game/visit_store.dart';
 import '../game/path_choice.dart';
 import '../game/road_plans.dart';
 import '../game/recipe_store.dart';
@@ -65,6 +69,7 @@ import '../widgets/story_bubble.dart';
 import '../widgets/swaying_signpost.dart';
 import '../widgets/top_bar.dart';
 import 'wizard_road_screen.dart' show WizardRoadArgs;
+import 'place_args.dart';
 import 'yaga_road_screen.dart';
 
 /// The interactive crossroads path-selection screen.
@@ -93,6 +98,7 @@ class CrossroadsScreen extends StatefulWidget {
       @visibleForTesting this.frameProbe,
       this.onFinale,
       this.openFinaleBook = false,
+      this.resume,
       @visibleForTesting this.quest,
       @visibleForTesting this.brewConfig,
       @visibleForTesting this.journal,
@@ -119,6 +125,10 @@ class CrossroadsScreen extends StatefulWidget {
   /// Open the finished book at once (the "Final book" debug jump); the
   /// crossroads goes to dawn when it closes.
   final bool openFinaleBook;
+
+  /// "Continue" from the title: the crossroads opens this scene at once
+  /// (the way back from it works as usual) instead of the path choice.
+  final Place? resume;
 
   /// Tests pass the quest, the brew data, the journal, the satchel and the
   /// finale progress; the app reads the shared ones.
@@ -281,6 +291,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   }
 
   Future<void> _start(SceneDef def) async {
+    if (widget.resume != null) {
+      await _continueInto(widget.resume!);
+      return;
+    }
+    PlaceStore.instance.save(Routes.crossroads);
     // Do not wait forever for a picture that is slow to decode.
     await precacheImage(AssetImage(def.backdrop), context)
         .timeout(const Duration(seconds: 3), onTimeout: () {})
@@ -392,9 +407,45 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     await _openRoute(_scene?.paths[id], id);
   }
 
-  Future<void> _openRoute(PathDef? def, String id, {Object? args}) async {
+  /// True when Baba Yaga's hut is finished (yarn ball given): her sign then
+  /// goes straight into the hut, no ropes. The journal is asked first, so
+  /// nothing is read before the base was made.
+  Future<bool> _hutFinished() async {
+    if (!(_journal.entry(KitchenStore.baseTaskId)?.done ?? false)) return false;
+    try {
+      final kc = YagaKitchenConfig.lastGood ?? await YagaKitchenConfig.load();
+      return (await KitchenStore.instance.open(kc)).finished;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// "Continue": opens the saved scene right away.
+  Future<void> _continueInto(Place place) async {
+    if (place.route == Routes.crossroads) {
+      PlaceStore.instance.save(Routes.crossroads);
+      _unlock();
+      await _finaleStep();
+      return;
+    }
+    final id = (place.route == Routes.yaga || place.route == Routes.yagaHut)
+        ? PathChoice.yaga
+        : PathChoice.wizard;
+    _paths.unlock();
+    await _openRoute(null, id,
+        route: place.route, args: placeArguments(place));
+  }
+
+  Future<void> _openRoute(PathDef? def, String id,
+      {Object? args, String? route}) async {
     evictFrames(_allClipFrames);
-    final route =
+    if (route == null &&
+        id == PathChoice.yaga &&
+        await _hutFinished()) {
+      route = Routes.yagaHut;
+      args = null;
+    }
+    route ??=
         def?.route ?? (id == PathChoice.yaga ? Routes.yaga : Routes.wizard);
     ExitRelay.clear();
     final back = Navigator.pushNamed<Object?>(context, route, arguments: args);
@@ -409,6 +460,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final hutExit = result is HutExit ? result : null;
     final labExit = result is LabExit ? result : null;
     if (!_go) return;
+    PlaceStore.instance.save(Routes.crossroads);
     // The player came back: the choice opens again.
     setState(() {
       _paths = PathChoice();
@@ -450,7 +502,14 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       final lines = YagaRoadConfig.lastGood?.wrong.lines ?? const <String>[];
       if (lines.isNotEmpty) {
         final helper = pickOne(_random, const ['dragon_road', 'keeper_road']);
-        await _sayText(helper, pickOne(_random, lines));
+        // Wrong pulls take the lines in order, so three pulls give three
+        // different lines.
+        final visits = VisitStore.instance;
+        await _sayText(
+            helper,
+            visits.loaded
+                ? VisitStore.line(lines, visits.count(VisitStore.wrongRopePulls))!
+                : pickOne(_random, lines));
       }
     }
     if (!_go) return;
@@ -513,8 +572,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _paths.holdForHelpers();
     if (mounted) setState(() {});
     _preloadClips();
-    final plan =
-        WizardReturnPlan.make(_random, exit, WizardRoadConfig.lastGood);
+    final visits = VisitStore.instance;
+    final plan = WizardReturnPlan.make(_random, exit, WizardRoadConfig.lastGood,
+        turn: visits.loaded && exit == WizardExit.yagaKick
+            ? visits.count(VisitStore.yagaKicks)
+            : null);
     final helper = plan.helper;
     final line = plan.line;
     if (helper != null && line != null) {
@@ -640,7 +702,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (!mounted || signs.isEmpty) return;
     setState(() => _pulseSigns = signs);
     _signTimer =
-        Timer(Duration(milliseconds: _play.signPulseMaxMs), _stopSignPulse);
+        PausableTimer(Duration(milliseconds: _play.signPulseMaxMs), _stopSignPulse);
   }
 
   void _stopSignPulse() {

@@ -3,7 +3,14 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w;
 
 import '../data/dialogue_service.dart';
+import '../data/progress_reset.dart' show DebugKeepProgress;
+import '../data/yaga_kitchen_config.dart';
+import '../game/artifacts_state.dart';
 import '../game/audio_service.dart';
+import '../game/finale/finale_progress.dart';
+import '../game/kitchen_store.dart';
+import '../game/place_store.dart';
+import '../game/recipe_store.dart';
 import '../game/finale/finale_debug.dart';
 import '../game/journal_state.dart';
 import '../game/rope_hint.dart';
@@ -34,6 +41,8 @@ class TitleScreen extends StatefulWidget {
 
 class _TitleScreenState extends State<TitleScreen> {
   bool _ready = false;
+  bool _keepProgress = true; // debug only
+  bool _continuing = false;
 
   @override
   void initState() {
@@ -42,6 +51,11 @@ class _TitleScreenState extends State<TitleScreen> {
     YagaTrip.instance.reset();
     RopeHintTracker.instance.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialize());
+    if (kDebugMode) {
+      DebugKeepProgress.read().then((v) {
+        if (mounted) setState(() => _keepProgress = v);
+      });
+    }
   }
 
   Future<void> _initialize() async {
@@ -60,6 +74,35 @@ class _TitleScreenState extends State<TitleScreen> {
   void _onPlay() {
     AudioService.instance.allowPlayback();
     Navigator.pushNamed(context, Routes.academy);
+  }
+
+  /// Continue: the saved state of every store is read first, then the
+  /// crossroads opens the saved scene (the way back works as usual).
+  Future<void> _onContinue() async {
+    final place = PlaceStore.instance.place;
+    if (place == null || _continuing) return;
+    _continuing = true;
+    AudioService.instance.allowPlayback();
+    Future<void> step(Future<void> Function() run) async {
+      try {
+        await run();
+      } catch (_) {/* best effort */}
+    }
+
+    await step(RecipeStore.instance.load);
+    await step(ArtifactsState.instance.load);
+    await step(StoreroomState.instance.load);
+    await step(FinaleProgress.instance.load);
+    await step(() async {
+      final kc = YagaKitchenConfig.lastGood ?? await YagaKitchenConfig.load();
+      await KitchenStore.instance.open(kc);
+    });
+    _continuing = false;
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: Routes.crossroads),
+      builder: (_) => CrossroadsScreen(resume: place),
+    ));
   }
 
   /// Debug builds only: jump straight to Scene 4 (the rules), skipping the
@@ -108,7 +151,8 @@ class _TitleScreenState extends State<TitleScreen> {
     Navigator.pushNamed(
       context,
       Routes.wizard,
-      arguments: const WizardRoadArgs(startAtStarSpace: true),
+      arguments:
+          const WizardRoadArgs(startAtStarSpace: true, forceGates: true),
     );
   }
 
@@ -217,6 +261,22 @@ class _TitleScreenState extends State<TitleScreen> {
                   ),
                 ),
 
+                // Continue — above Play, only when a place is saved.
+                if (PlaceStore.instance.place != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Center(
+                      child: DialogueLabel(
+                        textKey: 'title.continue_button',
+                        builder: (_, t) => BevelButton(
+                          key: const ValueKey('title_continue'),
+                          label: t,
+                          onPressed: _onContinue,
+                        ),
+                      ),
+                    ),
+                  ),
+
                 // Play button — below the cover, centered.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -233,6 +293,28 @@ class _TitleScreenState extends State<TitleScreen> {
               ],
             ),
           ),
+
+          // Debug builds only: keep the saved progress across restarts.
+          if (kDebugMode)
+            Positioned(
+              bottom: 8,
+              right: 8,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const w.Text('Keep progress',
+                      style: TextStyle(color: HexColors.silverDark)),
+                  Switch(
+                    key: const ValueKey('debug_keep_progress'),
+                    value: _keepProgress,
+                    onChanged: (v) {
+                      setState(() => _keepProgress = v);
+                      DebugKeepProgress.write(v);
+                    },
+                  ),
+                ],
+              ),
+            ),
 
           // Debug builds only: shortcut to Scene 4. Not part of the release.
           if (kDebugMode)

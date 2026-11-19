@@ -3,6 +3,7 @@
 /// the file fails to load.
 const Map<String, String> kDialogueFallbacks = {
   'title.play_button': 'Play',
+  'title.continue_button': 'Continue',
   'intro.skip_button': 'Skip',
   'placeholder.back_button': 'Back',
   'sound.on': 'Sound on',

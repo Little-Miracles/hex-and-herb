@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../game/pause_controller.dart';
 import '../data/scene_data.dart';
 import '../game/ambient_rules.dart';
 import 'cover_frames.dart';
@@ -124,12 +125,12 @@ class _AmbientBodyState extends State<_AmbientBody>
 
   void _scheduleWink() {
     _winkTimer?.cancel();
-    _winkTimer = Timer(nextWinkDelay(_random), () {
+    _winkTimer = PausableTimer(nextWinkDelay(_random), () {
       if (!mounted) return;
       if (widget.pumpkins.isNotEmpty) {
         setState(() => _winkIndex = _random.nextInt(widget.pumpkins.length));
         _winkEnd?.cancel();
-        _winkEnd = Timer(const Duration(milliseconds: 400), () {
+        _winkEnd = PausableTimer(const Duration(milliseconds: 400), () {
           if (mounted) setState(() => _winkIndex = null);
         });
       }

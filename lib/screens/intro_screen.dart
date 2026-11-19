@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 
+import '../game/pause_controller.dart';
 import '../data/image_anchors.dart';
 import '../data/story_data.dart';
 import '../game/audio_service.dart';
@@ -344,7 +345,7 @@ class _IntroScreenState extends State<IntroScreen>
     // 1. Darkness, footsteps, footprints, owl: unchanged.
     _sound('footsteps');
     _footsteps.forward(from: 0.0);
-    _owlShowTimer = Timer(const Duration(milliseconds: 2150), () {
+    _owlShowTimer = PausableTimer(const Duration(milliseconds: 2150), () {
       if (_go) _owlBlink.forward(from: 0.0);
     });
     await _wait(5000);
@@ -497,7 +498,7 @@ class _IntroScreenState extends State<IntroScreen>
     _candleFound = found;
     setState(() => _goal = StoryData.instance.line('goal_satchel'));
     SatchelButton.takeOver.value = _openSatchel;
-    _satchelIdle = Timer(const Duration(seconds: 6), () {
+    _satchelIdle = PausableTimer(const Duration(seconds: 6), () {
       if (_go && !found.isCompleted) _say('player', 'satchel_idle');
     });
     await found.future;
@@ -577,18 +578,18 @@ class _IntroScreenState extends State<IntroScreen>
     game.light(); // the candle was lit: the timer starts now
     _enter(IntroStep.spell);
     setState(() => _banner = true);
-    _bannerTimer = Timer(const Duration(seconds: 4), () {
+    _bannerTimer = PausableTimer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _banner = false);
     });
     _spellStarted = false;
     if (_fromSatchel) {
-      _spellHint = Timer(const Duration(seconds: 3), () {
+      _spellHint = PausableTimer(const Duration(seconds: 3), () {
         if (_go && !_spellStarted) _remindSpell();
       });
     }
     _lastTick = Duration.zero;
     _candleTicker.start();
-    _frameTimer = Timer.periodic(
+    _frameTimer = PausableTimer.periodic(
         const Duration(milliseconds: 125), (_) => _stepWakeFrame());
 
     await _spellWon!.future;
@@ -656,7 +657,7 @@ class _IntroScreenState extends State<IntroScreen>
         _wrongTimer?.cancel();
         _shake.forward(from: 0.0);
         setState(() => _wrongIndex = index);
-        _wrongTimer = Timer(const Duration(milliseconds: 450), () {
+        _wrongTimer = PausableTimer(const Duration(milliseconds: 450), () {
           if (mounted) setState(() => _wrongIndex = null);
         });
         // A wrong word costs a point (provisional, 14 Nov).

@@ -7,6 +7,8 @@ import 'data/wizard_road_config.dart';
 import 'game/audio_state.dart';
 import 'game/journal_state.dart';
 import 'game/language_state.dart';
+import 'game/place_store.dart';
+import 'game/visit_store.dart';
 import 'screens/academy_screen.dart';
 import 'screens/crossroads_screen.dart';
 import 'screens/intro_screen.dart';
@@ -16,6 +18,7 @@ import 'screens/wizard_road_screen.dart';
 import 'screens/yaga_hut_screen.dart';
 import 'screens/yaga_road_screen.dart';
 import 'theme.dart';
+import 'widgets/pause_host.dart';
 
 /// Named route constants for the entire game-start flow.
 abstract class Routes {
@@ -48,8 +51,13 @@ class FadeRoute<T> extends PageRouteBuilder<T> {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Development mode: debug builds forget all saved progress on every start, so each run begins at the title; release builds keep it.
-  if (kDebugMode) await resetSavedProgress();
+  // Debug builds: the title's "Keep progress" switch (default ON) decides
+  // whether the saved progress is erased at start. Release builds never erase.
+  if (kDebugMode && !await DebugKeepProgress.read()) {
+    await resetSavedProgress();
+  }
+  await PlaceStore.instance.load();
+  await VisitStore.instance.load();
   await DialogueService.instance.load();
   await JournalState.instance.load();
   final audioState = AudioState();
@@ -76,6 +84,8 @@ class HexAndHerbApp extends StatelessWidget {
     return MaterialApp(
       title: 'Hex & Herb',
       theme: hexTheme(context),
+      builder: (context, child) =>
+          PauseHost(child: child ?? const SizedBox.shrink()),
       initialRoute: Routes.title,
       routes: {
         Routes.title:      (_) => const TitleScreen(),

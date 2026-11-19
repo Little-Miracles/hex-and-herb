@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
 import '../data/story_data.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
@@ -211,7 +212,7 @@ class _StoreroomWindowState extends State<StoreroomWindow>
       if (_askShown) setState(() => _askShown = false);
       return;
     }
-    _askTimer = Timer(
+    _askTimer = PausableTimer(
       _askedOnce
           ? const Duration(seconds: 5)
           : const Duration(milliseconds: 900),

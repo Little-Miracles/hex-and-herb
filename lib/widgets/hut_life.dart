@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../game/pause_controller.dart';
 import '../data/yaga_kitchen_config.dart';
 import '../game/hut_hit.dart';
 import '../game/hut_life_plan.dart';
@@ -70,7 +71,7 @@ class _HutLifeState extends State<HutLife> with TickerProviderStateMixin {
     final pause = step.kind == LifeKind.walk
         ? lifePause(_random, t.ms('walkMinSec'), t.ms('walkMaxSec'))
         : lifePause(_random, t.ms('peekMinSec'), t.ms('peekMaxSec'));
-    _timer = Timer(pause, () {
+    _timer = PausableTimer(pause, () {
       if (!mounted) return;
       if (step.kind == LifeKind.walk) {
         _walk.forward(from: 0).whenComplete(_schedule);

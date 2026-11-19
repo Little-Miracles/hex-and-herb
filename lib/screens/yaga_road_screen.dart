@@ -7,6 +7,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../game/pause_controller.dart';
+import '../game/place_store.dart';
+import '../game/visit_store.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/yaga_road_config.dart';
@@ -180,6 +183,7 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
         vsync: this, duration: const Duration(milliseconds: 600));
     _ripple = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 2400));
+    PlaceStore.instance.save('/yaga', const {'startAtRopes': true});
     WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
   }
 
@@ -226,7 +230,7 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
   Future<void> _wait(int ms) {
     final c = Completer<void>();
     late final Timer t;
-    t = Timer(Duration(milliseconds: math.max(0, ms)), () {
+    t = PausableTimer(Duration(milliseconds: math.max(0, ms)), () {
       _timers.remove(t);
       c.complete();
     });
@@ -236,7 +240,7 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
 
   void _after(int ms, VoidCallback fn) {
     late final Timer t;
-    t = Timer(Duration(milliseconds: math.max(0, ms)), () {
+    t = PausableTimer(Duration(milliseconds: math.max(0, ms)), () {
       _timers.remove(t);
       if (_go) fn();
     });
@@ -600,6 +604,7 @@ class _YagaRoadScreenState extends State<YagaRoadScreen>
     final cfg = _cfg;
     if (!_go || cfg == null || _stage != RoadStage.ropes) return;
     // RopeRound has already taken the point; it ignores any further pull.
+    VisitStore.instance.bump(VisitStore.wrongRopePulls);
     setState(() {
       _stage = RoadStage.wrongFlash;
       _ropesActive = false; // the candle holds still, input is closed

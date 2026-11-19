@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../game/pause_controller.dart';
 import '../data/story_data.dart';
 import '../game/audio_state.dart';
 import '../game/bubble_layout.dart';
@@ -308,7 +309,7 @@ class _BubbleViewState extends State<_BubbleView> {
     _timerKey = key;
     _pageTimer?.cancel();
     final ms = widget.entry.autoCloseMs ?? bubbleDisplayMs(pageText);
-    _pageTimer = Timer(Duration(milliseconds: ms), () {
+    _pageTimer = PausableTimer(Duration(milliseconds: ms), () {
       if (mounted) _next();
     });
   }

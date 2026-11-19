@@ -210,6 +210,24 @@ class AudioService {
     if (identical(_player, player)) _player = null;
   }
 
+  bool _resumeAfterPause = false;
+
+  /// The game was paused: holds the sound where it is. Only a sound that was
+  /// playing continues on [resumeAll].
+  void pauseAll() {
+    final p = _player;
+    if (p == null) return;
+    _resumeAfterPause = p.state == PlayerState.playing;
+    p.pause().catchError((Object _) {});
+  }
+
+  void resumeAll() {
+    final p = _player;
+    if (p == null || !_resumeAfterPause) return;
+    _resumeAfterPause = false;
+    p.resume().catchError((Object _) {});
+  }
+
   /// Stops any current playback and disposes the underlying [AudioPlayer].
   Future<void> stop() async {
     await _chain?.cancel();

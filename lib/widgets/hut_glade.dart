@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../game/pause_controller.dart';
 import '../data/yaga_road_config.dart';
 import '../game/frame_cache.dart';
 import 'blinking_door.dart' show DoorGlow;
@@ -190,7 +191,7 @@ class _HutGladeState extends State<HutGlade>
     // A frame whose decode never finishes must not freeze the hut: after
     // turnWaitMaxMs it turns with the frames that are ready.
     final timeout = Completer<void>();
-    _turnTimer = Timer(Duration(milliseconds: widget.config.turnWaitMaxMs),
+    _turnTimer = PausableTimer(Duration(milliseconds: widget.config.turnWaitMaxMs),
         () => timeout.complete());
     await Future.any<void>([_turnLoad!, timeout.future]);
     _turnTimer?.cancel();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'globe_button.dart';
+import 'pause_host.dart';
 import 'satchel_button.dart';
 import 'score_counter.dart';
 
@@ -56,6 +57,8 @@ class TopBar extends StatelessWidget {
                     Row(
                       children: [
                         const CornerControls(iconColor: HexColors.silver),
+                        const SizedBox(width: 4),
+                        const PauseButton(),
                         const Spacer(),
                         if (bookButton != null) ...[
                           if (exitButton != null) exitButton!,

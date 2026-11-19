@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/scheduler.dart';
 
+import '../../game/pause_controller.dart';
 import '../../data/finale_config.dart';
 import '../../data/guest_layout.dart';
 import '../../data/scene_data.dart';
@@ -322,7 +323,7 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
       d.pos = d.home + const Offset(SatchelCard.width / 2, SatchelCard.height / 2);
     });
     _returnTimer?.cancel();
-    _returnTimer = Timer(const Duration(milliseconds: 300), () {
+    _returnTimer = PausableTimer(const Duration(milliseconds: 300), () {
       if (mounted) setState(() => _drag = null);
     });
   }

@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../game/artifacts_state.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/journal_state.dart';
+import '../game/place_store.dart';
+import '../game/visit_store.dart';
 import '../game/kitchen_store.dart';
 import '../game/recipe_store.dart';
 import '../game/rope_hint.dart';
@@ -24,6 +26,10 @@ Future<void> resetSavedProgress() async {
     await prefs.remove(RecipeStore.prefsKey);
     await prefs.remove(KitchenStore.prefsKey);
     await prefs.remove(FinaleProgress.prefsKey);
+    await prefs.remove(PlaceStore.prefsKey);
+    for (final k in VisitStore.keys) {
+      await prefs.remove(k);
+    }
     KitchenStore.instance.forget();
   } catch (_) {/* best effort */}
 }
@@ -45,7 +51,33 @@ Future<void> resetAll() async {
   await step(KitchenStore.instance.reset);
   await step(FinaleProgress.instance.reset);
   await step(StoreroomState.instance.reset);
+  await step(PlaceStore.instance.clear);
+  await step(VisitStore.instance.reset);
   await step(YagaTrip.instance.reset);
   await step(RopeHintTracker.instance.reset);
   await step(() => SpellProgress.instance.attempts = 0);
+}
+
+/// Debug builds only: the "Keep progress" switch of the title screen. ON (the
+/// default) erases nothing at start; OFF erases the progress as before.
+/// Release builds never read it and never erase.
+class DebugKeepProgress {
+  DebugKeepProgress._();
+  static const String prefsKey = 'debug_keep_progress';
+
+  static Future<bool> read() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(prefsKey) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> write(bool keep) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(prefsKey, keep);
+    } catch (_) {/* best effort */}
+  }
 }

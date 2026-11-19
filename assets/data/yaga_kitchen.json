@@ -182,6 +182,16 @@
   "turmeric": [858, 376, 46, 48]
  },
  "idleMs": 20000,
+ "revisit_progress": [
+  "You again? Good — we stopped right here. Carry on.",
+  "Back so soon? The work is waiting for you.",
+  "Ah, the forgetful one. Your herbs are where you left them."
+ ],
+ "revisit_done": [
+  "You have my yarn ball already. Off to the crossroads!",
+  "What, again? Everything is given. Go, the night is short.",
+  "My door is not a swing, child. The ball knows the way — follow it."
+ ],
  "aloe": {
   "note": "The code-drawn aloe pot on the table (18 Nov), [x, y, width, height] in picture pixels.",
   "rect": [752, 344, 46, 80]
