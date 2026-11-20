@@ -12,6 +12,8 @@ import 'package:hex_and_herb/game/round_logic.dart';
 import 'package:hex_and_herb/game/tower_spell_choice.dart';
 import 'package:hex_and_herb/game/wizard_road_order.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
+import 'package:hex_and_herb/screens/wizard_road_screen.dart'
+    show wizardRevisitGreetingKey;
 import 'package:hex_and_herb/widgets/balcony_bats.dart';
 import 'package:hex_and_herb/widgets/castle_veil.dart';
 import 'package:hex_and_herb/widgets/cover_frames.dart';
@@ -235,15 +237,20 @@ void main() {
     await tester.tap(_card(TowerCard.wrongHide));
     await pumpFor(tester, 800, step: 50);
     expect(castleDoor(), findsNothing);
-    expect(rig.ledger.score, 10);
+    expect(rig.ledger.score, 9, reason: 'a wrong spell costs one point');
 
     // The right words: pop, the Wizard hides, the door blinks.
     await tester.tap(_card(TowerCard.right), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(WindowFlash), findsOneWidget);
     expect(castleDoor(), findsNothing, reason: 'not yet: the pop goes first');
-    await pumpUntil(tester, () => castleDoor().evaluate().isNotEmpty, 3000,
+    // He says "come up", then hides; the door blinks after his line.
+    await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 3000,
         step: 50);
+    expect(bubbleEntries(tester).single.speaker, 'wizard');
+    expect(castleDoor(), findsNothing, reason: 'not before his line');
+    await tapThroughUntil(
+        tester, () => castleDoor().evaluate().isNotEmpty);
     expect(castleDoor(), findsOneWidget);
     expect(find.byKey(const Key('wizard_puff')), findsOneWidget);
     // Under the puff the tower with an empty balcony fades in: the Wizard
@@ -308,7 +315,7 @@ void main() {
     expect(orders.length, greaterThan(1));
   });
 
-  testWidgets('a wrong card wobbles 600 ms; the score and the cards stay',
+  testWidgets('a wrong card wobbles 600 ms and costs one point once per card',
       (tester) async {
     final rig = await pumpWizard(tester, _laptop, points: 7, startAtCastle: true);
     await _toCards(tester);
@@ -344,16 +351,35 @@ void main() {
     for (final c in TowerCard.values) {
       expect(tester.getCenter(_card(c)), before[c], reason: c.name);
     }
-    expect(rig.ledger.score, 7);
-    expect(rig.ledger.taken, isEmpty);
+    // A wrong spell costs one point (author, 20 Nov).
+    expect(rig.ledger.score, 6);
+    expect(rig.ledger.taken.length, 1);
 
     // The player may pick again.
     await tester.tap(_card(TowerCard.wrongClay));
     await tester.pump(const Duration(milliseconds: 50));
     expect(rig.soundCount('spell_wrong'), 2);
     await tester.pump(const Duration(seconds: 1));
-    expect(rig.ledger.score, 7);
+    expect(rig.ledger.score, 5, reason: 'another wrong card, another point');
+    // The same wrong card again is free.
+    await tester.tap(_card(TowerCard.wrongClay));
+    await tester.pump(const Duration(seconds: 1));
+    expect(rig.ledger.score, 5);
     await leaveWizard(tester);
+  });
+
+  test('a return trip greets with a "you again?" line, in order', () {
+    expect(wizardRevisitGreetingKey(1), 'wizard_revisit_1');
+    expect(wizardRevisitGreetingKey(2), 'wizard_revisit_2');
+    expect(wizardRevisitGreetingKey(3), 'wizard_revisit_3');
+    expect(wizardRevisitGreetingKey(4), 'wizard_revisit_1');
+    expect(wizardRevisitGreetingKey(0), 'wizard_revisit_1');
+    final text =
+        File('assets/data/scenes/wizard_road.json').readAsStringSync();
+    for (final k in ['wizard_revisit_1', 'wizard_revisit_2',
+        'wizard_revisit_3', 'wizard_come_up']) {
+      expect(text, contains('"$k"'), reason: k);
+    }
   });
 
   test('the wobble lasts 600 ms in the config', () {

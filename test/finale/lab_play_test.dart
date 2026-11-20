@@ -173,9 +173,8 @@ void main() {
       await tester.pumpWidget(wizardApp(_lab(rig, cfg, at), rig));
       await _settle(tester);
       final allowed = {
-        _At.table: {
-          for (final id in cfg.required) 'table_pulse_$id',
-        },
+        // The things lie hidden in the room: nothing gives them away.
+        _At.table: <String>{},
         _At.telescope: {'lab_telescope_glow'},
         _At.done: {'lab_door_pulse', 'lab_bar_door_pulse'},
       }[at]!;
@@ -229,7 +228,8 @@ void main() {
         (tester) async {
       final solved = <int>[];
       final game = await pumpView(tester, solved);
-      expect(find.byKey(TelescopeView.arrowsKey), findsOneWidget);
+      // The arrows are a hint after the second time-up only (wizard-lab-play).
+      expect(find.byKey(TelescopeView.arrowsKey), findsNothing);
       // The drag result for the same turn (0.5 degree per pixel).
       final dragged = TelescopeGame(start: cfg.telescopeStart)
         ..dragRing(0, -cfg.telescopeStart[0])

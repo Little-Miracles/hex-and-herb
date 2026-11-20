@@ -18,6 +18,7 @@ import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/widgets/finale/lab_geometry.dart';
 import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
+import 'package:hex_and_herb/widgets/play/lab_spots.dart';
 import 'package:hex_and_herb/widgets/play/table_panel.dart';
 import '../helpers/kitchen_rig.dart';
 import '../helpers/wizard_rig.dart';
@@ -71,8 +72,8 @@ Future<_Lab> _pump(WidgetTester tester,
   return _Lab(rig, cfg, ledger, game, satchel, p);
 }
 
-Finder _table() => find.byKey(const Key('lab_table'));
-Finder _item(String id) => find.byKey(TablePanel.itemKey(id));
+Finder _table() => find.byKey(LabSpots.layerKey);
+Finder _item(String id) => find.byKey(LabSpots.spotKey(id));
 
 /// Taps the greeting bubbles away until the table is open.
 Future<void> _toTable(WidgetTester tester) async {
@@ -90,7 +91,8 @@ String? _goal(WidgetTester tester) {
 }
 
 Future<void> _tapItem(WidgetTester tester, String id) async {
-  await tester.tap(_item(id), warnIfMissed: false);
+  // The spots lie all over the panorama: call the tap, not the finger.
+  tester.widget<GestureDetector>(_item(id)).onTap!();
   await tester.pump(const Duration(milliseconds: 50));
 }
 
@@ -102,17 +104,17 @@ void main() {
 
   for (final size in [_laptop, _phone]) {
     testWidgets(
-        'after the greeting: the table line, the glide, six items, goal line '
+        'after the greeting: the table line, the glide, seven spots, no table, goal line '
         '(${size.width.toInt()})', (tester) async {
       final lab = await _pump(tester, size: size);
       await _toTable(tester);
       expect(_bubbleTexts(tester), [lab.cfg.text('table_ask')]);
       expect(_goal(tester), lab.cfg.text('goal_table'));
-      for (final id in lab.cfg.table.order) {
-        final r = tester.getRect(_item(id));
-        expect(r.width, greaterThanOrEqualTo(44), reason: id);
-        expect(r.left, greaterThanOrEqualTo(0), reason: id);
-        expect(r.right, lessThanOrEqualTo(size.width), reason: id);
+      expect(find.byType(TablePanel), findsNothing);
+      for (final item in lab.cfg.items) {
+        final r = tester.getRect(_item(item.id));
+        expect(r.width, greaterThanOrEqualTo(44), reason: item.id);
+        expect(r.height, greaterThanOrEqualTo(44), reason: item.id);
       }
       expect(_strip(tester).foundCount, 0);
       expect(tester.takeException(), isNull);
@@ -133,8 +135,9 @@ void main() {
     await pumpFor(tester, 1000, step: 50);
     expect(find.byKey(const ValueKey('lab_flight_1')), findsNothing);
     expect(_strip(tester).foundCount, 1);
-    // A second tap on the taken thing does nothing.
-    await _tapItem(tester, 'lemon');
+    // The taken thing's spot stays empty: nothing more to tap there.
+    expect(_item('lemon'), findsNothing);
+    expect(lab.game.take('lemon').name, 'ignored');
     expect(lab.ledger.events.length, 1);
     expect(_strip(tester).foundCount, 1);
     await leaveWizard(tester);
@@ -244,7 +247,7 @@ void main() {
           () => find.byKey(const Key('lab_door_zone')).evaluate().isNotEmpty);
       // The table line may stand over the door: let it end first.
       await tapThroughUntil(tester,
-          () => find.byKey(const Key('lab_table')).evaluate().isNotEmpty);
+          () => _table().evaluate().isNotEmpty);
       await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
       await tester.pump(const Duration(milliseconds: 100));
       final door = find.byKey(const Key('lab_door_zone'));

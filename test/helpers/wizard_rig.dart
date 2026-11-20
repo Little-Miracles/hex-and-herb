@@ -278,8 +278,8 @@ Future<void> castleToLab(WidgetTester tester) async {
   await tapThroughUntil(tester, () => right.evaluate().isNotEmpty);
   await tester.pump(const Duration(milliseconds: 100));
   await tester.tap(right, warnIfMissed: false);
-  await pumpUntil(tester, () => castleDoor().evaluate().isNotEmpty, 4000,
-      step: 50);
+  // The Wizard says "Come up" first; the door shows after that bubble.
+  await tapThroughUntil(tester, () => castleDoor().evaluate().isNotEmpty);
   await tester.tap(castleDoor());
   await pumpUntil(
       tester, () => find.byType(WizardLabScreen).evaluate().isNotEmpty, 8000,

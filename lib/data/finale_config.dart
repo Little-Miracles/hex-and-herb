@@ -47,11 +47,22 @@ class LabItemDef {
     required this.correct,
     required this.draw,
     this.lineKey,
+    this.spot = Rect.zero,
+    this.trap = false,
+    this.penalty,
   });
   final String id, name, draw;
   final bool correct;
   final String? lineKey;
 
+  /// Where the item lies in pixels of the lab picture (left, top, right, bottom).
+  final Rect spot;
+
+  /// A trap item: taking it the first time makes the explosion.
+  final bool trap;
+
+  /// Points taken for a wrong item; null means the lab's `points_wrong`.
+  final int? penalty;
 
   factory LabItemDef.fromJson(Map<String, dynamic> j) => LabItemDef(
         id: _s(j['id']),
@@ -59,7 +70,61 @@ class LabItemDef {
         correct: j['correct'] == true,
         draw: _s(j['draw'], 'picture'),
         lineKey: j['line_key'] is String ? j['line_key'] as String : null,
+        spot: _r(j['spot']),
+        trap: j['trap'] == true,
+        penalty: j['penalty'] is num ? (j['penalty'] as num).toInt() : null,
       );
+}
+
+/// Rules of the timed telescope (`telescope.rules` block).
+class TelescopeRules {
+  const TelescopeRules({
+    this.timeMs = 45000,
+    this.fastMs = 20000,
+    this.fastBonus = 5,
+    this.latePenalty = 2,
+    this.wrongDeg = 60,
+    this.wrongGapMs = 5000,
+    this.arrowMs = 3000,
+    this.arrowFromTimeUp = 2,
+    this.restarts = const [
+      [-95.0, 120.0],
+      [130.0, -70.0],
+      [-80.0, -150.0],
+    ],
+  });
+
+  final int timeMs, fastMs, fastBonus, latePenalty, wrongGapMs, arrowMs;
+
+  /// The arrow hint shows from this time-up on.
+  final int arrowFromTimeUp;
+
+  /// Error growth (degrees) that earns a Wizard line.
+  final double wrongDeg;
+
+  /// Start angles [inner, outer] the rings jump to after a time-up, in turn.
+  final List<List<double>> restarts;
+
+  factory TelescopeRules.fromJson(Object? v) {
+    final j = _m(v);
+    final restarts = <List<double>>[
+      for (final e in (j['restarts'] is List ? j['restarts'] as List : const []))
+        if (e is List && e.length == 2 && e.every((x) => x is num))
+          [(e[0] as num).toDouble(), (e[1] as num).toDouble()],
+    ];
+    const d = TelescopeRules();
+    return TelescopeRules(
+      timeMs: _i(j['time_ms'], d.timeMs),
+      fastMs: _i(j['fast_ms'], d.fastMs),
+      fastBonus: _i(j['fast_bonus'], d.fastBonus),
+      latePenalty: _i(j['late_penalty'], d.latePenalty),
+      wrongDeg: _d(j['wrong_deg'], d.wrongDeg),
+      wrongGapMs: _i(j['wrong_gap_ms'], d.wrongGapMs),
+      arrowMs: _i(j['arrow_ms'], d.arrowMs),
+      arrowFromTimeUp: _i(j['arrow_from_time_up'], d.arrowFromTimeUp),
+      restarts: restarts.isEmpty ? d.restarts : restarts,
+    );
+  }
 }
 
 /// The close-up table of the laboratory (`table` block).
@@ -119,9 +184,27 @@ class LabConfig {
     required this.doorRect,
     required this.texts,
     this.revisit = const {},
+    this.explosion = const [],
+    this.telescopeWrong = const [],
+    this.rules = const TelescopeRules(),
+    this.wizardSooty = '',
+    this.hintAfterMs = 30000,
   });
 
   static const String assetPath = 'assets/data/finale_lab.json';
+
+  /// The Wizard's lines after the explosion, one per explosion, in order.
+  final List<String> explosion;
+
+  /// The Wizard's lines for wrong ring turns, in order.
+  final List<String> telescopeWrong;
+  final TelescopeRules rules;
+
+  /// Picture of the sooty Wizard (same foot point and height as the normal one).
+  final String wizardSooty;
+
+  /// Play time without a right item before one of them twinkles.
+  final int hintAfterMs;
 
   final LabTableCfg table;
   final String guest, foundPrefix, wrongPrefix;
@@ -195,6 +278,11 @@ class LabConfig {
       vialRect: _r(_m(j['vial'])['rect']),
       doorRect: _r(_m(j['door'])['rect']),
       texts: _m(j['texts']).map((k, v) => MapEntry(k, _s(v))),
+      explosion: _strings(j['explosion']),
+      telescopeWrong: _strings(j['telescope_wrong']),
+      rules: TelescopeRules.fromJson(tel['rules']),
+      wizardSooty: _s(j['wizard_sooty']),
+      hintAfterMs: _i(j['hint_after_ms'], 30000),
       revisit: {
         for (final k in const ['revisit_done', 'revisit_progress'])
           k: [

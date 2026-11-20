@@ -373,8 +373,11 @@ class VialFillPainter extends CustomPainter {
 /// the ring's mark and points the short way to the top, so the player sees
 /// which way to drag (or that a tap turns it that way).
 class RingHintPainter extends CustomPainter {
-  const RingHintPainter({required this.inner, required this.outer});
+  const RingHintPainter({required this.inner, required this.outer, this.only});
   final double inner, outer;
+
+  /// Draw only this ring's arrow (0 inner, 1 outer); null draws both.
+  final int? only;
 
   /// The longest arrow, in degrees of the ring.
   static const double maxSweepDeg = 40;
@@ -383,10 +386,16 @@ class RingHintPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final side = size.shortestSide;
     final c = size.center(Offset.zero);
-    _arrow(canvas, c, side * (TelescopeGeometry.innerIn + TelescopeGeometry.innerOut) / 2,
-        inner, side);
-    _arrow(canvas, c, side * (TelescopeGeometry.outerIn + TelescopeGeometry.outerOut) / 2,
-        outer, side);
+    if (only == null || only == 0) {
+      _arrow(canvas, c,
+          side * (TelescopeGeometry.innerIn + TelescopeGeometry.innerOut) / 2,
+          inner, side);
+    }
+    if (only == null || only == 1) {
+      _arrow(canvas, c,
+          side * (TelescopeGeometry.outerIn + TelescopeGeometry.outerOut) / 2,
+          outer, side);
+    }
   }
 
   void _arrow(Canvas canvas, Offset c, double r, double angleDeg, double side) {
@@ -427,5 +436,77 @@ class RingHintPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RingHintPainter oldDelegate) =>
-      oldDelegate.inner != inner || oldDelegate.outer != outer;
+      oldDelegate.inner != inner ||
+      oldDelegate.outer != outer ||
+      oldDelegate.only != only;
+}
+
+/// The sand-gold timer ring around the brass rim: a faint track and an arc
+/// that shrinks clockwise from the top as the time runs out ([fraction] 1 is
+/// full, 0 is empty). Metallic gradient lit from the top-left, a thin dark
+/// rim, a soft additive glow; the last fifth turns amber.
+class TelescopeTimerPainter extends CustomPainter {
+  const TelescopeTimerPainter({required this.fraction});
+  final double fraction;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final c = size.center(Offset.zero);
+    final w = math.max(3.0, s * 0.012);
+    final r = s * 0.5 - w * 0.5 - 1;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..color = const Color(0xFF3A2E14).withOpacity(0.55));
+    final f = fraction.clamp(0.0, 1.0);
+    if (f <= 0) return;
+    final late = f < 0.2;
+    final light = late ? const Color(0xFFFFC27A) : const Color(0xFFF6E3A6);
+    final mid = late ? const Color(0xFFE08A3C) : const Color(0xFFD8B25A);
+    final dark = late ? const Color(0xFF8A4A18) : const Color(0xFF8C6A25);
+    final sweep = 2 * math.pi * f;
+    final glow = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w * 2.6
+      ..blendMode = BlendMode.plus
+      ..color = mid.withOpacity(0.28)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w);
+    canvas.drawArc(rect, -math.pi / 2, sweep, false, glow);
+    // Dark edge first (the rim on the shadow side), then the lit body.
+    canvas.drawArc(
+        rect.translate(0.6, 0.6),
+        -math.pi / 2,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = w
+          ..color = dark.withOpacity(0.9));
+    canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = w * 0.85
+          ..shader = SweepGradient(
+            // The lit side is the upper left: light there, dark opposite.
+            colors: [mid, dark, mid, light, light, mid],
+            stops: const [0.0, 0.2, 0.45, 0.7, 0.85, 1.0],
+            transform: const GradientRotation(-math.pi / 2),
+          ).createShader(rect));
+  }
+
+  @override
+  bool shouldRepaint(TelescopeTimerPainter oldDelegate) =>
+      oldDelegate.fraction != fraction;
 }

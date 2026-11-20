@@ -43,7 +43,13 @@ class BlinkingDoor extends StatefulWidget {
     required this.size,
     required this.pulseSec,
     required this.onTap,
+    this.hintAfterMs,
   });
+
+  /// When set, a finger appears over the door after this long without a tap
+  /// and bobs with the glow. Counted in blinks, so the pause button (which
+  /// stops all animations) stops this clock too.
+  final int? hintAfterMs;
 
   /// Picture fractions (0..1).
   final double x;
@@ -73,7 +79,22 @@ class _BlinkingDoorState extends State<BlinkingDoor>
       vsync: this,
       duration: Duration(milliseconds: (ms ~/ 2).clamp(100, 100000)),
     )..repeat(reverse: true);
+    final hint = widget.hintAfterMs;
+    if (hint != null) {
+      final halfMs = _pulse.duration!.inMilliseconds;
+      _pulse.addStatusListener((st) {
+        if (_hint || !mounted) return;
+        if (st == AnimationStatus.completed ||
+            st == AnimationStatus.dismissed) {
+          _halves++;
+          if (_halves * halfMs >= hint) setState(() => _hint = true);
+        }
+      });
+    }
   }
+
+  int _halves = 0;
+  bool _hint = false;
 
   @override
   void dispose() {
@@ -106,6 +127,29 @@ class _BlinkingDoorState extends State<BlinkingDoor>
             ),
           ),
         ),
+        if (_hint)
+          AnimatedBuilder(
+            key: const ValueKey('castle_door_finger'),
+            animation: _pulse,
+            builder: (_, __) {
+              final f = target * 0.55;
+              final bob = Curves.easeInOut.transform(_pulse.value) * f * 0.25;
+              return Positioned(
+                left: centre.dx - f * 0.15,
+                top: centre.dy + target * 0.05 + bob,
+                width: f,
+                height: f,
+                child: IgnorePointer(
+                  child: Icon(Icons.touch_app,
+                      size: f,
+                      color: const Color(0xFFFFF1C9),
+                      shadows: const [
+                        Shadow(color: Color(0xCC000000), blurRadius: 6)
+                      ]),
+                ),
+              );
+            },
+          ),
       ]);
     });
   }

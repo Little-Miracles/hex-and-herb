@@ -7,6 +7,7 @@ import '../../data/play_clear_config.dart';
 import '../../data/slot_config.dart';
 import '../../theme.dart';
 import '../ingredient_image.dart';
+import 'honey_twin_art.dart';
 import 'pulse_glow.dart';
 import 'table_vessels.dart';
 
@@ -90,6 +91,8 @@ class TablePanel extends StatelessWidget {
         return FlaxseedOilBottleArt(side: side, slots: slots);
       case 'maple_syrup_jar':
         return MapleSyrupJarArt(side: side, slots: slots);
+      case 'honey_twin':
+        return HoneyTwinArt(side: side, slots: slots);
       default:
         return IngredientImage(item.id, size: side, glow: true);
     }

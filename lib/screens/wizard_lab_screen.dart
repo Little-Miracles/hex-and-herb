@@ -17,11 +17,15 @@ import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
 import '../data/wizard_road_texts.dart';
 import '../game/artifacts_state.dart';
+import '../game/audio_service.dart';
+import '../game/audio_state.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/finale/lab_exit.dart';
+import '../game/finale/lab_find_hint.dart';
 import '../game/finale/lab_game.dart';
 import '../game/finale/lab_steps.dart';
 import '../game/finale/telescope_game.dart';
+import '../game/finale/telescope_round.dart';
 import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
 import '../game/lab_plans.dart';
@@ -37,10 +41,12 @@ import '../widgets/finale/telescope_view.dart';
 import '../widgets/fly_to_book.dart';
 import '../widgets/glow_mist.dart';
 import '../widgets/hut_inside_effects.dart' show coverPoint;
+import '../widgets/lab_blast.dart';
 import '../widgets/lab_life.dart';
 import '../widgets/placeholder_asset.dart';
 import '../widgets/play/idle_hint_layer.dart';
 import '../widgets/play/item_strip.dart';
+import '../widgets/play/lab_spots.dart';
 import '../widgets/play/play_hud.dart';
 import '../widgets/play/pulse_glow.dart';
 import '../widgets/play/table_panel.dart';
@@ -172,6 +178,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   /// The pan clock runs this long; one visit never gets near it.
   static const int _panTotalMs = 3600 * 1000;
 
+  /// A wrong-turn remark of the Wizard stays this long.
+  static const int _wrongTurnMs = 3500;
+
   late final AnimationController _intro; // mist and Wizard, once
   late final AnimationController _swirl; // mist swirl, looping
   late final AnimationController _panClock; // automatic look-around
@@ -202,7 +211,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   LabSteps? _steps;
   late final AnimationController _pulseClock; // one clock for every glow
   PlayClearConfig _play = PlayClearConfig.lastGood ?? const PlayClearConfig();
-  bool _tableOpen = false; // the close-up table is on screen
+  bool _tableOpen = false; // the items lie in the room (gathering step)
   bool _goalOn = false; // the goal line shows (after the greeting)
   bool _greeted = false; // saved: the greeting was played once
   AnimationController? _viewGlide; // the camera glides to table or telescope
@@ -214,8 +223,20 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   final Set<String> _flying = <String>{};
   int _serial = 0;
 
+  // The twin-jar trap, the find hint and the chip.
+  late final AnimationController _blast; // the explosion, once
+  bool _blasting = false;
+  bool _sooty = false; // the Wizard is drawn with soot
+  int _explosions = 0;
+  LabFindHint? _findHint;
+  String? _twinkleId;
+  int _twinkleSerial = 0;
+  final GlobalKey _chipKey = GlobalKey();
+  AudioState? _audio;
+
   // The telescope and the starlight vial.
   TelescopeGame? _telescope;
+  TelescopeRound? _round;
   bool _telescopeReady = false; // glowing and tappable
   bool _viewOpen = false;
   bool _vialFull = false; // the room is done
@@ -244,6 +265,13 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     _intro = AnimationController(vsync: this, duration: const Duration(seconds: 1));
     _swirl = AnimationController(vsync: this, duration: const Duration(seconds: 9));
     _pulseClock = makePulseClock(this);
+    _blast = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: LabBlastTiming.totalMs))
+      ..addStatusListener((st) {
+        if (st == AnimationStatus.completed && mounted) {
+          setState(() => _blasting = false);
+        }
+      });
     _panClock = AnimationController(
         vsync: this, duration: const Duration(milliseconds: _panTotalMs))
       ..addListener(_panTick);
@@ -270,6 +298,12 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audio = AudioStateScope.maybeOf(context);
+  }
+
+  @override
   void dispose() {
     _alive = false;
     for (final t in _timers) {
@@ -279,6 +313,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     _steps?.removeListener(_gameChanged);
     _steps?.dispose();
     _viewGlide?.dispose();
+    _round?.dispose();
+    _blast.dispose();
     _pulseClock.dispose();
     _intro.dispose();
     _swirl.dispose();
@@ -498,6 +534,15 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       final steps = LabSteps(game)..addListener(_gameChanged);
       _steps = steps;
       _telescope ??= TelescopeGame(start: lab.telescopeStart);
+      _round ??= TelescopeRound(
+        game: _telescope!,
+        ledger: game.ledger,
+        rules: lab.rules,
+        wrongLines: lab.telescopeWrong,
+        fastText: lab.text('telescope_fast'),
+        lateText: lab.text('telescope_late'),
+      );
+      if (game.sooty) setState(() => _sooty = true);
       final collected = _satchel.isCollected(_partId) ||
           progress.labDone ||
           game.vialFilled;
@@ -520,6 +565,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       _greeted = true;
       _gameChanged();
       setState(() => _tableOpen = true);
+      _startFindHint(lab);
       _glideTo(lab.table.tableX, lab.table.glideMs);
       if (!silent) {
         await _say('', _Key.wizardSpeaker,
@@ -562,44 +608,101 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     c.forward();
   }
 
-  /// A thing of the table was tapped: one tap takes it.
-  void _tableTap(LabItemDef item, Rect globalRect) {
+  /// A thing of the room was tapped: one tap takes it. [rect] is its box in
+  /// the coordinates of the screen stack.
+  void _spotTap(LabItemDef item, Rect rect) {
     final lab = _lab;
     final steps = _steps;
-    if (lab == null || steps == null || !_go || _askExit) return;
+    if (lab == null || steps == null || !_go || _askExit || _viewOpen) return;
     final result = steps.tapItem(item.id);
     switch (result) {
       case GatherResult.right:
-        _flyItem(item, globalRect);
+        _findHint?.found();
+        _flyItem(item, rect);
         if (steps.step != LabStepId.table) {
-          // The third thing: the table closes, the camera glides to the
-          // telescope and it starts to glow.
+          // The third thing: the camera glides to the telescope and it starts
+          // to glow.
           setState(() => _tableOpen = false);
           _glideTo(lab.table.telescopeX, lab.table.toTelescopeMs);
           _setTelescopeReady(true);
         }
       case GatherResult.wrong:
+        if (item.trap) {
+          _explode(lab);
+        } else {
+          _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
+        }
       case GatherResult.wrongAgain:
         // Every decoy tap gets the remark; only the first one costs a point.
-        _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
+        if (!item.trap) _remarkLine(lab.text(item.lineKey ?? ''), lab.wrongBubbleMs);
       case GatherResult.ignored:
         break;
     }
   }
 
-  /// The taken thing flies to its slot in the strip.
-  void _flyItem(LabItemDef item, Rect globalRect) {
-    final root = _rootKey.currentContext?.findRenderObject();
-    if (root is! RenderBox) return;
-    final from = root.globalToLocal(globalRect.center);
+  /// The taken thing flies to its slot in the chip.
+  void _flyItem(LabItemDef item, Rect rect) {
     final to = _slotCenter(item.id) ??
         Offset(_screen.width / 2,
             MediaQuery.of(context).padding.top + TopBar.barHeight + 60);
     setState(() {
       _flying.add(item.id);
-      _flights.add(_Flight(++_serial, item.id, from, to, globalRect.size,
-          TablePanel.itemArt(item, globalRect.shortestSide)));
+      _flights.add(_Flight(++_serial, item.id, rect.center, to, rect.size,
+          TablePanel.itemArt(item, rect.shortestSide)));
     });
+  }
+
+  // ── The twin jar ──────────────────────────────────────────────────────────
+
+  /// The twin jar goes off: flash, smoke, shake, the bang; the Wizard is
+  /// sooty from now on and says his line a moment later.
+  void _explode(LabConfig lab) {
+    final audio = _audio;
+    if (audio != null && audio.isSoundOn) {
+      AudioService.instance.playOnce('assets/audio/bam.mp3', audio).ignore();
+    }
+    setState(() {
+      _sooty = true;
+      _blasting = true;
+    });
+    _blast.forward(from: 0);
+    final lines = lab.explosion;
+    if (lines.isEmpty) return;
+    final line = lines[_explosions % lines.length];
+    _explosions++;
+    for (final b in List.of(_bubbles)) {
+      if (b.wizard) _bubbleClosed(b);
+    }
+    unawaited(_wait(LabBlastTiming.flashMs + 450).then((_) {
+      if (_go) return _say('', _Key.wizardSpeaker, wizard: true, text: line);
+    }));
+  }
+
+  // ── The find hint ─────────────────────────────────────────────────────────
+
+  /// One tick a second of play time (a [PausableTimer], so the pause button
+  /// stops it). After the idle time one needed thing twinkles, once.
+  void _startFindHint(LabConfig lab) {
+    if (_findHint != null) return;
+    _findHint = LabFindHint(afterMs: lab.hintAfterMs, random: _random);
+    final t = PausableTimer.periodic(const Duration(seconds: 1), (_) {
+      final steps = _steps;
+      if (!_go || steps == null || !_tableOpen || _askExit || _viewOpen) return;
+      final missing = [
+        for (final id in lab.required)
+          if (!steps.game.found.contains(id)) id
+      ];
+      final id = _findHint!.advance(1000, missing);
+      if (id == null) return;
+      setState(() {
+        _twinkleId = id;
+        _twinkleSerial++;
+      });
+      unawaited(_wait(1300).then((_) {
+        if (_go && _twinkleId == id) setState(() => _twinkleId = null);
+      }));
+    });
+    _timers.add(t);
   }
 
   /// Centre of a strip slot in the coordinates of the screen stack.
@@ -771,10 +874,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         final lab = _lab;
         final content = Stack(key: _rootKey, fit: StackFit.expand, children: [
           const ColoredBox(color: _dark),
-          if (cfg != null) _scene(cfg, size, started),
+          if (cfg != null) _shaken(_scene(cfg, size, started)),
+          if (_blasting) BlastFlash(t: _blast),
           if (cfg != null) _hint(cfg),
-          if (started && _tableOpen && steps != null && lab != null)
-            Positioned.fill(child: _table(lab, steps)),
           for (final f in _flights)
             FlyToBook(
               key: ValueKey('lab_flight_${f.id}'),
@@ -785,21 +887,29 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               onDone: () => _flightDone(f),
               child: f.child,
             ),
-          if (started && _bubbles.isNotEmpty) _bubbleLayer(cfg, size),
-          // The goal line sits above the bubbles, under the top bar.
-          if (started && _goalOn && steps != null && lab != null)
+          if (started && _bubbles.isNotEmpty && !_viewOpen)
+            _bubbleLayer(cfg, size),
+          // The goal line sits above the bubbles, under the top bar. While
+          // the telescope is open its own hint is the only line at the top.
+          if (started && _goalOn && !_viewOpen && steps != null && lab != null)
             _hud(lab, steps),
           if (_viewOpen && _telescope != null && _lab != null)
             TelescopeView(
               key: const Key('telescope_view'),
               game: _telescope!,
+              round: _round,
               stars: _lab!.stars,
               vialLabel: _lab!.text('vial_label'),
               hint: _lab!.texts['telescope_hint'] ?? '',
               ringTapDeg: _lab!.ringTapDeg,
               onClose: _closeTelescope,
               onSolved: _starlightCaught,
+              onWrongLine: (line) => _remarkLine(line, _wrongTurnMs),
             ),
+          // While the telescope is open the bubbles go over it, so the
+          // Wizard's lines can be read.
+          if (started && _bubbles.isNotEmpty && _viewOpen)
+            _bubbleLayer(cfg, size),
           if (_vialFlying && lab != null) _vialFlight(lab, size),
           if (_askExit)
             ExitQuestion(
@@ -843,7 +953,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
             targetRect: _idleTarget(size),
             onSpeak: _idleSpeak,
             helperBubbleOpen: _bubbles.any((b) => b.wizard),
-            active: _goalOn && !_askExit && !_viewOpen,
+            // Not while the things are hidden in the room: a hand or the
+            // repeated line would give them away. The 30 s twinkle helps there.
+            active: _goalOn && !_askExit && !_viewOpen && !_tableOpen,
             config: _play,
             child: child!,
           ),
@@ -871,21 +983,15 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   // ── The table step ────────────────────────────────────────────────────────
 
-  List<LabItemDef> _rowItems(LabConfig lab) => [
-        for (final id in lab.table.order)
-          if (lab.item(id) != null) lab.item(id)!,
-      ];
-
-  Widget _table(LabConfig lab, LabSteps steps) => AnimatedBuilder(
-        animation: steps,
-        builder: (_, __) => TablePanel(
-          key: const Key('lab_table'),
-          items: _rowItems(lab),
-          found: steps.game.found,
-          pulseClock: _pulseClock,
-          play: _play,
-          minItemPx: lab.table.minItemPx,
-          onItemTap: _tableTap,
+  /// The explosion shakes the picture (not the controls).
+  Widget _shaken(Widget scene) => AnimatedBuilder(
+        animation: _blast,
+        child: scene,
+        builder: (_, child) => Transform.translate(
+          offset: _blasting
+              ? labBlastShake((_blast.value * LabBlastTiming.totalMs).round())
+              : Offset.zero,
+          child: child,
         ),
       );
 
@@ -910,10 +1016,47 @@ class _WizardLabScreenState extends State<WizardLabScreen>
           return PlayHud(
             stepText: _goalText(lab, steps),
             config: _play,
-            strip: showStrip ? Center(child: _strip(lab, steps)) : null,
+            strip: showStrip ? _chip(lab, steps) : null,
           );
         },
       );
+
+  /// The counter chip sits on the left under the goal line, away from the
+  /// middle where the floating "+5" text rises and where the Wizard talks. On
+  /// a narrow screen the text covers the whole width at the top, so the chip
+  /// waits below it.
+  Widget _chip(LabConfig lab, LabSteps steps) => Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: EdgeInsets.only(
+              left: 8, top: _screen.width < _narrowWidth ? _narrowChipDrop : 0),
+          child: KeyedSubtree(key: _chipKey, child: _strip(lab, steps)),
+        ),
+      );
+
+  /// Screens narrower than this push the chip below the floating points text.
+  static const double _narrowWidth = 600;
+  static const double _narrowChipDrop = 190;
+
+  /// The chip's box on screen (measured when it stands, else estimated).
+  Rect? _chipRect(Size size) {
+    if (!_goalOn || _viewOpen || _vialFull) return null;
+    final steps = _steps;
+    if (steps == null || steps.step != LabStepId.table) return null;
+    final box = _chipKey.currentContext?.findRenderObject();
+    final root = _rootKey.currentContext?.findRenderObject();
+    if (box is RenderBox && root is RenderBox && box.attached && box.hasSize) {
+      return (root.globalToLocal(box.localToGlobal(Offset.zero)) & box.size)
+          .inflate(6);
+    }
+    final top = MediaQuery.of(context).padding.top +
+        TopBar.barHeight +
+        _play.goalTopGapPx +
+        44 +
+        _play.goalGapPx +
+        (size.width < _narrowWidth ? _narrowChipDrop : 0);
+    return Rect.fromLTWH(8, top, 290, 62);
+  }
 
   Widget _strip(LabConfig lab, LabSteps steps) => ItemStrip(
         key: const Key('lab_strip'),
@@ -953,14 +1096,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       return labRectOnScreen(
           size, cfg.lab.imageAspect, a, lab.telescopeRect, lab.picture);
     }
-    if (!_tableOpen) return null;
-    final row = _rowItems(lab);
-    for (var i = 0; i < row.length; i++) {
-      if (row[i].correct && !steps.game.found.contains(row[i].id)) {
-        return TablePanel.itemRect(size, row.length, i,
-            min: lab.table.minItemPx);
-      }
-    }
+    // The gathering has no pointing hand (the layer is off then).
     return null;
   }
 
@@ -1005,7 +1141,10 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 pos: _pos,
                 quiet: _bubbles.isNotEmpty,
               ),
+            if (started && _tableOpen && _steps != null && _lab != null)
+              _spots(_lab!, lab, size, a),
             if (started) _mist(cfg, size, a),
+            if (_blasting && started) _smoke(cfg, size, pos),
             if (started) _wizard(cfg, size, pos),
             if (started && _lab != null) _vial(_lab!, lab, size, a),
             if (started && _lab != null) _telescopeZone(_lab!, lab, size, a),
@@ -1016,15 +1155,37 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     );
   }
 
-  /// The table row, so bubbles keep off it when there is room elsewhere.
-  List<Rect> _tableRects(Size size) {
-    final lab = _lab;
-    if (!_tableOpen || lab == null) return const [];
-    return [
-      TablePanel.panelRect(size, _rowItems(lab).length,
-              min: lab.table.minItemPx)
-          .inflate(6),
-    ];
+  /// The things of the room, at their spots; they follow the picture.
+  Widget _spots(LabConfig lab, LabCfg cfgLab, Size size, Alignment a) {
+    final steps = _steps!;
+    return Positioned.fill(
+      child: AnimatedBuilder(
+        animation: steps,
+        builder: (_, __) => LabSpots(
+          lab: lab,
+          screen: size,
+          imageAspect: cfgLab.imageAspect,
+          alignment: a,
+          found: steps.game.found,
+          penalised: steps.game.penalised,
+          onTap: _spotTap,
+          twinkleId: _twinkleId,
+          twinkleSerial: _twinkleSerial,
+        ),
+      ),
+    );
+  }
+
+  /// The dark puff at the Wizard.
+  Widget _smoke(WizardRoadConfig cfg, Size size, double pos) {
+    final box = _wizardBox(size, cfg, pos);
+    return Positioned.fill(
+      child: BlastSmoke(
+        t: _blast,
+        at: box.foot - Offset(0, box.height * 0.55),
+        size: box.height * 0.6,
+      ),
+    );
   }
 
   /// The starlight vial on the table: empty until the telescope is solved.
@@ -1144,7 +1305,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   Widget _wizard(WizardRoadConfig cfg, Size size, double pos) {
     final tl = _timeline!;
     final box = _wizardBox(size, cfg, pos);
-    final image = cfg.lab.wizard.image;
+    final sooty = _sooty && (_lab?.wizardSooty.isNotEmpty ?? false);
+    final image = sooty ? _lab!.wizardSooty : cfg.lab.wizard.image;
     return Positioned(
       left: box.foot.dx,
       top: box.foot.dy,
@@ -1161,7 +1323,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               height: box.height,
               child: Image.asset(
                 image,
-                key: const Key('lab_wizard_sprite'),
+                key: Key(sooty ? 'lab_wizard_sooty' : 'lab_wizard_sprite'),
                 fit: BoxFit.fitHeight,
                 errorBuilder: (_, __, ___) => PlaceholderWidget(
                   key: const Key('lab_wizard_placeholder'),
@@ -1196,6 +1358,17 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         ),
       ),
     );
+  }
+
+  /// Places the bubbles keep off besides the Wizard: the counter chip and,
+  /// while it is open, the telescope.
+  List<Rect> _avoidRects(Size size) {
+    final chip = _chipRect(size);
+    return [
+      if (chip != null) chip,
+      if (_viewOpen)
+        TelescopeView.layoutFor(size, MediaQuery.of(context).padding.top).stage,
+    ];
   }
 
   /// Bubbles follow the Wizard as the picture is panned and keep off him.
@@ -1236,7 +1409,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                 onDone: () => _bubbleClosed(b),
               ),
           ],
-          avoid: (_) => [box.rect, ..._tableRects(size)],
+          avoid: (_) => [box.rect, ..._avoidRects(size)],
         );
       },
     );

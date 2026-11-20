@@ -1,5 +1,5 @@
 {
-  "note": "Rectangles are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). The table row order and the view targets (tableX, telescopeX: fractions of the picture width) are in table.",
+  "note": "Rectangles and item spots are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). The view target (tableX, telescopeX: fractions of the picture width) is in table.",
   "guest": "vodyanoy",
   "revisit_done": [
     "The vial is already yours. Do not waste the stars' time.",
@@ -15,27 +15,201 @@
   "points_right": 5,
   "points_wrong": 1,
   "wrong_bubble_ms": 2000,
-  "required": ["lemon", "flaxseed_oil", "honey"],
-  "picture": { "width": 1694, "height": 719 },
+  "required": [
+    "lemon",
+    "flaxseed_oil",
+    "honey"
+  ],
+  "picture": {
+    "width": 1694,
+    "height": 719
+  },
   "items": [
-    { "id": "lemon", "name": "Lemon", "correct": true, "draw": "picture" },
-    { "id": "flaxseed_oil", "name": "Flaxseed oil", "correct": true, "draw": "flaxseed_oil_bottle" },
-    { "id": "honey", "name": "Honey", "correct": true, "draw": "picture" },
-    { "id": "olive_oil", "name": "Olive oil", "correct": false, "draw": "picture", "line_key": "wrong_olive_oil" },
-    { "id": "lime", "name": "Lime", "correct": false, "draw": "picture", "line_key": "wrong_lime" },
-    { "id": "maple_syrup", "name": "Maple syrup", "correct": false, "draw": "maple_syrup_jar", "line_key": "wrong_maple_syrup" }
+    {
+      "id": "lemon",
+      "name": "Lemon",
+      "correct": true,
+      "draw": "picture",
+      "spot": [
+        60,
+        125,
+        120,
+        185
+      ]
+    },
+    {
+      "id": "flaxseed_oil",
+      "name": "Flaxseed oil",
+      "correct": true,
+      "draw": "flaxseed_oil_bottle",
+      "spot": [
+        345,
+        400,
+        395,
+        455
+      ]
+    },
+    {
+      "id": "honey",
+      "name": "Honey",
+      "correct": true,
+      "draw": "picture",
+      "spot": [
+        250,
+        640,
+        310,
+        700
+      ]
+    },
+    {
+      "id": "olive_oil",
+      "name": "Olive oil",
+      "correct": false,
+      "draw": "picture",
+      "line_key": "wrong_olive_oil",
+      "spot": [
+        905,
+        345,
+        960,
+        395
+      ]
+    },
+    {
+      "id": "lime",
+      "name": "Lime",
+      "correct": false,
+      "draw": "picture",
+      "line_key": "wrong_lime",
+      "spot": [
+        1445,
+        205,
+        1500,
+        255
+      ]
+    },
+    {
+      "id": "maple_syrup",
+      "name": "Maple syrup",
+      "correct": false,
+      "draw": "maple_syrup_jar",
+      "line_key": "wrong_maple_syrup",
+      "spot": [
+        725,
+        465,
+        785,
+        520
+      ]
+    },
+    {
+      "id": "honey_twin",
+      "name": "Honey?",
+      "correct": false,
+      "draw": "honey_twin",
+      "trap": true,
+      "penalty": 3,
+      "spot": [
+        1105,
+        565,
+        1165,
+        625
+      ]
+    }
   ],
   "telescope": {
-    "rect": [405, 355, 540, 590],
-    "glow": [395, 345, 550, 600],
-    "start": [70, -110],
+    "rect": [
+      405,
+      355,
+      540,
+      590
+    ],
+    "glow": [
+      395,
+      345,
+      550,
+      600
+    ],
+    "start": [
+      70,
+      -110
+    ],
     "ring_tap_deg": 30,
-    "stars": [[0.30, 0.28], [0.42, 0.36], [0.55, 0.30], [0.63, 0.46], [0.52, 0.60], [0.38, 0.66]]
+    "stars": [
+      [
+        0.3,
+        0.28
+      ],
+      [
+        0.42,
+        0.36
+      ],
+      [
+        0.55,
+        0.3
+      ],
+      [
+        0.63,
+        0.46
+      ],
+      [
+        0.52,
+        0.6
+      ],
+      [
+        0.38,
+        0.66
+      ]
+    ],
+    "rules": {
+      "time_ms": 45000,
+      "fast_ms": 20000,
+      "fast_bonus": 5,
+      "late_penalty": 2,
+      "wrong_deg": 60,
+      "wrong_gap_ms": 5000,
+      "arrow_ms": 3000,
+      "arrow_from_time_up": 2,
+      "restarts": [
+        [
+          -95,
+          120
+        ],
+        [
+          130,
+          -70
+        ],
+        [
+          -80,
+          -150
+        ]
+      ]
+    }
   },
-  "vial": { "rect": [562, 425, 610, 485], "fly_ms": 1200 },
-  "door": { "rect": [1620, 300, 1694, 390] },
+  "vial": {
+    "rect": [
+      562,
+      425,
+      610,
+      485
+    ],
+    "fly_ms": 1200
+  },
+  "door": {
+    "rect": [
+      1620,
+      300,
+      1694,
+      390
+    ]
+  },
   "table": {
-    "order": ["lemon", "honey", "olive_oil", "lime", "flaxseed_oil", "maple_syrup"],
+    "order": [
+      "lemon",
+      "honey",
+      "olive_oil",
+      "lime",
+      "flaxseed_oil",
+      "maple_syrup"
+    ],
     "glideMs": 1500,
     "toTelescopeMs": 1500,
     "minItemPx": 44,
@@ -56,6 +230,20 @@
     "wrong_maple_syrup": "Sweet, but the recipe asks for honey.",
     "starlight": "Starlight caught. Go — the Water Spirit is waiting.",
     "vial_label": "Starlight vial",
-    "telescope_hint": "Slide each ring left or right until its blue gem stands under the gold notch."
-  }
+    "telescope_hint": "Slide each ring left or right until its blue gem stands under the gold notch.",
+    "telescope_fast": "Quick eye!",
+    "telescope_late": "The stars moved on. Again!"
+  },
+  "wizard_sooty": "assets/images/wizard_road/wizard_sooty.webp",
+  "hint_after_ms": 30000,
+  "explosion": [
+    "*cough* ... Look closer next time, apprentice. Honey does not wear a skull.",
+    "My beard! My beautiful beard! Read the labels!"
+  ],
+  "telescope_wrong": [
+    "The other way, apprentice — the stars are not dizzy, you are.",
+    "Careful! You are pointing my telescope at the neighbour's cow.",
+    "Hmm. That is the Moon's elbow. Turn back.",
+    "Slower. Stars do not like to be chased."
+  ]
 }

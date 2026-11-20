@@ -13,7 +13,7 @@
     "window": { "anchor": [0.62, 0.27], "size": 0.16, "flashMs": 550 },
     "veil": { "anchor": [0.64, 0.31], "width": 0.82, "height": 0.74, "swirlSec": 14, "sparkles": 36 },
     "face": [0.04, 0.05],
-    "door": { "x": 0.60, "y": 0.47, "size": 0.10, "pulseSec": 1.8 },
+    "door": { "x": 0.60, "y": 0.47, "size": 0.13, "pulseSec": 1.2 },
     "footprints": {
       "intervalMs": 450,
       "heightFraction": 0.07,
@@ -86,7 +86,7 @@
     "hintBubbleColor": "0xFF5B8CFF",
     "hintBubbleSide": "above"
   },
-  "open": { "glowMs": 500, "fadeMs": 700, "glowPeak": 0.65, "glowSoftEdge": 0.35, "glowSparkles": 14, "openWideMs": 500, "preloadMaxMs": 4000 },
+  "open": { "glowMs": 800, "fadeMs": 700, "glowPeak": 0.7, "glowSoftEdge": 0.35, "glowSparkles": 14, "openWideMs": 500, "preloadMaxMs": 4000 },
   "wrong": { "crackMs": 600, "darkMs": 400, "blackFlashMs": 300, "outcomeFadeMs": 500 },
   "lab": {
     "backdrop": "assets/images/wizard_road/wizard_lab_inside.webp",
@@ -207,6 +207,10 @@
   },
   "texts": {
     "wizard_greeting": "Who's there at my door? Read the spell, and I'll know if you're a friend!",
+    "wizard_revisit_1": "You again? You know the words — say them, and I'll get back to my work. Come up after.",
+    "wizard_revisit_2": "Back already? Read the spell, apprentice. I'll be upstairs.",
+    "wizard_revisit_3": "Ah, familiar footsteps. The words, please — then up you come.",
+    "wizard_come_up": "A friend indeed! Come up — the door is open.",
     "spell_right": "Moon and stars, light the way — a friend has come to stay!",
     "spell_wrong_1": "Moon and stars, hide the way — someone new came to play!",
     "spell_wrong_2": "Sun and clouds, rain all day — a friend has gone away!",

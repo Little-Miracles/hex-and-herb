@@ -54,11 +54,15 @@ void main() {
       'Olive oil',
       'Lime',
       'Maple syrup',
+      'Honey?',
     ]);
     expect(lab.required, ['lemon', 'flaxseed_oil', 'honey']);
-    for (final i in lab.items.where((i) => !i.correct)) {
+    // The twin jar has no remark: it explodes and the Wizard says one of
+    // the `explosion` lines instead.
+    for (final i in lab.items.where((i) => !i.correct && !i.trap)) {
       expect(lab.texts.containsKey(i.lineKey), isTrue, reason: i.id);
     }
+    expect(lab.explosion, isNotEmpty);
   });
 
   test('brew, give and quest texts are the author texts', () {
@@ -137,11 +141,17 @@ void main() {
         r.top >= 0 &&
         r.right <= pic.right &&
         r.bottom <= pic.bottom;
-    expect(lab.items.length, 6);
+    expect(lab.items.length, 7);
     final all = <String, dynamic>{
       'telescope': lab.telescopeRect,
       'vial': lab.vialRect,
+      // The hidden things never touch each other or the telescope and vial.
+      for (final i in lab.items) i.id: i.spot,
     };
+    for (final i in lab.items) {
+      expect(inside(i.spot), isTrue, reason: i.id);
+      expect(i.spot.width, greaterThan(0), reason: i.id);
+    }
     for (final e in [lab.telescopeRect, lab.telescopeGlow, lab.vialRect, lab.doorRect]) {
       expect(inside(e), isTrue);
     }

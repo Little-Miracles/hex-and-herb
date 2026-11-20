@@ -81,6 +81,11 @@ class WizardRoadArgs {
 ///
 /// This file holds the loading state and the tower stage. Later stages plug
 /// into the same stack: footprints, star space, gate outcomes.
+/// The "you again?" line for return trip [trips] (1 = the first return):
+/// wizard_revisit_1, _2, _3, then from the start.
+String wizardRevisitGreetingKey(int trips) =>
+    'wizard_revisit_${((trips < 1 ? 1 : trips) - 1) % 3 + 1}';
+
 class WizardRoadScreen extends StatefulWidget {
   const WizardRoadScreen({
     super.key,
@@ -368,24 +373,35 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     }
   }
 
-  /// A later trip: the castle is open and the Wizard is hidden, only the
-  /// blinking door is left to tap.
+  /// A later trip (author, 20 Nov): no stars and gates again, but the Wizard
+  /// still meets the apprentice at the window with a "you again?" line (a
+  /// different one each trip, in order) and asks for the spell once more.
   Future<void> _runDoorShortcut(WizardRoadConfig cfg) async {
     _starSpaceEntered = true;
     _fadeIn.value = 1;
-    _pull.value = 0;
-    _mistIn.value = 1;
-    _puffOut.value = 1;
-    _life.repeat();
     setState(() {
       _veilOn = false;
-      _towerOn = true;
-      _towerReady = true;
-      _wordsRight = true;
-      _puffOn = true;
-      _stage = WizardStage.door;
+      _stage = WizardStage.castle;
     });
     _preloadLab();
+    final trips = VisitStore.instance.count(VisitStore.wizardRoadTrips);
+    await _runCastle(cfg, greetingKey: wizardRevisitGreetingKey(trips));
+  }
+
+  /// The Wizard's bubble anchor at the window of the tower.
+  SpeakerAnchor _wizardAnchor(WizardRoadConfig cfg) {
+    final p = _balconyOnScreen(cfg);
+    final map = CoverMapper(_screenSize);
+    return SpeakerAnchor(
+      onImage: false,
+      x: p.dx,
+      y: p.dy,
+      // The tail stops at the edge of his face instead of crossing it.
+      faceW: cfg.tower.face.x * map.side / _screenSize.height,
+      faceH: cfg.tower.face.y * map.side / _screenSize.height,
+      side: cfg.tower.bubbleSide,
+      color: _wizardBlue,
+    );
   }
 
   // ── Veil and footprints ───────────────────────────────────────────────────
@@ -443,28 +459,14 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
 
   // ── Castle: the Wizard asks, the four spell cards ─────────────────────────
 
-  Future<void> _runCastle(WizardRoadConfig cfg) async {
+  Future<void> _runCastle(WizardRoadConfig cfg,
+      {String greetingKey = 'wizard_greeting'}) async {
     if (!_go) return;
     setState(() => _towerReady = true);
     _life.repeat();
 
-    final p = _balconyOnScreen(cfg);
-    final map = CoverMapper(_screenSize);
-    await _say(
-      'wizard_greeting',
-      null,
-      speaker: 'wizard',
-      anchor: SpeakerAnchor(
-        onImage: false,
-        x: p.dx,
-        y: p.dy,
-        // The tail stops at the edge of his face instead of crossing it.
-        faceW: cfg.tower.face.x * map.side / _screenSize.height,
-        faceH: cfg.tower.face.y * map.side / _screenSize.height,
-        side: cfg.tower.bubbleSide,
-        color: _wizardBlue,
-      ),
-    );
+    await _say(greetingKey, null,
+        speaker: 'wizard', anchor: _wizardAnchor(cfg));
     if (!_go) return;
     unawaited(_sfx?.stopAll());
     await _wait(cfg.tower.cardsDelayMs);
@@ -474,6 +476,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
       _chosen = null;
     });
   }
+
+  /// Wrong spell cards already paid for on this trip.
+  final Set<TowerCard> _wrongCards = <TowerCard>{};
 
   static const Map<TowerCard, String> _cardKeys = {
     TowerCard.right: 'spell_right',
@@ -489,7 +494,12 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
       case TowerTap.ignored:
         return;
       case TowerTap.wrongWobble:
-        // The card wobbles (TowerCards runs it); points never change.
+        // The card wobbles (TowerCards runs it). A wrong spell costs one
+        // point, once per card (author, 20 Nov).
+        if (_wrongCards.add(card)) {
+          (widget.ledger ?? JournalState.instance)
+              .deduct(1, reason: 'spell_wrong');
+        }
         setState(() {});
         _play(_Snd.spellWrong);
       case TowerTap.right:
@@ -509,6 +519,14 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
     });
     _flash.forward(from: 0);
     await _wait(cfg.tower.window.flashMs);
+    if (!_go) return;
+    // He tells the apprentice to come up, so the blinking door makes sense.
+    setState(() {
+      _flashOn = false;
+      _choice = null;
+    });
+    await _say('wizard_come_up', null,
+        speaker: 'wizard', anchor: _wizardAnchor(cfg));
     if (!_go) return;
     // The Wizard is part of the picture, so he hides in a puff of mist on
     // the balcony. The cards go and the door starts to blink.
@@ -1036,6 +1054,7 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
             y: cfg.tower.door.y,
             size: cfg.tower.door.size,
             pulseSec: cfg.tower.door.pulseSec,
+            hintAfterMs: 2500,
             onTap: _onDoorTap,
           ),
       ],

@@ -16,7 +16,7 @@ import 'package:hex_and_herb/game/recipe_store.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_painters.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_view.dart';
-import 'package:hex_and_herb/widgets/play/table_panel.dart';
+import 'package:hex_and_herb/widgets/play/lab_spots.dart';
 
 import '../helpers/kitchen_rig.dart';
 import '../helpers/wizard_rig.dart';
@@ -86,7 +86,7 @@ Future<void> _clearBubbles(WidgetTester tester) =>
     tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
 
 Future<void> _take(WidgetTester tester, String id) async {
-  await tester.tap(find.byKey(TablePanel.itemKey(id)), warnIfMissed: false);
+  tester.widget<GestureDetector>(find.byKey(LabSpots.spotKey(id))).onTap!();
   await tester.pump(const Duration(milliseconds: 50));
 }
 
@@ -125,7 +125,7 @@ void main() {
       (tester) async {
     final lab = await _pump(tester);
     await tapThroughUntil(tester,
-        () => find.byKey(const Key('lab_table')).evaluate().isNotEmpty);
+        () => find.byKey(LabSpots.layerKey).evaluate().isNotEmpty);
     await _clearBubbles(tester);
     // While the table is open: no glow, and a tap on the telescope opens
     // nothing.
@@ -139,7 +139,7 @@ void main() {
     expect(lab.game.stage, LabStage.telescope);
     // The third thing closes the table; the glow comes within a second.
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.byKey(const Key('lab_table')), findsNothing);
+    expect(find.byKey(LabSpots.layerKey), findsNothing);
     await _clearBubbles(tester);
     expect(_glow(), findsOneWidget);
     // A tap opens the close-up within 500 ms.
@@ -246,7 +246,7 @@ void main() {
         .painter! as VialFillPainter;
     expect(fill.fill, 1);
     expect(_glow(), findsNothing);
-    expect(find.byKey(const Key('lab_table')), findsNothing);
+    expect(find.byKey(LabSpots.layerKey), findsNothing);
     await leaveWizard(tester);
   });
 }

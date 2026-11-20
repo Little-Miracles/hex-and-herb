@@ -295,9 +295,10 @@ class _TitleScreenState extends State<TitleScreen> {
           ),
 
           // Debug builds only: keep the saved progress across restarts.
+          // Top right, so it never covers the debug jump icons at the bottom.
           if (kDebugMode)
             Positioned(
-              bottom: 8,
+              top: 52,
               right: 8,
               child: Row(
                 mainAxisSize: MainAxisSize.min,

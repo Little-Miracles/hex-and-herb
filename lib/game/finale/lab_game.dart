@@ -23,10 +23,14 @@ class LabGame extends ChangeNotifier {
   final Set<String> _found = <String>{};
   final Set<String> _penalised = <String>{};
   bool _vialFilled = false;
+  bool _sooty = false;
 
   Set<String> get found => Set<String>.unmodifiable(_found);
   Set<String> get penalised => Set<String>.unmodifiable(_penalised);
   bool get vialFilled => _vialFilled;
+
+  /// The twin jar exploded: the Wizard stays sooty for the rest of the run.
+  bool get sooty => _sooty;
 
   bool get allFound =>
       cfg.required.isNotEmpty && cfg.required.every(_found.contains);
@@ -52,7 +56,9 @@ class LabGame extends ChangeNotifier {
     }
     if (!_penalised.add(item.id)) return GatherResult.wrongAgain;
     ledger.record('lab_wrong_${item.id}',
-        text: '${cfg.wrongPrefix}${item.name}', points: -cfg.pointsWrong);
+        text: '${cfg.wrongPrefix}${item.name}',
+        points: -(item.penalty ?? cfg.pointsWrong));
+    if (item.trap) _sooty = true;
     notifyListeners();
     return GatherResult.wrong;
   }
@@ -69,6 +75,7 @@ class LabGame extends ChangeNotifier {
         'found': _found.toList()..sort(),
         'penalised': _penalised.toList()..sort(),
         'vial': _vialFilled,
+        'sooty': _sooty,
       };
 
   /// Restores what [toJson] wrote. Unknown ids are dropped. Never throws.
@@ -88,6 +95,7 @@ class LabGame extends ChangeNotifier {
         if (item != null && !item.correct) _penalised.add(id);
       }
       _vialFilled = raw['vial'] == true && allFound;
+      _sooty = raw['sooty'] == true;
     } catch (e) {
       debugPrint('[LabGame] could not restore: $e');
     }

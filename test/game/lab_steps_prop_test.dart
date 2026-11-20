@@ -56,8 +56,10 @@ void main() {
     }
     final lost = ledger.events.where((e) => e.points < 0).toList();
     expect(lost.length, lessThanOrEqualTo(decoys.length));
+    // A decoy costs its own penalty (1, the twin jar 3), at most once.
     for (final e in lost) {
-      expect(e.points, inInclusiveRange(-1, 0));
+      final item = cfg.item(e.id.replaceFirst('lab_wrong_', ''))!;
+      expect(e.points, inInclusiveRange(-(item.penalty ?? cfg.pointsWrong), 0));
     }
     expect(steps.exitResult,
         steps.step == LabStepId.done ? LabExit.leftWithEssence : LabExit.left);

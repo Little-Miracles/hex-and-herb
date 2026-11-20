@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart' hide Text;
 
 import '../../game/finale/telescope_game.dart';
+import '../../game/finale/telescope_round.dart';
+import '../../game/pause_controller.dart' show PausableTimer;
 import '../../theme.dart';
 import '../story_bubble.dart' show bubbleTextStyle;
 import '../top_bar.dart';
@@ -29,7 +32,19 @@ class TelescopeView extends StatefulWidget {
     this.degPerPx = 0.5,
     this.ringTapDeg = 30,
     this.hint = '',
+    this.round,
+    this.onWrongLine,
   });
+
+  /// The timer and the rules around [game]. Without it the view is the plain
+  /// rings (no timer, no arrows).
+  final TelescopeRound? round;
+
+  /// The Wizard's line for a wrong turn; the screen shows it.
+  final ValueChanged<String>? onWrongLine;
+
+  /// How often the round's time moves on (a [PausableTimer] tick).
+  static const int tickMs = 100;
 
   /// One line over the lens: what to do with the rings (19 Nov). Empty = no
   /// line.
@@ -88,6 +103,7 @@ class TelescopeView extends StatefulWidget {
   static const Key arrowsKey = Key('telescope_ring_arrows');
   static const Key hintKey = Key('telescope_hint');
   static const Key fingerKey = Key('telescope_finger');
+  static const Key timerKey = Key('telescope_timer');
 
   /// Reveal timings in ms: stars, beam, fill (all over by [revealMs]).
   static const int starsMs = 600, beamEndMs = 1600, fillFromMs = 1100;
@@ -124,6 +140,7 @@ class _TelescopeViewState extends State<TelescopeView>
   bool _touched = false;
   int? _ring;
   bool _reported = false;
+  Timer? _tick;
 
   void _touch() {
     if (_touched) return;
@@ -135,6 +152,16 @@ class _TelescopeViewState extends State<TelescopeView>
   void initState() {
     super.initState();
     widget.game.addListener(_changed);
+    final round = widget.round;
+    if (round != null) {
+      // A new countdown every time the view opens. The PausableTimer does not
+      // fire while the game is paused, so the pause button freezes the ring.
+      round.start();
+      round.addListener(_changed);
+      _tick = PausableTimer.periodic(
+          const Duration(milliseconds: TelescopeView.tickMs),
+          (_) => round.advance(TelescopeView.tickMs));
+    }
     _reveal.addStatusListener((s) {
       if (s == AnimationStatus.completed && !_reported) {
         _reported = true;
@@ -146,6 +173,9 @@ class _TelescopeViewState extends State<TelescopeView>
 
   @override
   void dispose() {
+    _tick?.cancel();
+    widget.round?.removeListener(_changed);
+    widget.round?.stop();
     widget.game.removeListener(_changed);
     _reveal.dispose();
     _finger.dispose();
@@ -161,6 +191,17 @@ class _TelescopeViewState extends State<TelescopeView>
   }
 
   bool get _revealing => _reveal.value > 0;
+
+  /// Turns a ring; with a round, a wrong turn may earn a Wizard line.
+  void _turn(int ring, double deg) {
+    final round = widget.round;
+    if (round == null) {
+      widget.game.dragRing(ring, deg);
+      return;
+    }
+    final line = round.drag(ring, deg);
+    if (line != null) widget.onWrongLine?.call(line);
+  }
 
   double _phase(int fromMs, int toMs) {
     final ms = _reveal.value * TelescopeView.revealMs;
@@ -262,7 +303,7 @@ class _TelescopeViewState extends State<TelescopeView>
       onHorizontalDragUpdate: (d) {
         final ring = _ring;
         if (ring == null || _revealing) return;
-        widget.game.dragRing(ring, d.delta.dx * widget.degPerPx);
+        _turn(ring, d.delta.dx * widget.degPerPx);
       },
       onHorizontalDragEnd: (_) => _ring = null,
       onHorizontalDragCancel: () => _ring = null,
@@ -278,7 +319,7 @@ class _TelescopeViewState extends State<TelescopeView>
         _touch();
         final ring = TelescopeGeometry.ringAt(dist);
         final angle = ring == 0 ? widget.game.inner : widget.game.outer;
-        widget.game.dragRing(ring, TelescopeView.tapTurn(angle, widget.ringTapDeg));
+        _turn(ring, TelescopeView.tapTurn(angle, widget.ringTapDeg));
       },
       child: AnimatedBuilder(
         animation: _reveal,
@@ -300,11 +341,19 @@ class _TelescopeViewState extends State<TelescopeView>
                 painter: TelescopeRingsPainter(
                     inner: widget.game.inner, outer: widget.game.outer),
               ),
-              if (!_revealing)
+              if (!_revealing && widget.round?.arrowRing != null)
                 CustomPaint(
                   key: TelescopeView.arrowsKey,
                   painter: RingHintPainter(
-                      inner: widget.game.inner, outer: widget.game.outer),
+                      inner: widget.game.inner,
+                      outer: widget.game.outer,
+                      only: widget.round!.arrowRing),
+                ),
+              if (!_revealing && widget.round != null)
+                CustomPaint(
+                  key: TelescopeView.timerKey,
+                  painter:
+                      TelescopeTimerPainter(fraction: widget.round!.fraction),
                 ),
               if (!_revealing && !_touched) _fingerHint(side),
               CustomPaint(
