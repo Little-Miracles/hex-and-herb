@@ -2,8 +2,8 @@
   "note": "Rectangles and item spots are [left, top, right, bottom] in pixels of wizard_lab_inside.webp (1694 x 719). The view target (tableX, telescopeX: fractions of the picture width) is in table.",
   "guest": "vodyanoy",
   "revisit_done": [
-    "The vial is already yours. Do not waste the stars' time.",
-    "Back again? The essence is in your satchel. Go on.",
+    "Look who returns! My starlight is already in your satchel — go save that chilly Water Spirit!",
+    "Back again? If you broke my telescope, I am turning your hat into a pumpkin!",
     "Even the telescope is tired of you. Off you go — the crossroads wait."
   ],
   "revisit_progress": [
@@ -31,11 +31,12 @@
       "correct": true,
       "draw": "picture",
       "spot": [
-        60,
-        125,
-        120,
-        185
-      ]
+        560,
+        417,
+        600,
+        459
+      ],
+      "group": "fruit"
     },
     {
       "id": "flaxseed_oil",
@@ -43,11 +44,12 @@
       "correct": true,
       "draw": "flaxseed_oil_bottle",
       "spot": [
-        345,
-        400,
-        395,
-        455
-      ]
+        1606,
+        186,
+        1644,
+        244
+      ],
+      "group": "oil"
     },
     {
       "id": "honey",
@@ -55,11 +57,12 @@
       "correct": true,
       "draw": "picture",
       "spot": [
-        250,
-        640,
-        310,
-        700
-      ]
+        100,
+        508,
+        142,
+        550
+      ],
+      "group": "honey"
     },
     {
       "id": "olive_oil",
@@ -68,11 +71,12 @@
       "draw": "picture",
       "line_key": "wrong_olive_oil",
       "spot": [
-        905,
-        345,
-        960,
-        395
-      ]
+        1650,
+        186,
+        1688,
+        244
+      ],
+      "group": "oil"
     },
     {
       "id": "lime",
@@ -81,11 +85,26 @@
       "draw": "picture",
       "line_key": "wrong_lime",
       "spot": [
-        1445,
-        205,
-        1500,
-        255
-      ]
+        604,
+        417,
+        644,
+        459
+      ],
+      "group": "fruit"
+    },
+    {
+      "id": "orange",
+      "name": "Orange",
+      "correct": false,
+      "draw": "picture",
+      "line_key": "wrong_orange",
+      "spot": [
+        648,
+        417,
+        688,
+        459
+      ],
+      "group": "fruit"
     },
     {
       "id": "maple_syrup",
@@ -94,11 +113,12 @@
       "draw": "maple_syrup_jar",
       "line_key": "wrong_maple_syrup",
       "spot": [
-        725,
-        465,
-        785,
-        520
-      ]
+        192,
+        494,
+        234,
+        536
+      ],
+      "group": "honey"
     },
     {
       "id": "honey_twin",
@@ -108,11 +128,12 @@
       "trap": true,
       "penalty": 3,
       "spot": [
-        1105,
-        565,
-        1165,
-        625
-      ]
+        146,
+        501,
+        188,
+        543
+      ],
+      "group": "honey"
     }
   ],
   "telescope": {
@@ -186,10 +207,10 @@
   },
   "vial": {
     "rect": [
-      562,
-      425,
-      610,
-      485
+      690,
+      405,
+      725,
+      452
     ],
     "fly_ms": 1200
   },
@@ -218,21 +239,55 @@
     "telescopeX": 0.28
   },
   "texts": {
-    "table_ask": "Lemon, flaxseed oil and honey wait on my table. Bring them, then we catch some starlight.",
+    "table_ask": "But starlight is not for sale! Tonight Jupiter meets the Moon — once in a hundred years — and my telescope lens is all foggy.",
     "table_counter": "{n}/3",
-    "goal_table": "Take lemon, flaxseed oil and honey from the Wizard's table.",
-    "goal_telescope": "Catch the starlight: turn the telescope rings.",
-    "idle_table": "Lemon, flaxseed oil, honey — all on my table. Do not keep the stars waiting.",
+    "goal_table": "Find the real lemon, flaxseed oil and honey. Each one hides among look-alikes!",
+    "goal_telescope": "Tap the telescope: polish its lens, then turn the rings to catch the starlight.",
+    "idle_table": "Did time freeze, or are you counting dust motes in the moonbeam?",
     "idle_telescope": "Drag the rings round with your finger until the stars line up.",
     "idle_done": "The vial is full. The door is behind you — the Water Spirit is waiting.",
-    "wrong_olive_oil": "Olive oil? Good for a salad, not for this elixir.",
-    "wrong_lime": "A lime is not a lemon, apprentice. Look again.",
-    "wrong_maple_syrup": "Sweet, but the recipe asks for honey.",
+    "wrong_olive_oil": "Olive oil?! We are brewing starlight, apprentice, not tossing a salad!",
+    "wrong_lime": "Too green, too cheeky! That's a lime — it belongs in a pirate's mug, not my cauldron!",
+    "wrong_maple_syrup": "Maple syrup? Lovely on pancakes, a disaster for the planets!",
     "starlight": "Starlight caught. Go — the Water Spirit is waiting.",
     "vial_label": "Starlight vial",
     "telescope_hint": "Slide each ring left or right until its blue gem stands under the gold notch.",
     "telescope_fast": "Quick eye!",
-    "telescope_late": "The stars moved on. Again!"
+    "telescope_late": "The stars moved on. Again!",
+    "task_title": "Task",
+    "table_ask_2": "Help me, and a drop of starlight is yours. A spoon of honey is mine, though — I cannot count orbits on an empty stomach!",
+    "idle_table_1": "Did time freeze, or are you counting dust motes in the moonbeam?",
+    "idle_table_2": "Even my skeleton has turned three pages while you were thinking!",
+    "idle_table_3": "The Water Spirit is turning into an ice cube down there — hurry up, apprentice!",
+    "found_lemon": "Aha, my golden sour sun! Well done — now find the next one yourself.",
+    "found_flaxseed_oil": "Flaxseed oil! Smooth as Saturn's rings. Good eye, apprentice!",
+    "found_honey": "Real heather honey! You did not fall for the skull — I am impressed.",
+    "lens_hint": "Draw circles on the lens to wipe off the star dust.",
+    "lens_done": "Ah! Clear as a mountain lake. Now the rings!",
+    "stones_give": "My moonstone, labradorite and rock crystal — keep them in this pouch. The Dragon's key opens Baba Yaga's yarn ball, but only my stones show it the way. You will see at the crossroads.",
+    "stones_label": "The Wizard's three stones",
+    "poke_1": "Achoo! Stardust gets everywhere in this tower.",
+    "poke_2": "Careful, apprentice — this hat holds three spells and a sandwich.",
+    "poke_3": "Shh! I am counting orbits. Where was I… seven? Seventeen?",
+    "poke_4": "Poke me once more and you will count the stars till dawn!",
+    "task_window_hint": "You can drag this note anywhere or fold it up.",
+    "stones_lost": "Wait — my three stones! Those pumpkins have stolen them again! Catch each stone when a pumpkin hops away with it.",
+    "goal_stones": "Catch each crystal before the pumpkin hops away with it!",
+    "stone_caught_moonstone": "Caught: moonstone",
+    "stone_caught_labradorite": "Caught: labradorite",
+    "stone_caught_rock_crystal": "Caught: rock crystal",
+    "stone_missed": "The pumpkin ran off with my stone! Watch — it will come back.",
+    "look_book": "Look in the book on my desk — it tells you exactly what you need.",
+    "ask_recipe": "So, apprentice — what recipe brings you to my tower tonight?",
+    "apprentice_recipe": "The Morning Elixir for the Water Spirit! He is frozen stiff at the crossroads.",
+    "yaga_done": "I can smell Baba Yaga's herbs on you — good, the earthly half is ready. Now the heavenly half.",
+    "yaga_not": "Not been to Baba Yaga yet? No matter — we start with my half.",
+    "goal_book": "Open the book on the Wizard's desk and read what you need.",
+    "book_title": "The Wizard's half",
+    "book_body": "Lemon, flaxseed oil and honey. Each one hides among look-alikes — choose carefully!",
+    "book_find": "Find them",
+    "first_help": "This first time I show you where to look. After that — search yourself, apprentice!",
+    "wrong_orange": "An orange? Sweet and round — and completely wrong. Look again!"
   },
   "wizard_sooty": "assets/images/wizard_road/wizard_sooty.webp",
   "hint_after_ms": 30000,
@@ -245,5 +300,16 @@
     "Careful! You are pointing my telescope at the neighbour's cow.",
     "Hmm. That is the Moon's elbow. Turn back.",
     "Slower. Stars do not like to be chased."
-  ]
+  ],
+  "table_book": [
+    60,
+    440,
+    240,
+    505
+  ],
+  "groups": {
+    "fruit": 0.37,
+    "honey": 0.09,
+    "oil": 0.95
+  }
 }

@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hex_and_herb/widgets/play/task_note.dart';
 import 'package:hex_and_herb/data/finale_config.dart';
 import 'package:hex_and_herb/data/play_clear_config.dart';
 import 'package:hex_and_herb/data/slot_config.dart';
@@ -21,7 +22,6 @@ import 'package:hex_and_herb/game/recipe_store.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_view.dart';
-import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/pulse_glow.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
 import 'package:hex_and_herb/widgets/top_bar.dart';
@@ -64,6 +64,7 @@ LabGame _game(LabConfig cfg, _At at) {
 }
 
 Widget _lab(WizardRig rig, LabConfig cfg, _At at) => WizardLabScreen(
+      lensClean: true,
       config: rig.cfg,
       random: Random(1),
       labConfig: cfg,
@@ -73,7 +74,7 @@ Widget _lab(WizardRig rig, LabConfig cfg, _At at) => WizardLabScreen(
       play: _play(),
     );
 
-Finder _goal() => find.byType(GoalLineBar);
+Finder _goal() => find.byType(TaskNote);
 
 Future<void> _settle(WidgetTester tester) async {
   await tapThroughUntil(tester, () => _goal().evaluate().isNotEmpty);
@@ -107,7 +108,7 @@ void main() {
         final rig = await makeWizardRig(tester, size);
         await tester.pumpWidget(wizardApp(_lab(rig, cfg, at), rig));
         await _settle(tester);
-        expect(tester.widget<GoalLineBar>(_goal()).stepText, goals[at]);
+        expect(tester.widget<TaskNote>(_goal()).body, goals[at]);
         // Shown in full under the top bar, inside the screen.
         expect(find.text(goals[at]!, findRichText: true), findsOneWidget);
         final r = tester.getRect(_goal());
@@ -122,7 +123,8 @@ void main() {
   }
 
   for (final size in [_laptop, _phone]) {
-    testWidgets('the goal line is above an open bubble, ${size.width.toInt()} wide',
+    testWidgets(
+        'the goal line is above an open bubble, ${size.width.toInt()} wide',
         (tester) async {
       final rig = await makeWizardRig(tester, size);
       await tester.pumpWidget(wizardApp(_lab(rig, cfg, _At.table), rig));

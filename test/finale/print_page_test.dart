@@ -12,13 +12,17 @@ String _page({List<PrintEntry>? entries, int score = 55}) => buildPrintHtml(
       entries: entries ??
           const [
             PrintEntry(
-                text: 'Herb found: Thyme', points: 5, done: true, penalty: false),
+                text: 'Herb found: Thyme',
+                points: 5,
+                done: true,
+                penalty: false),
             PrintEntry(
                 text: 'Not this one: Dill',
                 points: -1,
                 done: true,
                 penalty: true),
-            PrintEntry(text: 'Open task', points: 0, done: false, penalty: false),
+            PrintEntry(
+                text: 'Open task', points: 0, done: false, penalty: false),
           ],
       scoreLabel: 'Score',
       score: score,
@@ -55,7 +59,8 @@ void main() {
       PrintEntry(
           text: '<b>"A" & \'B\'</b>', points: 0, done: true, penalty: false),
     ]);
-    expect(html, contains('&lt;b&gt;&quot;A&quot; &amp; &#39;B&#39;&lt;/b&gt;'));
+    expect(
+        html, contains('&lt;b&gt;&quot;A&quot; &amp; &#39;B&#39;&lt;/b&gt;'));
     expect(html, isNot(contains('<b>')));
     for (final ch in ['\u00BD', '\u00B7', '\u2013', '\u2014']) {
       expect(html, contains(ch));

@@ -77,8 +77,9 @@ void main() {
         ['flaxseed_oil', 'olive_oil'],
         ['honey', 'honey_twin'],
       ]) {
-        final d = (cfg.item(pair[0])!.spot.center - cfg.item(pair[1])!.spot.center)
-            .distance;
+        final d =
+            (cfg.item(pair[0])!.spot.center - cfg.item(pair[1])!.spot.center)
+                .distance;
         expect(d, greaterThan(400), reason: pair.join(' / '));
       }
     });
@@ -160,7 +161,8 @@ void main() {
           ['lab_telescope_late_1', 'lab_telescope_late_2']);
       expect([r.game.inner, r.game.outer], rules.restarts[1]);
       // The second time-up: the ring farther from its notch gets the arrow.
-      final far = rules.restarts[1][0].abs() >= rules.restarts[1][1].abs() ? 0 : 1;
+      final far =
+          rules.restarts[1][0].abs() >= rules.restarts[1][1].abs() ? 0 : 1;
       expect(r.arrowRing, far);
       r.advance(2900);
       expect(r.arrowRing, far);
@@ -233,7 +235,8 @@ void main() {
 
   // Feature: wizard-lab-play, Property 1: takes never pay twice
   // **Validates: Requirements A.4, B.3**
-  propTest('any take sequence pays a right item at most once and loses at '
+  propTest(
+      'any take sequence pays a right item at most once and loses at '
       'most the sum of all penalties', (random) {
     const start = 1000;
     final l = MemoryKitchenLedger(start);
@@ -249,8 +252,12 @@ void main() {
         expect(l.events.where((e) => e.id == 'lab_got_$id').length,
             lessThanOrEqualTo(1));
       }
-      final paid = l.events.where((e) => e.points > 0).fold<int>(0, (s, e) => s + e.points);
-      final lost = l.events.where((e) => e.points < 0).fold<int>(0, (s, e) => s - e.points);
+      final paid = l.events
+          .where((e) => e.points > 0)
+          .fold<int>(0, (s, e) => s + e.points);
+      final lost = l.events
+          .where((e) => e.points < 0)
+          .fold<int>(0, (s, e) => s - e.points);
       expect(lost, lessThanOrEqualTo(maxLoss));
       expect(paid, lessThanOrEqualTo(cfg.required.length * cfg.pointsRight));
       expect(l.score, greaterThanOrEqualTo(start - maxLoss));
@@ -260,10 +267,13 @@ void main() {
 
   // Feature: wizard-lab-play, Property 2: wrong-turn lines
   // **Validates: Requirements C.3**
-  propTest('ring drags give a line only after 60 degrees of away-turn and '
+  propTest(
+      'ring drags give a line only after 60 degrees of away-turn and '
       'never twice within 5 s', (random) {
-    final r = round(MemoryKitchenLedger(100),
-        start: [random.nextDouble() * 360 - 180, random.nextDouble() * 360 - 180])
+    final r = round(MemoryKitchenLedger(100), start: [
+      random.nextDouble() * 360 - 180,
+      random.nextDouble() * 360 - 180
+    ])
       ..start();
     var clock = 0;
     int? lastAt;

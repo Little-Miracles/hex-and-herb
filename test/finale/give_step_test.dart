@@ -20,17 +20,16 @@ import '../helpers/wizard_rig.dart';
 
 const Size _laptop = Size(1280, 800);
 
-Map<String, dynamic> _json(String path) => Map<String, dynamic>.from(
-    jsonDecode(File(path).readAsStringSync()) as Map);
+Map<String, dynamic> _json(String path) =>
+    Map<String, dynamic>.from(jsonDecode(File(path).readAsStringSync()) as Map);
 
 BrewConfig _brewCfg() => BrewConfig.fromJson(Map<String, dynamic>.from(
     _json('assets/data/finale_brew.json')['vodyanoy'] as Map));
 
 QuestDef _quest() => QuestDef.fromJson(
     'vodyanoy',
-    Map<String, dynamic>.from(
-        (_json('assets/data/finale_quest.json')['quests'] as Map)['vodyanoy']
-            as Map));
+    Map<String, dynamic>.from((_json('assets/data/finale_quest.json')['quests']
+        as Map)['vodyanoy'] as Map));
 
 const String _hint =
     'Brrr… the old book says — a spoon of oil first. Turmeric loves a little fat.';
@@ -51,8 +50,8 @@ Future<_World> _pump(WidgetTester tester,
     {FinalePhase phase = FinalePhase.mixed,
     List<String> carried = const ['elixir', 'flaxseed_oil_spoon']}) async {
   final rig = await makeWizardRig(tester, _laptop);
-  final scene = (await tester.runAsync(
-      () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+  final scene = (await tester
+      .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
   await tester.runAsync(() => GuestData.instance.load());
   ArtifactItem item(String id) => ArtifactItem(
       id: id,

@@ -41,7 +41,6 @@ import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/screens/yaga_hut_screen.dart';
 import 'package:hex_and_herb/widgets/book_overlay.dart';
 import 'package:hex_and_herb/widgets/finale/brew_layer.dart';
-import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/herbarium_page.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
 import 'package:hex_and_herb/widgets/play/task_note.dart';
@@ -64,8 +63,8 @@ Map<String, dynamic> _json(String path) =>
 /// Lets pictures decode (real time) and the scene move (fake time).
 Future<void> _settle(WidgetTester tester, {int rounds = 20}) async {
   for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
@@ -76,11 +75,11 @@ Future<void> _shot(WidgetTester tester, String view, String sizeName) async {
     final finder = find.byKey(_boundary).evaluate().isNotEmpty
         ? find.byKey(_boundary)
         : find.byKey(kScreenBoundary);
-    final boundary =
-        tester.renderObject<RenderRepaintBoundary>(finder.first);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(finder.first);
     final image = await boundary.toImage(pixelRatio: 1);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final dir = Directory('build/play_clear_shots')..createSync(recursive: true);
+    final dir = Directory('build/play_clear_shots')
+      ..createSync(recursive: true);
     File('${dir.path}/${view}_$sizeName.png')
         .writeAsBytesSync(Uint8List.view(data!.buffer));
   });
@@ -110,7 +109,8 @@ Future<_Hut> _pumpHut(WidgetTester tester, Size size,
     await StoryData.instance.load();
     await VoiceService.instance.load();
   });
-  final road = YagaRoadConfig.fromJson(_json('assets/data/scenes/yaga_road.json'));
+  final road =
+      YagaRoadConfig.fromJson(_json('assets/data/scenes/yaga_road.json'));
   await tester.pumpWidget(RepaintBoundary(
     key: _boundary,
     child: LanguageScope(
@@ -172,8 +172,8 @@ Future<void> _crossroads(WidgetTester tester, Size size,
     FinalePhase phase = FinalePhase.none,
     bool met = true}) async {
   final rig = await makeWizardRig(tester, size);
-  final scene = (await tester.runAsync(
-      () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+  final scene = (await tester
+      .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
   final journal = JournalState.fromDefs(const [
     JournalEntryDef(id: 'guest_vodyanoy', text: 'Vodyanoy', points: [30]),
   ]);
@@ -221,6 +221,7 @@ Future<void> _lab(WidgetTester tester, Size size, _At at) async {
   }
   await tester.pumpWidget(wizardApp(
       WizardLabScreen(
+        lensClean: true,
         config: rig.cfg,
         random: Random(1),
         labConfig: cfg,
@@ -238,7 +239,7 @@ Future<void> _lab(WidgetTester tester, Size size, _At at) async {
       ),
       rig));
   await tapThroughUntil(
-      tester, () => find.byType(GoalLineBar).evaluate().isNotEmpty);
+      tester, () => find.byType(TaskNote).evaluate().isNotEmpty);
   await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
   await tester.pump(const Duration(milliseconds: 600));
 }
@@ -252,9 +253,12 @@ void main() {
     final size = e.value;
 
     void shotTest(String view, Future<void> Function(WidgetTester) body) =>
-        testWidgets('$view $name', (tester) => quietFonts(() async {
-              await body(tester);
-            }), skip: !_enabled);
+        testWidgets(
+            '$view $name',
+            (tester) => quietFonts(() async {
+                  await body(tester);
+                }),
+            skip: !_enabled);
 
     shotTest('01_hut_entry', (tester) async {
       await _pumpHut(tester, size, introSeen: false);

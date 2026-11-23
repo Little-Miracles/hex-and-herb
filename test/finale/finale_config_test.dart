@@ -26,8 +26,8 @@ void main() {
 
   setUpAll(() {
     lab = LabConfig.fromJson(_json('assets/data/finale_lab.json'));
-    brew = BrewConfig.fromJson(
-        _json('assets/data/finale_brew.json')['vodyanoy'] as Map<String, dynamic>);
+    brew = BrewConfig.fromJson(_json('assets/data/finale_brew.json')['vodyanoy']
+        as Map<String, dynamic>);
     quest = QuestDef.fromJson(
         'vodyanoy',
         (_json('assets/data/finale_quest.json')['quests'] as Map)['vodyanoy']
@@ -39,8 +39,8 @@ void main() {
         'Olive oil? Good for a salad, not for this elixir.');
     expect(lab.text('wrong_lime'),
         'A lime is not a lemon, apprentice. Look again.');
-    expect(lab.text('wrong_maple_syrup'),
-        'Sweet, but the recipe asks for honey.');
+    expect(
+        lab.text('wrong_maple_syrup'), 'Sweet, but the recipe asks for honey.');
     expect(lab.text('starlight'),
         'Starlight caught. Go — the Water Spirit is waiting.');
     expect(lab.text('vial_label'), 'Starlight vial');
@@ -107,8 +107,10 @@ void main() {
 
   test('gauge numbers match the design', () {
     final g = brew.gauge;
-    expect([g.max, g.greenLo, g.greenHi, g.redLo, g.redHi], [100, 40, 60, 85, 100]);
-    expect([g.risePerSec, g.fallPerSec, g.resetTo, g.holdSec], [25, 10, 50, 3.0]);
+    expect([g.max, g.greenLo, g.greenHi, g.redLo, g.redHi],
+        [100, 40, 60, 85, 100]);
+    expect(
+        [g.risePerSec, g.fallPerSec, g.resetTo, g.holdSec], [25, 10, 50, 3.0]);
     expect(brew.stirsNeeded, 3);
     expect(brew.minStirDegrees, 330);
     expect(brew.pointsWarm, 10);
@@ -152,7 +154,12 @@ void main() {
       expect(inside(i.spot), isTrue, reason: i.id);
       expect(i.spot.width, greaterThan(0), reason: i.id);
     }
-    for (final e in [lab.telescopeRect, lab.telescopeGlow, lab.vialRect, lab.doorRect]) {
+    for (final e in [
+      lab.telescopeRect,
+      lab.telescopeGlow,
+      lab.vialRect,
+      lab.doorRect
+    ]) {
       expect(inside(e), isTrue);
     }
     final keys = all.keys.toList();
@@ -206,13 +213,14 @@ void main() {
       quest.firstGive,
       quest.thenGive,
     ]) {
-      expect(artifacts.contains(id) || pending.contains(id), isTrue, reason: id);
+      expect(artifacts.contains(id) || pending.contains(id), isTrue,
+          reason: id);
     }
   });
 
   test('recipe ingredients of the lab exist in recipes.json', () {
-    final recipe = (_json('assets/data/recipes.json')['recipes'] as List).first
-        as Map;
+    final recipe =
+        (_json('assets/data/recipes.json')['recipes'] as List).first as Map;
     final ids = <Object?>{};
     for (final g in recipe['groups'] as List) {
       for (final i in (g as Map)['ingredients'] as List) {
@@ -238,7 +246,13 @@ void main() {
     expect(cfg.pathOf('cauldron'), 'assets/images/crossroads/cauldron.webp');
     expect(cfg.pathOf('nope'), isNull);
     expect(SlotConfig.fromJson('garbage').paths, isEmpty);
-    expect(SlotConfig.fromJson({'slots': {'a': {'path': ''}}}).pathOf('a'), isNull);
+    expect(
+        SlotConfig.fromJson({
+          'slots': {
+            'a': {'path': ''}
+          }
+        }).pathOf('a'),
+        isNull);
   });
 
   test('broken input falls back to safe defaults', () {

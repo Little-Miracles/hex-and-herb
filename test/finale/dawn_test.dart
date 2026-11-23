@@ -42,8 +42,8 @@ Future<void> _pumpDawnScreen(WidgetTester tester) async {
     JournalState.instance.open('guest_vodyanoy');
   });
   final rig = await makeWizardRig(tester, _laptop);
-  final scene = (await tester.runAsync(
-      () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+  final scene = (await tester
+      .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
   await tester.runAsync(() => GuestData.instance.load());
   // The shared progress says the finale was reached.
   FinaleProgress.instance.advance(FinalePhase.finale);
@@ -67,8 +67,8 @@ Future<void> _pumpDawnScreen(WidgetTester tester) async {
   ));
   // The book loads its data from the bundle (real time).
   for (var i = 0; i < 40; i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 100));
     if (find.byType(RecipesTab).evaluate().isNotEmpty) break;
   }
@@ -79,32 +79,34 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  testWidgets('the book opens on Recipes; closing it brings the dawn',
+  testWidgets(
+      'the book opens on Recipes; closing it brings the dawn',
       (tester) => quietFonts(() async {
-    await _pumpDawnScreen(tester);
-    expect(find.byType(RecipesTab), findsOneWidget);
-    expect(find.byKey(PlayAgainButton.buttonKey), findsNothing,
-        reason: 'not before the book is closed');
+            await _pumpDawnScreen(tester);
+            expect(find.byType(RecipesTab), findsOneWidget);
+            expect(find.byKey(PlayAgainButton.buttonKey), findsNothing,
+                reason: 'not before the book is closed');
 
-    await tester.tap(find.byIcon(Icons.close));
-    await tester.pump();
-    // The button is there within a second.
-    await tester.pump(const Duration(milliseconds: 900));
-    expect(find.byType(RecipesTab), findsNothing);
-    final button = find.byKey(PlayAgainButton.buttonKey);
-    expect(button, findsOneWidget);
-    expect(find.text('Play again'), findsOneWidget);
-    expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
-    expect(tester.getSize(button).width, greaterThanOrEqualTo(56));
-    // At the top, just under the top bar; nothing at the bottom.
-    expect(tester.getTopLeft(button).dy, greaterThanOrEqualTo(TopBar.barHeight));
-    expect(tester.getTopLeft(button).dy, lessThan(_laptop.height / 4));
+            await tester.tap(find.byIcon(Icons.close));
+            await tester.pump();
+            // The button is there within a second.
+            await tester.pump(const Duration(milliseconds: 900));
+            expect(find.byType(RecipesTab), findsNothing);
+            final button = find.byKey(PlayAgainButton.buttonKey);
+            expect(button, findsOneWidget);
+            expect(find.text('Play again'), findsOneWidget);
+            expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+            expect(tester.getSize(button).width, greaterThanOrEqualTo(56));
+            // At the top, just under the top bar; nothing at the bottom.
+            expect(tester.getTopLeft(button).dy,
+                greaterThanOrEqualTo(TopBar.barHeight));
+            expect(tester.getTopLeft(button).dy, lessThan(_laptop.height / 4));
 
-    // The stage is empty: no characters, guest, cauldron or ambient life.
-    expect(find.byType(GuestStage), findsNothing);
-    expect(find.byType(BrewLayer), findsNothing);
-    expect(find.byType(AmbientLife), findsNothing);
-    expect(find.byKey(DawnOverlay.tintKey), findsOneWidget);
-    await leaveWizard(tester);
-  }));
+            // The stage is empty: no characters, guest, cauldron or ambient life.
+            expect(find.byType(GuestStage), findsNothing);
+            expect(find.byType(BrewLayer), findsNothing);
+            expect(find.byType(AmbientLife), findsNothing);
+            expect(find.byKey(DawnOverlay.tintKey), findsOneWidget);
+            await leaveWizard(tester);
+          }));
 }

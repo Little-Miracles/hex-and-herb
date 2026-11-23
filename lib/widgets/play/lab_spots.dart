@@ -43,12 +43,18 @@ class LabSpots extends StatelessWidget {
   static Key twinkleKey(String id) => ValueKey('lab_twinkle_$id');
   static const Key layerKey = Key('lab_spots');
 
+  /// Where the pointer went down on each thing (kept across rebuilds).
+  static final Map<String, Offset> _downs = {};
+
   /// The box of one item on screen: its spot, but never under [kMinHit].
+  /// The box keeps the spot's bottom edge, so the thing stands on its shelf
+  /// or the floor instead of hanging in the air (23 Nov).
   static Rect boxOf(LabItemDef item, Size screen, double imageAspect,
       Alignment alignment, Size picture) {
-    final r = labRectOnScreen(screen, imageAspect, alignment, item.spot, picture);
+    final r =
+        labRectOnScreen(screen, imageAspect, alignment, item.spot, picture);
     final side = math.max(kMinHit, math.min(r.width, r.height));
-    return Rect.fromCenter(center: r.center, width: side, height: side);
+    return Rect.fromLTWH(r.center.dx - side / 2, r.bottom - side, side, side);
   }
 
   bool _gone(LabItemDef item) =>
@@ -66,23 +72,38 @@ class LabSpots extends StatelessWidget {
   Widget _spot(LabItemDef item, Rect box) {
     return Positioned.fromRect(
       rect: box,
-      child: GestureDetector(
-        key: spotKey(item.id),
+      // A click that moves a pixel or two (a trackpad in the browser) starts
+      // the room's drag and the tap is lost (23 Nov). The raw pointer counts
+      // as a tap when it stays within a small circle; the screen ignores the
+      // second call if the tap recognizer fires too.
+      child: Listener(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onTap(item, box),
-        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          TablePanel.itemArt(item, box.width),
-          if (twinkleId == item.id)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: _Twinkle(
-                    key: ValueKey('twinkle_${item.id}_$twinkleSerial'),
-                    child: CustomPaint(
-                        key: twinkleKey(item.id),
-                        painter: const _SparklePainter())),
-              ),
-            ),
-        ]),
+        onPointerDown: (e) => _downs[item.id] = e.position,
+        onPointerUp: (e) {
+          final d = _downs.remove(item.id);
+          if (d != null && (e.position - d).distance <= 18) onTap(item, box);
+        },
+        child: GestureDetector(
+          key: spotKey(item.id),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTap(item, box),
+          child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                TablePanel.itemArt(item, box.width),
+                if (twinkleId == item.id)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: _Twinkle(
+                          key: ValueKey('twinkle_${item.id}_$twinkleSerial'),
+                          child: CustomPaint(
+                              key: twinkleKey(item.id),
+                              painter: const _SparklePainter())),
+                    ),
+                  ),
+              ]),
+        ),
       ),
     );
   }

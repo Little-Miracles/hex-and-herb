@@ -34,8 +34,8 @@ Future<void> _pumpDawnScreen(WidgetTester tester) async {
     await FinaleProgress.instance.load();
   });
   final rig = await makeWizardRig(tester, _laptop);
-  final scene = (await tester.runAsync(
-      () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+  final scene = (await tester
+      .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
   await tester.runAsync(() => GuestData.instance.load());
   // The shared progress says the finale was reached.
   FinaleProgress.instance.advance(FinalePhase.finale);
@@ -59,8 +59,8 @@ Future<void> _pumpDawnScreen(WidgetTester tester) async {
   ));
   // The book loads its data from the bundle (real time).
   for (var i = 0; i < 40; i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 100));
     if (find.byType(RecipesTab).evaluate().isNotEmpty) break;
   }
@@ -71,25 +71,26 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  testWidgets('Play again forgets everything and shows the title',
+  testWidgets(
+      'Play again forgets everything and shows the title',
       (tester) => quietFonts(() async {
-    await _pumpDawnScreen(tester);
-    await tester.tap(find.byIcon(Icons.close));
-    await tester.pump(const Duration(seconds: 2));
-    expect(BookOverlay.isOpen, isFalse);
+            await _pumpDawnScreen(tester);
+            await tester.tap(find.byIcon(Icons.close));
+            await tester.pump(const Duration(seconds: 2));
+            expect(BookOverlay.isOpen, isFalse);
 
-    await tester.tap(find.byKey(PlayAgainButton.buttonKey));
-    for (var i = 0; i < 40; i++) {
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump(const Duration(milliseconds: 100));
-      if (find.text('TITLE SCREEN').evaluate().isNotEmpty) break;
-    }
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('TITLE SCREEN'), findsOneWidget);
-    expect(find.byType(CrossroadsScreen), findsNothing);
-    expect(FinaleProgress.instance.phase, FinalePhase.none);
-    expect(JournalState.instance.score, 0);
-    await leaveWizard(tester);
-  }));
+            await tester.tap(find.byKey(PlayAgainButton.buttonKey));
+            for (var i = 0; i < 40; i++) {
+              await tester.runAsync(
+                  () => Future<void>.delayed(const Duration(milliseconds: 50)));
+              await tester.pump(const Duration(milliseconds: 100));
+              if (find.text('TITLE SCREEN').evaluate().isNotEmpty) break;
+            }
+            await tester.pump(const Duration(seconds: 1));
+            expect(find.text('TITLE SCREEN'), findsOneWidget);
+            expect(find.byType(CrossroadsScreen), findsNothing);
+            expect(FinaleProgress.instance.phase, FinalePhase.none);
+            expect(JournalState.instance.score, 0);
+            await leaveWizard(tester);
+          }));
 }

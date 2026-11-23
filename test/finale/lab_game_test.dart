@@ -30,13 +30,15 @@ void main() {
     var foundBefore = <String>{};
     for (var i = 0; i < taps; i++) {
       // Mostly real ids, sometimes an unknown one.
-      final id = random.nextInt(10) == 0 ? 'nothing' : ids[random.nextInt(ids.length)];
+      final id =
+          random.nextInt(10) == 0 ? 'nothing' : ids[random.nextInt(ids.length)];
       final eventsBefore = ledger.events.length;
       final wasGathering = game.stage == LabStage.gathering;
       final r = game.take(id);
       if (!wasGathering) {
         expect(r, GatherResult.ignored);
-        expect(ledger.events.length, eventsBefore, reason: 'no points after the end');
+        expect(ledger.events.length, eventsBefore,
+            reason: 'no points after the end');
       }
       // The found set only grows.
       expect(game.found.containsAll(foundBefore), isTrue);
@@ -56,7 +58,8 @@ void main() {
     }
     // Every point event is one of the two kinds, with its fixed amount.
     for (final e in ledger.events) {
-      expect(e.id.startsWith('lab_got_') || e.id.startsWith('lab_wrong_'), isTrue);
+      expect(
+          e.id.startsWith('lab_got_') || e.id.startsWith('lab_wrong_'), isTrue);
     }
   });
 
@@ -80,7 +83,8 @@ void main() {
     expect(l.score, 2);
   });
 
-  test('the stage ends with the third right item; the vial then fills once', () {
+  test('the stage ends with the third right item; the vial then fills once',
+      () {
     final l = MemoryKitchenLedger();
     final g = make(l, RecipeStore.forTesting());
     expect(g.fillVial(), isFalse, reason: 'not before the three are found');
@@ -104,7 +108,11 @@ void main() {
     expect(copy.found, {'lemon'});
     expect(copy.penalised, {'lime'});
     final bad = make(MemoryKitchenLedger(), RecipeStore.forTesting());
-    bad.restore({'found': ['lemon', 'zzz'], 'penalised': ['lemon', 'zzz'], 'vial': true});
+    bad.restore({
+      'found': ['lemon', 'zzz'],
+      'penalised': ['lemon', 'zzz'],
+      'vial': true
+    });
     expect(bad.found, {'lemon'});
     expect(bad.penalised, isEmpty);
     expect(bad.vialFilled, isFalse);
@@ -117,7 +125,11 @@ void main() {
     p.advance(FinalePhase.labDone);
     expect(p.phase, FinalePhase.warm);
     expect(p.labDone, isTrue);
-    p.saveLab({'found': ['lemon']});
-    expect(p.lab, {'found': ['lemon']});
+    p.saveLab({
+      'found': ['lemon']
+    });
+    expect(p.lab, {
+      'found': ['lemon']
+    });
   });
 }

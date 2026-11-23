@@ -53,6 +53,8 @@ Future<WizardRig> _pumpTitle(WidgetTester tester) async {
 }
 
 void main() {
+  // The full debug row (only three jumps show by default, 23 Nov).
+  TitleScreen.allDebugJumps = true;
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('debug_jump_wizard_road opens the star space', (tester) async {

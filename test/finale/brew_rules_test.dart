@@ -17,22 +17,20 @@ import 'package:hex_and_herb/game/journal_state.dart';
 import '../helpers/kitchen_rig.dart';
 import '../helpers/prop_test.dart';
 
-Map<String, dynamic> _json(String path) => Map<String, dynamic>.from(
-    jsonDecode(File(path).readAsStringSync()) as Map);
+Map<String, dynamic> _json(String path) =>
+    Map<String, dynamic>.from(jsonDecode(File(path).readAsStringSync()) as Map);
 
-BrewConfig _brew() =>
-    BrewConfig.fromJson(Map<String, dynamic>.from(
-        _json('assets/data/finale_brew.json')['vodyanoy'] as Map));
+BrewConfig _brew() => BrewConfig.fromJson(Map<String, dynamic>.from(
+    _json('assets/data/finale_brew.json')['vodyanoy'] as Map));
 
 QuestDef _quest() => QuestDef.fromJson(
     'vodyanoy',
-    Map<String, dynamic>.from(
-        (_json('assets/data/finale_quest.json')['quests'] as Map)['vodyanoy']
-            as Map));
+    Map<String, dynamic>.from((_json('assets/data/finale_quest.json')['quests']
+        as Map)['vodyanoy'] as Map));
 
 ArtifactsState _satchel({List<String> carried = const []}) {
-  ArtifactItem item(String id, bool on) => ArtifactItem(
-      id: id, label: id, image: '', collected: on, gather: false);
+  ArtifactItem item(String id, bool on) =>
+      ArtifactItem(id: id, label: id, image: '', collected: on, gather: false);
   return ArtifactsState.fromItems([
     item('herbal_base', carried.contains('herbal_base')),
     item('magician_part', carried.contains('magician_part')),
@@ -41,8 +39,7 @@ ArtifactsState _satchel({List<String> carried = const []}) {
   ]);
 }
 
-bool _carried(ArtifactsState s, String id) =>
-    s.carried.any((i) => i.id == id);
+bool _carried(ArtifactsState s, String id) => s.carried.any((i) => i.id == id);
 
 void main() {
   final cfg = _brew();
@@ -188,7 +185,8 @@ void main() {
     expect(game.isCentre(160, 100, 200), isFalse);
   });
 
-  propTest('stir tracker: circles of 330 degrees or more count, less counts nothing',
+  propTest(
+      'stir tracker: circles of 330 degrees or more count, less counts nothing',
       (random) {
     final gen = Gen(random);
     final tracker = StirTracker(minDegrees: cfg.minStirDegrees);

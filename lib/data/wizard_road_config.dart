@@ -370,7 +370,7 @@ Map<String, WizardRule> _buildRules() {
   r['lab.life.flameCycleMinSec'] = const NumRule(0.5, 2);
   r['lab.life.flameCycleMaxSec'] = const NumRule(0.5, 2);
   r['lab.life.cauldron'] = const PtRule();
-  r['lab.life.blueFlames'] = const IntRule(1, 10);
+  r['lab.life.blueFlames'] = const IntRule(0, 10);
   r['lab.life.steamPuffs'] = const IntRule(1, 20);
   r['lab.life.steamRiseMinSec'] = const NumRule(3, 6);
   r['lab.life.steamRiseMaxSec'] = const NumRule(3, 6);

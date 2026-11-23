@@ -104,11 +104,11 @@
       "bubbleSide": { "phonePortrait": "right", "tabletPortrait": "right", "landscape": "right", "phoneLandscape": "right" }
     },
     "life": {
-      "candles": [[0.10, 0.40], [0.22, 0.35], [0.38, 0.30], [0.62, 0.30], [0.78, 0.35], [0.90, 0.40]],
+      "candles": [[0.130, 0.591], [0.148, 0.619], [0.457, 0.132], [0.478, 0.095], [0.549, 0.100], [0.567, 0.132], [0.478, 0.355], [0.488, 0.330], [0.452, 0.569], [0.443, 0.601], [0.809, 0.312], [0.937, 0.239]],
       "flameCycleMinSec": 0.5,
       "flameCycleMaxSec": 2.0,
-      "cauldron": [0.83, 0.62],
-      "blueFlames": 3,
+      "cauldron": [0.874, 0.62],
+      "blueFlames": 0,
       "steamPuffs": 8,
       "steamRiseMinSec": 3,
       "steamRiseMaxSec": 6,

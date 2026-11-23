@@ -16,32 +16,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  testWidgets('give jump: the shared state starts the give step',
+  testWidgets(
+      'give jump: the shared state starts the give step',
       (tester) => quietFonts(() async {
-        final rig = await makeWizardRig(tester, const Size(1280, 800));
-        final scene = (await tester.runAsync(
-            () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
-        await tester.runAsync(() async {
-          await GuestData.instance.load();
-          await FinaleDebug().prepareGive();
-        });
-        await tester.pumpWidget(wizardScopes(
-          rig,
-          MaterialApp(
-            home: CrossroadsScreen(
-              scene: scene,
-              frameProbe: (_) async => false,
-            ),
-          ),
-        ));
-        for (var i = 0; i < 160; i++) {
-          if (find.byKey(GiveLayer.glassKey).evaluate().isNotEmpty) break;
-          await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)));
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-        expect(find.byKey(GiveLayer.spoonKey), findsOneWidget);
-        expect(find.byKey(GiveLayer.glassKey), findsOneWidget);
-        await leaveWizard(tester);
-      }));
+            final rig = await makeWizardRig(tester, const Size(1280, 800));
+            final scene = (await tester.runAsync(
+                () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+            await tester.runAsync(() async {
+              await GuestData.instance.load();
+              await FinaleDebug().prepareGive();
+            });
+            await tester.pumpWidget(wizardScopes(
+              rig,
+              MaterialApp(
+                home: CrossroadsScreen(
+                  scene: scene,
+                  frameProbe: (_) async => false,
+                ),
+              ),
+            ));
+            for (var i = 0; i < 160; i++) {
+              if (find.byKey(GiveLayer.glassKey).evaluate().isNotEmpty) break;
+              await tester.runAsync(
+                  () => Future<void>.delayed(const Duration(milliseconds: 20)));
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            expect(find.byKey(GiveLayer.spoonKey), findsOneWidget);
+            expect(find.byKey(GiveLayer.glassKey), findsOneWidget);
+            await leaveWizard(tester);
+          }));
 }

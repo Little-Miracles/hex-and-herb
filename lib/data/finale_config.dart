@@ -50,8 +50,12 @@ class LabItemDef {
     this.spot = Rect.zero,
     this.trap = false,
     this.penalty,
+    this.group = '',
   });
   final String id, name, draw;
+
+  /// The look-alike group the item stands in (fruit, honey, oil; 23 Nov).
+  final String group;
   final bool correct;
   final String? lineKey;
 
@@ -73,6 +77,7 @@ class LabItemDef {
         spot: _r(j['spot']),
         trap: j['trap'] == true,
         penalty: j['penalty'] is num ? (j['penalty'] as num).toInt() : null,
+        group: _s(j['group']),
       );
 }
 
@@ -184,6 +189,8 @@ class LabConfig {
     required this.doorRect,
     required this.texts,
     this.revisit = const {},
+    this.tableBook = Rect.zero,
+    this.groups = const {},
     this.explosion = const [],
     this.telescopeWrong = const [],
     this.rules = const TelescopeRules(),
@@ -192,6 +199,14 @@ class LabConfig {
   });
 
   static const String assetPath = 'assets/data/finale_lab.json';
+
+  /// The book on the Wizard's desk (pixels of the picture): it glows and
+  /// opens the page with what to find (23 Nov, as in Baba Yaga's hut).
+  final Rect tableBook;
+
+  /// Where each look-alike group stands: the camera target, as a fraction
+  /// of the picture width.
+  final Map<String, double> groups;
 
   /// The Wizard's lines after the explosion, one per explosion, in order.
   final List<String> explosion;
@@ -283,6 +298,11 @@ class LabConfig {
       rules: TelescopeRules.fromJson(tel['rules']),
       wizardSooty: _s(j['wizard_sooty']),
       hintAfterMs: _i(j['hint_after_ms'], 30000),
+      tableBook: _r(j['table_book']),
+      groups: {
+        for (final e in _m(j['groups']).entries)
+          if (e.value is num) e.key: (e.value as num).toDouble(),
+      },
       revisit: {
         for (final k in const ['revisit_done', 'revisit_progress'])
           k: [

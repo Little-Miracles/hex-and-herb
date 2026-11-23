@@ -28,7 +28,8 @@ void main() {
         "Take lemon, flaxseed oil and honey from the Wizard's table.");
     expect(lab.text('goal_telescope'),
         'Catch the starlight: turn the telescope rings.');
-    expect(lab.text('starlight'), 'Starlight caught. Go — the Water Spirit is waiting.');
+    expect(lab.text('starlight'),
+        'Starlight caught. Go — the Water Spirit is waiting.');
   });
 
   test('repeat lines (19 Nov) and decoy lines are supplied', () {

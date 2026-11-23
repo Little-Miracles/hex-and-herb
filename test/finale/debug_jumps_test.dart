@@ -42,8 +42,8 @@ Widget _app(_Routes routes) => LanguageScope(
 Future<void> _ready(WidgetTester tester) async {
   final key = find.byKey(const ValueKey('debug_jump_final_book'));
   for (var i = 0; i < 100 && key.evaluate().isEmpty; i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
@@ -92,6 +92,8 @@ class _BrokenSatchel extends ArtifactsState {
 }
 
 void main() {
+  // The full debug row (only three jumps show by default, 23 Nov).
+  TitleScreen.allDebugJumps = true;
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 

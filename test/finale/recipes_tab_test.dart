@@ -79,8 +79,7 @@ void main() {
     });
   });
 
-  testWidgets('empty store: all nine grey and faint, no ticks',
-      (tester) async {
+  testWidgets('empty store: all nine grey and faint, no ticks', (tester) async {
     final store = RecipeStore.forTesting();
     await tester.pumpWidget(_app(RecipesTab(
       recipe: _recipe(),
@@ -92,8 +91,8 @@ void main() {
       expect(find.byKey(RecipesTab.greyKey(id)), findsOneWidget);
       expect(find.byKey(RecipesTab.tickKey(id)), findsNothing);
     }
-    final faint = tester.widget<Opacity>(
-        find.byKey(RecipesTab.greyKey('lemon')));
+    final faint =
+        tester.widget<Opacity>(find.byKey(RecipesTab.greyKey('lemon')));
     expect(faint.opacity, lessThanOrEqualTo(0.4));
     // The card is a reward of the finale: not shown yet.
     expect(find.byKey(RecipesTab.cardKey), findsNothing);
@@ -154,11 +153,8 @@ void main() {
     )));
     expect(find.byKey(RecipesTab.cardKey), findsOneWidget);
     expect(find.text("Vodyanoy's Morning Elixir"), findsOneWidget);
-    expect(find.text('No boiling \u2014 a cold-blended elixir.'),
-        findsOneWidget);
     expect(
-        find.text(
-            '2. Let it rest for 10\u201315 minutes.'),
-        findsOneWidget);
+        find.text('No boiling \u2014 a cold-blended elixir.'), findsOneWidget);
+    expect(find.text('2. Let it rest for 10\u201315 minutes.'), findsOneWidget);
   });
 }

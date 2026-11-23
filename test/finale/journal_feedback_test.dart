@@ -143,8 +143,7 @@ void main() {
           Center(
               child: TextButton(
                   onPressed: () => taps++, child: const w.Text('below'))),
-          PointsRise(
-              points: 5, reason: 'Found: Lemon', onDone: () => done++),
+          PointsRise(points: 5, reason: 'Found: Lemon', onDone: () => done++),
         ])));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('+5'), findsOneWidget);
@@ -182,8 +181,7 @@ void main() {
             ]));
         await tester.pumpWidget(chip(1));
         await tester.pump(const Duration(milliseconds: 400));
-        expect(
-            tester.widget<w.Text>(find.byKey(ProgressChip.countKey)).data,
+        expect(tester.widget<w.Text>(find.byKey(ProgressChip.countKey)).data,
             ' 1/3');
         expect(find.text("The Magician's part"), findsOneWidget);
         expect(ProgressChip.textFor("The Magician's part", 1, 3),
@@ -195,8 +193,7 @@ void main() {
 
         await tester.pumpWidget(chip(2));
         await tester.pump(const Duration(milliseconds: 400));
-        expect(
-            tester.widget<w.Text>(find.byKey(ProgressChip.countKey)).data,
+        expect(tester.widget<w.Text>(find.byKey(ProgressChip.countKey)).data,
             ' 2/3');
 
         await tester.pumpWidget(chip(3, visible: false));
@@ -300,7 +297,8 @@ void main() {
             '${j.score}');
         final rowTop = tester.getRect(row).top;
         for (final e in j.entries) {
-          expect(tester.getRect(find.byKey(JournalPage.markerKey(e.def.id))).top,
+          expect(
+              tester.getRect(find.byKey(JournalPage.markerKey(e.def.id))).top,
               lessThan(rowTop));
         }
         await tester.pumpWidget(const SizedBox());

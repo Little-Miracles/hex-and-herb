@@ -72,8 +72,8 @@ class RouteLog extends NavigatorObserver {
 
 /// One road screen under test.
 class WizardRig {
-  WizardRig(this.cfg, this.ledger, this.sounds, this.audio, this.voice,
-      this.routes);
+  WizardRig(
+      this.cfg, this.ledger, this.sounds, this.audio, this.voice, this.routes);
   final WizardRoadConfig cfg;
   final MemoryLedger ledger;
 
@@ -131,7 +131,7 @@ Widget wizardApp(
                 settings: s,
                 duration: Duration(milliseconds: rig.cfg.open.fadeMs),
                 builder: (_) => WizardLabScreen(
-                    config: rig.cfg, random: Random(labSeed)),
+                    lensClean: true, config: rig.cfg, random: Random(labSeed)),
               );
             }
             return MaterialPageRoute<dynamic>(
@@ -202,7 +202,8 @@ Future<WizardRig> pumpWizard(
   bool startAtCastle = false,
   bool soundOn = true,
 }) async {
-  final rig = await makeWizardRig(tester, size, points: points, soundOn: soundOn);
+  final rig =
+      await makeWizardRig(tester, size, points: points, soundOn: soundOn);
   await tester.pumpWidget(wizardApp(
       roadScreen(rig,
           seed: seed,
@@ -317,8 +318,8 @@ Future<void> _adoptVoiceQueue(WidgetTester tester) async {
   final keep = voices.backend;
   voices.backend = RecordingVoice();
   final done = voices.speak('wizard', AudioState());
-  await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)));
+  await tester
+      .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
   await tester.pump();
   await done;
   voices.stop('wizard');

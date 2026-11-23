@@ -13,11 +13,22 @@ import '../helpers/kitchen_rig.dart';
 
 ArtifactsState _satchel() => ArtifactsState.fromItems([
       ArtifactItem(
-          id: 'herbal_base', label: 'b', image: 'b', collected: false, gather: false),
+          id: 'herbal_base',
+          label: 'b',
+          image: 'b',
+          collected: false,
+          gather: false),
     ]);
 
 /// What the old gathering saved as its six ingredients.
-const _oldGathered = ['aloe_gel', 'ginger', 'turmeric', 'thyme', 'marjoram', 'rosemary'];
+const _oldGathered = [
+  'aloe_gel',
+  'ginger',
+  'turmeric',
+  'thyme',
+  'marjoram',
+  'rosemary'
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -106,4 +117,3 @@ void main() {
 }
 
 String _read(String path) => File(path).readAsStringSync();
-

@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hex_and_herb/widgets/play/task_note.dart';
 import 'package:hex_and_herb/data/finale_config.dart';
 import 'package:hex_and_herb/game/artifacts_state.dart';
 import 'package:hex_and_herb/game/finale/finale_progress.dart';
@@ -14,7 +15,6 @@ import 'package:hex_and_herb/game/finale/lab_game.dart';
 import 'package:hex_and_herb/game/recipe_store.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/finale/telescope_view.dart';
-import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/lab_spots.dart';
 import 'package:hex_and_herb/widgets/play/table_panel.dart';
 
@@ -43,10 +43,12 @@ Future<_Lab> _pump(WidgetTester tester,
   final p = progress ?? FinaleProgress.forTesting();
   game.restore(p.lab);
   if (atTelescope) {
-    game.restore({'found': cfg.required, 'penalised': <String>[], 'vial': false});
+    game.restore(
+        {'found': cfg.required, 'penalised': <String>[], 'vial': false});
   }
   await tester.pumpWidget(wizardApp(
     WizardLabScreen(
+      lensClean: true,
       config: rig.cfg,
       random: Random(1),
       labConfig: cfg,
@@ -168,21 +170,23 @@ void main() {
   testWidgets('the telescope: timer ring, only its hint at the top',
       (tester) async {
     await _pump(tester, atTelescope: true);
-    await tapThroughUntil(tester,
-        () => find.byKey(const Key('lab_telescope_glow')).evaluate().isNotEmpty);
+    await tapThroughUntil(
+        tester,
+        () =>
+            find.byKey(const Key('lab_telescope_glow')).evaluate().isNotEmpty);
     await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
-    expect(find.byType(GoalLineBar), findsOneWidget);
+    expect(find.byType(TaskNote), findsOneWidget);
     await tester.tap(find.byKey(const Key('lab_telescope_zone')),
         warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(TelescopeView), findsOneWidget);
     expect(find.byKey(TelescopeView.timerKey), findsOneWidget);
     expect(find.byKey(TelescopeView.hintKey), findsOneWidget);
-    expect(find.byType(GoalLineBar), findsNothing);
+    expect(find.byType(TaskNote), findsNothing);
     expect(find.byKey(TelescopeView.arrowsKey), findsNothing);
     await tester.tap(find.byKey(TelescopeView.closeKey));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(GoalLineBar), findsOneWidget);
+    expect(find.byType(TaskNote), findsOneWidget);
     await leaveWizard(tester);
   });
 }

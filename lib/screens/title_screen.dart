@@ -35,6 +35,11 @@ import 'yaga_road_screen.dart' show YagaRoadArgs;
 class TitleScreen extends StatefulWidget {
   const TitleScreen({super.key});
 
+  /// Debug row: only the crossroads, the hut and the laboratory show (23 Nov,
+  /// the author needs three). Tests of the other jumps turn the rest on.
+  @visibleForTesting
+  static bool allDebugJumps = false;
+
   @override
   State<TitleScreen> createState() => _TitleScreenState();
 }
@@ -133,6 +138,7 @@ class _TitleScreenState extends State<TitleScreen> {
     AudioService.instance.allowPlayback();
     await StoreroomState.instance.load();
     StoreroomState.instance.solve();
+    await _debugPackSatchel();
     _debugGiveWaterSpiritTask();
     if (!mounted) return;
     Navigator.pushNamed(context, Routes.yagaHut);
@@ -151,8 +157,7 @@ class _TitleScreenState extends State<TitleScreen> {
     Navigator.pushNamed(
       context,
       Routes.wizard,
-      arguments:
-          const WizardRoadArgs(startAtStarSpace: true, forceGates: true),
+      arguments: const WizardRoadArgs(startAtStarSpace: true, forceGates: true),
     );
   }
 
@@ -177,9 +182,22 @@ class _TitleScreenState extends State<TitleScreen> {
   }
 
   /// Debug builds only: jump straight into the Wizard's laboratory.
-  void _debugJumpToWizardLab() {
+  Future<void> _debugJumpToWizardLab() async {
     AudioService.instance.allowPlayback();
+    await _debugPackSatchel();
+    _debugGiveWaterSpiritTask();
+    if (!mounted) return;
     Navigator.pushNamed(context, Routes.wizardLab);
+  }
+
+  /// Debug jumps skip the Academy storeroom: the satchel is packed here, so
+  /// the top bar shows it and things have somewhere to go (23 Nov). Debug only.
+  Future<void> _debugPackSatchel() async {
+    final satchel = ArtifactsState.instance;
+    await satchel.load();
+    for (final item in satchel.items) {
+      if (item.gather) satchel.collect(item.id);
+    }
   }
 
   /// Debug builds only: prepares the state of a finale step, then opens its
@@ -327,77 +345,84 @@ class _TitleScreenState extends State<TitleScreen> {
                 children: [
                   IconButton(
                     key: const ValueKey('debug_jump_rules'),
-                    tooltip: 'Debug: jump to the rules',
-                    icon: const Icon(Icons.bug_report,
+                    tooltip: 'Debug: the crossroads',
+                    icon: const Icon(Icons.alt_route,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToRules,
                   ),
                   IconButton(
-                    key: const ValueKey('debug_jump_yaga_road'),
-                    tooltip: 'Debug: jump to the Yaga road ropes',
-                    icon: const Icon(Icons.forest, color: HexColors.silverDark),
-                    onPressed: _debugJumpToYagaRoad,
-                  ),
-                  IconButton(
                     key: const ValueKey('debug_jump_yaga_hut'),
                     tooltip: 'Debug: straight into Baba Yaga\'s hut',
-                    icon: const Icon(Icons.cottage, color: HexColors.silverDark),
+                    icon:
+                        const Icon(Icons.cottage, color: HexColors.silverDark),
                     onPressed: _debugJumpToYagaHut,
-                  ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_wizard_road'),
-                    tooltip: 'Debug: jump to the Wizard road gates',
-                    icon: const Icon(Icons.auto_awesome,
-                        color: HexColors.silverDark),
-                    onPressed: _debugJumpToWizardRoad,
-                  ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_wizard_yaga'),
-                    tooltip: 'Debug: jump to Baba Yaga\'s hit',
-                    icon: const Icon(Icons.soup_kitchen,
-                        color: HexColors.silverDark),
-                    onPressed: _debugJumpToWizardYaga,
-                  ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_wizard_castle'),
-                    tooltip: 'Debug: jump to the open castle and the spell cards',
-                    icon: const Icon(Icons.castle, color: HexColors.silverDark),
-                    onPressed: _debugJumpToWizardCastle,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_wizard_lab'),
                     tooltip: 'Debug: jump to the Wizard laboratory',
-                    icon: const Icon(Icons.science,
-                        color: HexColors.silverDark),
+                    icon:
+                        const Icon(Icons.science, color: HexColors.silverDark),
                     onPressed: _debugJumpToWizardLab,
                   ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_lab_gathering'),
-                    tooltip: 'Lab: gathering',
-                    icon: const Icon(Icons.biotech, color: HexColors.silverDark),
-                    onPressed: _debugJumpToLabGathering,
-                  ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_brew'),
-                    tooltip: 'Crossroads: brew (both parts in the satchel)',
-                    icon: const Icon(Icons.local_fire_department,
-                        color: HexColors.silverDark),
-                    onPressed: _debugJumpToBrew,
-                  ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_give'),
-                    tooltip: 'Vodyanoy: give',
-                    icon: const Icon(Icons.water_drop,
-                        color: HexColors.silverDark),
-                    onPressed: _debugJumpToGive,
-                  ),
-                  IconButton(
-                    key: const ValueKey('debug_jump_final_book'),
-                    tooltip: 'Final book',
-                    icon: const Icon(Icons.menu_book,
-                        color: HexColors.silverDark),
-                    onPressed: _debugJumpToFinalBook,
-                  ),
+                  if (TitleScreen.allDebugJumps) ...[
+                    IconButton(
+                      key: const ValueKey('debug_jump_yaga_road'),
+                      tooltip: 'Debug: jump to the Yaga road ropes',
+                      icon:
+                          const Icon(Icons.forest, color: HexColors.silverDark),
+                      onPressed: _debugJumpToYagaRoad,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_wizard_road'),
+                      tooltip: 'Debug: jump to the Wizard road gates',
+                      icon: const Icon(Icons.auto_awesome,
+                          color: HexColors.silverDark),
+                      onPressed: _debugJumpToWizardRoad,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_wizard_yaga'),
+                      tooltip: 'Debug: jump to Baba Yaga\'s hit',
+                      icon: const Icon(Icons.soup_kitchen,
+                          color: HexColors.silverDark),
+                      onPressed: _debugJumpToWizardYaga,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_wizard_castle'),
+                      tooltip:
+                          'Debug: jump to the open castle and the spell cards',
+                      icon:
+                          const Icon(Icons.castle, color: HexColors.silverDark),
+                      onPressed: _debugJumpToWizardCastle,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_lab_gathering'),
+                      tooltip: 'Lab: gathering',
+                      icon: const Icon(Icons.biotech,
+                          color: HexColors.silverDark),
+                      onPressed: _debugJumpToLabGathering,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_brew'),
+                      tooltip: 'Crossroads: brew (both parts in the satchel)',
+                      icon: const Icon(Icons.local_fire_department,
+                          color: HexColors.silverDark),
+                      onPressed: _debugJumpToBrew,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_give'),
+                      tooltip: 'Vodyanoy: give',
+                      icon: const Icon(Icons.water_drop,
+                          color: HexColors.silverDark),
+                      onPressed: _debugJumpToGive,
+                    ),
+                    IconButton(
+                      key: const ValueKey('debug_jump_final_book'),
+                      tooltip: 'Final book',
+                      icon: const Icon(Icons.menu_book,
+                          color: HexColors.silverDark),
+                      onPressed: _debugJumpToFinalBook,
+                    ),
+                  ],
                 ],
               ),
             ),

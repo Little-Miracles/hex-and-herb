@@ -99,14 +99,14 @@ void main() {
     await tester.pump();
     expect(_viewX(tester), lessThan(centre));
 
-    await tester.dragFrom(const Offset(20, 400), const Offset(360, 0));
-    await tester.dragFrom(const Offset(20, 400), const Offset(360, 0));
+    await tester.dragFrom(const Offset(70, 400), const Offset(360, 0));
+    await tester.dragFrom(const Offset(70, 400), const Offset(360, 0));
     await tester.pump();
     expect(_viewX(tester), -1.0);
 
     // Drag left until the right edge; it stops there.
     for (var i = 0; i < 6; i++) {
-      await tester.dragFrom(const Offset(380, 400), const Offset(-360, 0));
+      await tester.dragFrom(const Offset(320, 400), const Offset(-360, 0));
     }
     await tester.pump();
     expect(_viewX(tester), 1.0);

@@ -54,16 +54,22 @@ Future<_Lab> _pump(WidgetTester tester, {bool atTelescope = false}) async {
   final cfg = _cfg();
   final game = LabGame(cfg, MemoryKitchenLedger(), RecipeStore.forTesting());
   if (atTelescope) {
-    game.restore({'found': cfg.required, 'penalised': <String>[], 'vial': false});
+    game.restore(
+        {'found': cfg.required, 'penalised': <String>[], 'vial': false});
   }
   final satchel = ArtifactsState.fromItems([
     ArtifactItem(
-        id: 'magician_part', label: 'p', image: 'p', collected: false, gather: false),
+        id: 'magician_part',
+        label: 'p',
+        image: 'p',
+        collected: false,
+        gather: false),
   ]);
   final journal = _journal();
   final progress = FinaleProgress.forTesting();
   await tester.pumpWidget(wizardApp(
     WizardLabScreen(
+      lensClean: true,
       config: rig.cfg,
       random: Random(1),
       labConfig: cfg,
@@ -114,18 +120,19 @@ double _vialFill(WidgetTester tester) {
   return (tester.widget<CustomPaint>(f).painter! as VialFillPainter).fill;
 }
 
-TelescopeRingsPainter _rings(WidgetTester tester) => tester
-    .widget<CustomPaint>(find.byKey(TelescopeView.ringsKey))
-    .painter! as TelescopeRingsPainter;
+TelescopeRingsPainter _rings(WidgetTester tester) =>
+    tester.widget<CustomPaint>(find.byKey(TelescopeView.ringsKey)).painter!
+        as TelescopeRingsPainter;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the telescope glows only after the table; an early tap is ignored',
+  testWidgets(
+      'the telescope glows only after the table; an early tap is ignored',
       (tester) async {
     final lab = await _pump(tester);
-    await tapThroughUntil(tester,
-        () => find.byKey(LabSpots.layerKey).evaluate().isNotEmpty);
+    await tapThroughUntil(
+        tester, () => find.byKey(LabSpots.layerKey).evaluate().isNotEmpty);
     await _clearBubbles(tester);
     // While the table is open: no glow, and a tap on the telescope opens
     // nothing.
@@ -220,10 +227,15 @@ void main() {
     final cfg = _cfg();
     final satchel = ArtifactsState.fromItems([
       ArtifactItem(
-          id: 'magician_part', label: 'p', image: 'p', collected: true, gather: false),
+          id: 'magician_part',
+          label: 'p',
+          image: 'p',
+          collected: true,
+          gather: false),
     ]);
     await tester.pumpWidget(wizardApp(
       WizardLabScreen(
+        lensClean: true,
         config: rig.cfg,
         random: Random(1),
         labConfig: cfg,
@@ -241,8 +253,8 @@ void main() {
     final fill = tester
         .widget<CustomPaint>(find.descendant(
             of: find.byKey(const Key('lab_vial')),
-            matching: find.byWidgetPredicate((w) =>
-                w is CustomPaint && w.painter is VialFillPainter)))
+            matching: find.byWidgetPredicate(
+                (w) => w is CustomPaint && w.painter is VialFillPainter)))
         .painter! as VialFillPainter;
     expect(fill.fill, 1);
     expect(_glow(), findsNothing);

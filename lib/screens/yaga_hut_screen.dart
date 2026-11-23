@@ -160,6 +160,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   bool _started = false;
   bool _hintOn = false;
   Timer? _hintTimer;
+  Timer? _arrowHold; // an arrow is held: the camera keeps going
   Size _lastSize = const Size(1280, 800);
 
   int _serial = 0;
@@ -834,6 +835,7 @@ class _YagaHutScreenState extends State<YagaHutScreen>
   @override
   void dispose() {
     _hintTimer?.cancel();
+    _arrowHold?.cancel();
     _entranceTimer?.cancel();
     _walk.dispose();
     _flash.dispose();
@@ -898,6 +900,79 @@ class _YagaHutScreenState extends State<YagaHutScreen>
     _glide.stop();
     _hintTimer?.cancel();
     if (_hintOn) setState(() => _hintOn = false);
+  }
+
+  /// One step of an arrow: the view glides 45% of the screen that way.
+  void _arrowStep(int dir) {
+    final size = _lastSize;
+    final range = _rangeFor(size);
+    if (range <= _minRange || _entranceOn) return;
+    _dragStart(DragStartDetails());
+    final from = _pos.value;
+    final to = (from + dir * 0.45 * size.width / range).clamp(0.0, 1.0);
+    _mortarGlide?.dispose();
+    final c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 450));
+    final curve = CurvedAnimation(parent: c, curve: Curves.easeInOut);
+    c.addListener(() => _pos.value = from + (to - from) * curve.value);
+    _mortarGlide = c;
+    c.forward();
+  }
+
+  /// Holding an arrow keeps the view moving.
+  void _arrowDown(int dir) {
+    _arrowStep(dir);
+    _arrowHold?.cancel();
+    _arrowHold = Timer.periodic(
+        const Duration(milliseconds: 420), (_) => _arrowStep(dir));
+  }
+
+  void _arrowUp() {
+    _arrowHold?.cancel();
+    _arrowHold = null;
+  }
+
+  /// The golden arrows at the screen edges, only where there is more room
+  /// (same as in the Wizard's lab).
+  Widget _panArrows(Size size) {
+    return ValueListenableBuilder<double>(
+      valueListenable: _pos,
+      builder: (_, pos, __) {
+        if (_rangeFor(size) <= _minRange) return const SizedBox.shrink();
+        Widget arrow(int dir, IconData icon) => Positioned(
+              key: Key(dir < 0 ? 'hut_arrow_left' : 'hut_arrow_right'),
+              left: dir < 0 ? 4 : null,
+              right: dir > 0 ? 4 : null,
+              top: size.height * 0.5 - 32,
+              width: 52,
+              height: 64,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _arrowDown(dir),
+                onPointerUp: (_) => _arrowUp(),
+                onPointerCancel: (_) => _arrowUp(),
+                child: AnimatedBuilder(
+                  animation: _pulseClock,
+                  builder: (_, child) => Transform.translate(
+                      offset: Offset(
+                          dir * 4 * math.sin(_pulseClock.value * math.pi * 2),
+                          0),
+                      child: child),
+                  child: Icon(icon,
+                      size: 52,
+                      color: HexColors.goldenGlow,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 10)
+                      ]),
+                ),
+              ),
+            );
+        return Stack(children: [
+          if (pos > 0.01) arrow(-1, Icons.chevron_left_rounded),
+          if (pos < 0.99) arrow(1, Icons.chevron_right_rounded),
+        ]);
+      },
+    );
   }
 
   void _dragUpdate(DragUpdateDetails d, double range) {
@@ -1372,6 +1447,14 @@ class _YagaHutScreenState extends State<YagaHutScreen>
               _flowBegun &&
               _ent != _Entrance.waiting)
             _guideFigure(size, kc, steps),
+          // The arrows show while the player looks around on their own.
+          if (cfg != null &&
+              _started &&
+              !_entranceOn &&
+              !_handsOn &&
+              !_askExit &&
+              !(kitchenOn && (steps.mortarOpen || _pouchStage != 0)))
+            Positioned.fill(child: _panArrows(size)),
           if (kitchenOn && _handsOn)
             ApprenticeHands(
                 slide: _handsSlide,

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hex_and_herb/widgets/play/task_note.dart';
 import 'package:hex_and_herb/data/finale_config.dart';
 import 'package:hex_and_herb/game/artifacts_state.dart';
 import 'package:hex_and_herb/game/finale/finale_progress.dart';
@@ -16,7 +17,6 @@ import 'package:hex_and_herb/game/recipe_store.dart';
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/widgets/finale/lab_geometry.dart';
-import 'package:hex_and_herb/widgets/play/goal_line_bar.dart';
 import 'package:hex_and_herb/widgets/play/item_strip.dart';
 import 'package:hex_and_herb/widgets/play/lab_spots.dart';
 import 'package:hex_and_herb/widgets/play/table_panel.dart';
@@ -59,6 +59,7 @@ Future<_Lab> _pump(WidgetTester tester,
   game.restore(p.lab);
   await tester.pumpWidget(wizardApp(
     WizardLabScreen(
+      lensClean: true,
       config: rig.cfg,
       random: Random(1),
       labConfig: cfg,
@@ -85,9 +86,9 @@ List<String> _bubbleTexts(WidgetTester tester) =>
     bubbleEntries(tester).map((e) => e.text).toList();
 
 String? _goal(WidgetTester tester) {
-  final f = find.byType(GoalLineBar);
+  final f = find.byType(TaskNote);
   if (f.evaluate().isEmpty) return null;
-  return tester.widget<GoalLineBar>(f).stepText;
+  return tester.widget<TaskNote>(f).body;
 }
 
 Future<void> _tapItem(WidgetTester tester, String id) async {
@@ -203,7 +204,8 @@ void main() {
     expect(_goal(tester), lab.cfg.text('goal_table'));
     expect(_strip(tester).foundCount, 1);
     await pumpFor(tester, 3000, step: 100);
-    expect(_bubbleTexts(tester), isNot(contains(lab.rig.cfg.texts['lab_wizard'])));
+    expect(
+        _bubbleTexts(tester), isNot(contains(lab.rig.cfg.texts['lab_wizard'])));
     expect(_bubbleTexts(tester), isNot(contains(lab.cfg.text('table_ask'))));
     await leaveWizard(tester);
   });
@@ -233,6 +235,7 @@ void main() {
       navKey.currentState!
           .push<Object?>(MaterialPageRoute<Object?>(
               builder: (_) => WizardLabScreen(
+                    lensClean: true,
                     config: rig.cfg,
                     random: Random(2),
                     labConfig: cfg,
@@ -246,8 +249,7 @@ void main() {
       await tapThroughUntil(tester,
           () => find.byKey(const Key('lab_door_zone')).evaluate().isNotEmpty);
       // The table line may stand over the door: let it end first.
-      await tapThroughUntil(tester,
-          () => _table().evaluate().isNotEmpty);
+      await tapThroughUntil(tester, () => _table().evaluate().isNotEmpty);
       await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
       await tester.pump(const Duration(milliseconds: 100));
       final door = find.byKey(const Key('lab_door_zone'));

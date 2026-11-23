@@ -42,7 +42,11 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_host(
       const SlotArt(
-          slot: 'vial', width: 40, height: 80, fallback: _drawing, config: _cfg),
+          slot: 'vial',
+          width: 40,
+          height: 80,
+          fallback: _drawing,
+          config: _cfg),
       {'assets/images/finale/vial.webp'},
     ));
     await tester.pump();
@@ -59,14 +63,19 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_host(
       const SlotArt(
-          slot: 'vial', width: 40, height: 80, fallback: _drawing, config: _cfg),
+          slot: 'vial',
+          width: 40,
+          height: 80,
+          fallback: _drawing,
+          config: _cfg),
       <String>{},
     ));
     await tester.pump();
     await tester.pump();
     expect(find.byType(Image), findsNothing);
     expect(find.byKey(const Key('drawing')), findsOneWidget);
-    expect(tester.getSize(find.byKey(const Key('drawing'))), const Size(40, 80));
+    expect(
+        tester.getSize(find.byKey(const Key('drawing'))), const Size(40, 80));
     expect(tester.takeException(), isNull);
   });
 
@@ -150,8 +159,8 @@ void main() {
   });
 
   test('the shared slot file has paths for all slots', () {
-    final cfg = SlotConfig.fromJson(jsonDecode(
-        File('assets/data/finale_slots.json').readAsStringSync()));
+    final cfg = SlotConfig.fromJson(
+        jsonDecode(File('assets/data/finale_slots.json').readAsStringSync()));
     expect(cfg.pathOf('vial'), 'assets/images/finale/vial.webp');
   });
 }

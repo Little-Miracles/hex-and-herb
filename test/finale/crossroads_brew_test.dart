@@ -31,17 +31,16 @@ import '../helpers/wizard_rig.dart';
 
 const Size _laptop = Size(1280, 800);
 
-Map<String, dynamic> _json(String path) => Map<String, dynamic>.from(
-    jsonDecode(File(path).readAsStringSync()) as Map);
+Map<String, dynamic> _json(String path) =>
+    Map<String, dynamic>.from(jsonDecode(File(path).readAsStringSync()) as Map);
 
 BrewConfig _brewCfg() => BrewConfig.fromJson(Map<String, dynamic>.from(
     _json('assets/data/finale_brew.json')['vodyanoy'] as Map));
 
 QuestDef _quest() => QuestDef.fromJson(
     'vodyanoy',
-    Map<String, dynamic>.from(
-        (_json('assets/data/finale_quest.json')['quests'] as Map)['vodyanoy']
-            as Map));
+    Map<String, dynamic>.from((_json('assets/data/finale_quest.json')['quests']
+        as Map)['vodyanoy'] as Map));
 
 ArtifactsState _satchel(List<String> carried) {
   ArtifactItem item(String id) => ArtifactItem(
@@ -100,14 +99,15 @@ Future<_World> _world(WidgetTester tester,
     FinalePhase phase = FinalePhase.none,
     Size size = _laptop}) async {
   final rig = await makeWizardRig(tester, size);
-  final scene = (await tester.runAsync(
-      () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+  final scene = (await tester
+      .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
   final progress = FinaleProgress.forTesting()..advance(phase);
   return _World(
       rig, scene, _brewCfg(), _journal(), _satchel(carried), progress);
 }
 
-Future<void> _pump(WidgetTester tester, _World w, {RouteFactory? routes}) async {
+Future<void> _pump(WidgetTester tester, _World w,
+    {RouteFactory? routes}) async {
   await tester.pumpWidget(w.app(routes: routes));
   await pumpFor(tester, 500);
 }
@@ -125,7 +125,6 @@ Future<void> _dismissBubbles(WidgetTester tester) =>
     tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
 
 Finder _card(String id) => find.byKey(BrewLayer.cardKey(id));
-
 
 /// A widget test whose body ignores the failed font downloads of the test
 /// environment (the goal line and the bubbles use web fonts).
@@ -152,14 +151,13 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testQ("the part only: the herbs are still at Baba Yaga's",
-        (tester) async {
+    testQ("the part only: the herbs are still at Baba Yaga's", (tester) async {
       final w = await _world(tester, carried: ['magician_part']);
       await _pump(tester, w);
       final b = await _nextBubble(tester);
       expect(b.speaker, 'keeper_road');
-      expect(b.text,
-          "Starlight, yes — but the herbs are still at Baba Yaga's.");
+      expect(
+          b.text, "Starlight, yes — but the herbs are still at Baba Yaga's.");
       await _dismissBubbles(tester);
       expect(find.byKey(BrewLayer.cauldronKey), findsNothing);
       await leaveWizard(tester);
@@ -179,8 +177,7 @@ void main() {
   group('the lab return', () {
     // The wizard road replaces itself with the laboratory, as the app does;
     // the laboratory takes what it gives and pops its exit later.
-    RouteFactory routes(_World w, LabExit exit, List<String> collect) =>
-        (s) {
+    RouteFactory routes(_World w, LabExit exit, List<String> collect) => (s) {
           if (s.name == Routes.wizard) {
             return MaterialPageRoute<Object?>(
               settings: s,
@@ -221,8 +218,8 @@ void main() {
           skipOffstage: false);
       await pumpFor(tester, 4000);
       await tester.tapAt(tester.getCenter(sign.first));
-      await pumpUntil(
-          tester, () => find.byKey(const Key('road')).evaluate().isNotEmpty, 8000);
+      await pumpUntil(tester,
+          () => find.byKey(const Key('road')).evaluate().isNotEmpty, 8000);
       await tester.tap(find.byKey(const Key('road')));
       await pumpFor(tester, 800);
       expect(find.byKey(const Key('lab')), findsOneWidget);
@@ -299,8 +296,8 @@ void main() {
       expect(find.byKey(BrewLayer.gaugeKey), findsNothing);
       // Never two voices at once: one bubble at a time, in strict order.
       expect(bubbleEntries(tester), hasLength(1));
-      await tapThroughUntil(
-          tester, () => bubbleEntries(tester).any((b) => b.speaker == 'dragon_road'));
+      await tapThroughUntil(tester,
+          () => bubbleEntries(tester).any((b) => b.speaker == 'dragon_road'));
       expect(bubbleEntries(tester), hasLength(1));
       expect(bubbleEntries(tester).single.text,
           'And the warm water is mine. Warm, not boiling — this is a morning drink, not a soup!');
@@ -316,7 +313,8 @@ void main() {
           carried: ['herbal_base', 'magician_part'],
           phase: FinalePhase.brewStarted);
       await _pump(tester, w);
-      await pumpUntil(tester, () => find.byKey(BrewLayer.cauldronKey).evaluate().isNotEmpty, 8000);
+      await pumpUntil(tester,
+          () => find.byKey(BrewLayer.cauldronKey).evaluate().isNotEmpty, 8000);
       await pumpFor(tester, 1500);
       expect(find.byKey(BrewLayer.cauldronKey), findsOneWidget);
       expect(bubbleEntries(tester), isEmpty);
@@ -368,9 +366,11 @@ void main() {
         for (final key in [BrewLayer.cauldronKey, BrewLayer.gaugeKey]) {
           final r = tester.getRect(find.byKey(key));
           expect(r.left, greaterThanOrEqualTo(-0.5), reason: '$key $size');
-          expect(r.right, lessThanOrEqualTo(size.width + 0.5), reason: '$key $size');
+          expect(r.right, lessThanOrEqualTo(size.width + 0.5),
+              reason: '$key $size');
           expect(r.top, greaterThanOrEqualTo(-0.5), reason: '$key $size');
-          expect(r.bottom, lessThanOrEqualTo(size.height + 0.5), reason: '$key $size');
+          expect(r.bottom, lessThanOrEqualTo(size.height + 0.5),
+              reason: '$key $size');
         }
         await leaveWizard(tester);
       }
@@ -402,7 +402,8 @@ void main() {
     Future<void> stirOnce(WidgetTester tester, {double degrees = 370}) async {
       final c = cauldron(tester);
       Offset at(double d) =>
-          c + Offset(math.cos(d * math.pi / 180), math.sin(d * math.pi / 180)) * 60;
+          c +
+          Offset(math.cos(d * math.pi / 180), math.sin(d * math.pi / 180)) * 60;
       final g = await tester.startGesture(at(0));
       for (var d = 10.0; d <= degrees; d += 10) {
         await g.moveTo(at(d));
@@ -498,7 +499,8 @@ void main() {
       expect(_card('magician_part'), findsNothing);
       final b = await _nextBubble(tester);
       expect(b.speaker, 'keeper_road');
-      expect(b.text, 'By root, warm breath and starlight — the elixir is ready.');
+      expect(
+          b.text, 'By root, warm breath and starlight — the elixir is ready.');
       await leaveWizard(tester);
     });
   });

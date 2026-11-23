@@ -9,6 +9,8 @@ import 'package:hex_and_herb/screens/title_screen.dart';
 import 'package:hex_and_herb/screens/yaga_road_screen.dart' show YagaRoadArgs;
 
 void main() {
+  // The full debug row (only three jumps show by default, 23 Nov).
+  TitleScreen.allDebugJumps = true;
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('debug_jump_yaga_road opens Routes.yaga with startAtRopes',
