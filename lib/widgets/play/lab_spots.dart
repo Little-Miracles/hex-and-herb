@@ -53,6 +53,9 @@ class LabSpots extends StatelessWidget {
       Alignment alignment, Size picture) {
     final r =
         labRectOnScreen(screen, imageAspect, alignment, item.spot, picture);
+    // A thing with its own picture fills its spot exactly (24 Nov): in a
+    // bowl or a row a bigger box would cover its neighbours.
+    if (item.image.isNotEmpty) return r;
     final side = math.max(kMinHit, math.min(r.width, r.height));
     return Rect.fromLTWH(r.center.dx - side / 2, r.bottom - side, side, side);
   }
@@ -63,11 +66,29 @@ class LabSpots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Stack(key: layerKey, fit: StackFit.expand, children: [
-      for (final item in lab.items)
+      ..._props(''),
+      for (final item in lab.items) ...[
         if (item.spot != Rect.zero && !_gone(item))
           _spot(item, boxOf(item, screen, imageAspect, alignment, lab.picture)),
+        ..._props(item.id),
+      ],
     ]);
   }
+
+  /// The pictures drawn right after [after] (they take no taps).
+  List<Widget> _props(String after) => [
+        for (final p in lab.props)
+          if (p.after == after && p.spot != Rect.zero)
+            Positioned.fromRect(
+              rect: labRectOnScreen(
+                  screen, imageAspect, alignment, p.spot, lab.picture),
+              child: IgnorePointer(
+                child: Image.asset(p.image,
+                    fit: BoxFit.fill,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              ),
+            ),
+      ];
 
   Widget _spot(LabItemDef item, Rect box) {
     return Positioned.fromRect(

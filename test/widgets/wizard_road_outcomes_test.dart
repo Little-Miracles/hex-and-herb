@@ -24,7 +24,7 @@ const Size _laptop = Size(1280, 800);
 
 const List<String> _crossroadsLines = [
   'The stars winked at you and threw you out! Try again.',
-  "Wrong gate, little one! The Wizard's tower plays tricks.",
+  "Wrong gate, traveller! The Wizard's tower plays tricks.",
   'Back so soon? The comets are still laughing!',
 ];
 const List<String> _yagaLines = [

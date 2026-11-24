@@ -184,7 +184,7 @@
   "helperLines": {
     "wrongGate": [
       "The stars winked at you and threw you out! Try again.",
-      "Wrong gate, little one! The Wizard's tower plays tricks.",
+      "Wrong gate, traveller! The Wizard's tower plays tricks.",
       "Back so soon? The comets are still laughing!"
     ],
     "yagaKick": [
@@ -225,7 +225,7 @@
     "exit_stay": "Stay",
     "hold_hint": "Hold until 100%!",
     "drag_hint": "‹ drag to look around ›",
-    "lab_wizard": "Welcome to my laboratory, little apprentice! Mind the potions.",
+    "lab_wizard": "Welcome to my laboratory, apprentice! Mind the potions.",
     "lab_apprentice": "Wow… stars, potions, and a skeleton reading a book!",
     "kick_baba": "Who let you in?! This is my hut, not the Wizard's tower! Out you go!",
     "bonk": "BAM!"

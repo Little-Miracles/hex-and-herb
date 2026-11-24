@@ -22,7 +22,7 @@
     "rules_2": "Tonight guests will come to this crossroads, each with a trouble of their own.",
     "rules_3": "Every remedy needs two parts: a herbal base and an essence.",
     "rules_4": "Herbs, roots and aloe — Baba Yaga keeps them in her hut. Take the right path.",
-    "rules_5": "Oils, juices and starlight drops — the Magician guards them in his tower. The left path is his.",
+    "rules_5": "Oils, juices and starlight — the Magician guards them in his tower. The left path is his.",
     "rules_6": "Bring both parts back here, and we'll mix the potion together on this stump.",
     "rules_7": "Every guest you heal gives your book a new recipe page. But hurry — the book must be full before dawn!",
     "rules_8": "Right to Baba Yaga, left to the Magician… I'll remember!",
@@ -33,7 +33,35 @@
     "keeper_book_remembers": "Your book will remember it. From Baba Yaga: aloe, ginger, turmeric, thyme, marjoram and rosemary.",
     "dragon_magician_part": "From the Magician: lemon, flaxseed oil and honey. And the warm water — leave that to me!",
     "vodyanoy_hurry": "Please hurry… brrr…",
-    "player_where_first": "Hm… I can see the recipe. Where shall I go first?"
+    "player_where_first": "Hm… I can see the recipe. Where shall I go first?",
+    "revisit_wizard": "Whoa, apprentice! You have already been to the Wizard — your path is the other way.",
+    "revisit_yaga": "Lost your way, friend? Baba Yaga has already helped you. Try the other path.",
+    "revisit_all": "Friend, you already have everything! Go back there and you will lose your points and your tinctures — and the book will never be made. Stay here."
+  },
+  "revisit": {
+    "fps": 6,
+    "shake_ms": 450,
+    "sounds": {
+      "one": "assets/audio/drop_ripple.mp3",
+      "all": "assets/audio/chop.mp3"
+    },
+    "keepers": {
+      "path_wizard": {
+        "who": "dragon",
+        "dir": "assets/images/crossroads",
+        "prefix": "dragon_scold",
+        "count": 34,
+        "line": "revisit_wizard"
+      },
+      "path_yaga": {
+        "who": "keeper",
+        "dir": "assets/images/crossroads",
+        "prefix": "leshy_laugh",
+        "count": 34,
+        "line": "revisit_yaga"
+      }
+    },
+    "line_all": "revisit_all"
   },
   "pauses_ms": {
     "after_ripples": 1000,

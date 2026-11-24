@@ -26,69 +26,46 @@
   },
   "items": [
     {
-      "id": "lemon",
-      "name": "Lemon",
-      "correct": true,
+      "id": "grapes",
+      "name": "Grapes",
+      "correct": false,
       "draw": "picture",
+      "image": "assets/images/finale/lab_grapes.webp",
+      "line_key": "wrong_grapes",
       "spot": [
-        560,
-        417,
-        600,
-        459
+        613,
+        380,
+        645,
+        412
       ],
       "group": "fruit"
     },
     {
-      "id": "flaxseed_oil",
-      "name": "Flaxseed oil",
-      "correct": true,
-      "draw": "flaxseed_oil_bottle",
-      "spot": [
-        1606,
-        186,
-        1644,
-        244
-      ],
-      "group": "oil"
-    },
-    {
-      "id": "honey",
-      "name": "Honey",
-      "correct": true,
-      "draw": "picture",
-      "spot": [
-        100,
-        508,
-        142,
-        550
-      ],
-      "group": "honey"
-    },
-    {
-      "id": "olive_oil",
-      "name": "Olive oil",
+      "id": "pear",
+      "name": "Pear",
       "correct": false,
       "draw": "picture",
-      "line_key": "wrong_olive_oil",
+      "image": "assets/images/finale/lab_pear.webp",
+      "line_key": "wrong_pear",
       "spot": [
-        1650,
-        186,
-        1688,
-        244
+        688,
+        374,
+        712,
+        410
       ],
-      "group": "oil"
+      "group": "fruit"
     },
     {
-      "id": "lime",
-      "name": "Lime",
-      "correct": false,
+      "id": "lemon",
+      "name": "Lemon",
+      "correct": true,
       "draw": "picture",
-      "line_key": "wrong_lime",
+      "image": "assets/images/finale/lab_lemon.webp",
       "spot": [
-        604,
-        417,
-        644,
-        459
+        652,
+        386,
+        684,
+        414
       ],
       "group": "fruit"
     },
@@ -97,12 +74,73 @@
       "name": "Orange",
       "correct": false,
       "draw": "picture",
+      "image": "assets/images/finale/lab_orange.webp",
       "line_key": "wrong_orange",
       "spot": [
-        648,
-        417,
-        688,
-        459
+        626,
+        386,
+        660,
+        419
+      ],
+      "group": "fruit"
+    },
+    {
+      "id": "mandarin",
+      "name": "Mandarin",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_mandarin.webp",
+      "line_key": "wrong_mandarin",
+      "spot": [
+        676,
+        397,
+        706,
+        422
+      ],
+      "group": "fruit"
+    },
+    {
+      "id": "banana",
+      "name": "Bananas",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_banana.webp",
+      "line_key": "wrong_banana",
+      "spot": [
+        560,
+        414,
+        604,
+        455
+      ],
+      "group": "fruit"
+    },
+    {
+      "id": "apple",
+      "name": "Apple",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_apple.webp",
+      "line_key": "wrong_apple",
+      "spot": [
+        720,
+        419,
+        750,
+        452
+      ],
+      "group": "fruit"
+    },
+    {
+      "id": "lime",
+      "name": "Lime",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_lime.webp",
+      "line_key": "wrong_lime",
+      "spot": [
+        750,
+        429,
+        778,
+        454
       ],
       "group": "fruit"
     },
@@ -110,13 +148,74 @@
       "id": "maple_syrup",
       "name": "Maple syrup",
       "correct": false,
-      "draw": "maple_syrup_jar",
+      "draw": "picture",
+      "image": "assets/images/finale/lab_maple_syrup.webp",
       "line_key": "wrong_maple_syrup",
       "spot": [
-        192,
-        494,
-        234,
-        536
+        68,
+        503,
+        90,
+        543
+      ],
+      "group": "honey"
+    },
+    {
+      "id": "honey_skull",
+      "name": "Honey?",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_honey_skull.webp",
+      "trap": true,
+      "penalty": 3,
+      "spot": [
+        95,
+        502,
+        121,
+        538
+      ],
+      "group": "honey"
+    },
+    {
+      "id": "jam",
+      "name": "Cherry jam",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_jam.webp",
+      "line_key": "wrong_jam",
+      "spot": [
+        126,
+        496,
+        157,
+        532
+      ],
+      "group": "honey"
+    },
+    {
+      "id": "honey",
+      "name": "Honey",
+      "correct": true,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_honey.webp",
+      "spot": [
+        162,
+        490,
+        193,
+        526
+      ],
+      "group": "honey"
+    },
+    {
+      "id": "pollen",
+      "name": "Pollen",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_pollen.webp",
+      "line_key": "wrong_pollen",
+      "spot": [
+        198,
+        484,
+        226,
+        520
       ],
       "group": "honey"
     },
@@ -124,16 +223,181 @@
       "id": "honey_twin",
       "name": "Honey?",
       "correct": false,
-      "draw": "honey_twin",
+      "draw": "picture",
+      "image": "assets/images/finale/lab_honey_twin.webp",
       "trap": true,
       "penalty": 3,
       "spot": [
-        146,
-        501,
-        188,
-        543
+        231,
+        478,
+        262,
+        514
       ],
       "group": "honey"
+    },
+    {
+      "id": "maple_syrup_2",
+      "name": "Maple syrup",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_maple_syrup_2.webp",
+      "line_key": "wrong_maple_syrup",
+      "spot": [
+        267,
+        469,
+        284,
+        509
+      ],
+      "group": "honey"
+    },
+    {
+      "id": "potion_purple",
+      "name": "Purple potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_purple.webp",
+      "line_key": "wrong_potion_purple",
+      "spot": [
+        1380,
+        221,
+        1407,
+        265
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "olive_oil",
+      "name": "Olive oil",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_olive_oil.webp",
+      "line_key": "wrong_olive_oil",
+      "spot": [
+        1410,
+        217,
+        1431,
+        261
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_pink",
+      "name": "Pink potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_pink.webp",
+      "line_key": "wrong_potion_pink",
+      "spot": [
+        1434,
+        214,
+        1461,
+        258
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_green",
+      "name": "Green potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_green.webp",
+      "line_key": "wrong_potion_green",
+      "spot": [
+        1461,
+        211,
+        1488,
+        255
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_brown",
+      "name": "Brown potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_brown.webp",
+      "line_key": "wrong_potion_brown",
+      "spot": [
+        1491,
+        207,
+        1512,
+        251
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_teal",
+      "name": "Teal potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_teal.webp",
+      "line_key": "wrong_potion_teal",
+      "spot": [
+        1518,
+        204,
+        1539,
+        248
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_blue",
+      "name": "Blue potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_blue.webp",
+      "line_key": "wrong_potion_blue",
+      "spot": [
+        1542,
+        201,
+        1569,
+        245
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_red",
+      "name": "Red potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_red.webp",
+      "line_key": "wrong_potion_red",
+      "spot": [
+        1601,
+        194,
+        1622,
+        238
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "flaxseed_oil",
+      "name": "Flaxseed oil",
+      "correct": true,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_flaxseed_oil.webp",
+      "spot": [
+        1625,
+        190,
+        1652,
+        234
+      ],
+      "group": "oil"
+    },
+    {
+      "id": "potion_sky",
+      "name": "Sky-blue potion",
+      "correct": false,
+      "draw": "picture",
+      "image": "assets/images/finale/lab_potion_sky.webp",
+      "line_key": "wrong_potion_sky",
+      "spot": [
+        1656,
+        188,
+        1675,
+        232
+      ],
+      "group": "oil"
     }
   ],
   "telescope": {
@@ -239,23 +503,23 @@
     "telescopeX": 0.28
   },
   "texts": {
-    "table_ask": "But starlight is not for sale! Tonight Jupiter meets the Moon — once in a hundred years — and my telescope lens is all foggy.",
+    "table_ask": "Thank you, apprentice! Tonight Jupiter meets the Moon — once in a hundred years — but my telescope lens is covered in star dust. Wipe it clean, then turn the rings and catch the starlight for your vial.",
     "table_counter": "{n}/3",
     "goal_table": "Find the real lemon, flaxseed oil and honey. Each one hides among look-alikes!",
-    "goal_telescope": "Tap the telescope: polish its lens, then turn the rings to catch the starlight.",
+    "goal_telescope": "Tap the telescope: first wipe the dusty lens, then turn the rings to catch the starlight.",
     "idle_table": "Did time freeze, or are you counting dust motes in the moonbeam?",
     "idle_telescope": "Drag the rings round with your finger until the stars line up.",
     "idle_done": "The vial is full. The door is behind you — the Water Spirit is waiting.",
     "wrong_olive_oil": "Olive oil?! We are brewing starlight, apprentice, not tossing a salad!",
     "wrong_lime": "Too green, too cheeky! That's a lime — it belongs in a pirate's mug, not my cauldron!",
     "wrong_maple_syrup": "Maple syrup? Lovely on pancakes, a disaster for the planets!",
-    "starlight": "Starlight caught. Go — the Water Spirit is waiting.",
-    "vial_label": "Starlight vial",
-    "telescope_hint": "Slide each ring left or right until its blue gem stands under the gold notch.",
+    "starlight": "Starlight caught — well done, apprentice!",
+    "vial_label": "Vial of starlight",
+    "telescope_hint": "The lens is clean! Now slide each ring left or right until its blue gem stands under the gold notch.",
     "telescope_fast": "Quick eye!",
     "telescope_late": "The stars moved on. Again!",
     "task_title": "Task",
-    "table_ask_2": "Help me, and a drop of starlight is yours. A spoon of honey is mine, though — I cannot count orbits on an empty stomach!",
+    "table_ask_2": "The light of the stars cannot be bought — only earned. Help me tonight, and a spark of it will go into your elixir.",
     "idle_table_1": "Did time freeze, or are you counting dust motes in the moonbeam?",
     "idle_table_2": "Even my skeleton has turned three pages while you were thinking!",
     "idle_table_3": "The Water Spirit is turning into an ice cube down there — hurry up, apprentice!",
@@ -264,15 +528,15 @@
     "found_honey": "Real heather honey! You did not fall for the skull — I am impressed.",
     "lens_hint": "Draw circles on the lens to wipe off the star dust.",
     "lens_done": "Ah! Clear as a mountain lake. Now the rings!",
-    "stones_give": "My moonstone, labradorite and rock crystal — keep them in this pouch. The Dragon's key opens Baba Yaga's yarn ball, but only my stones show it the way. You will see at the crossroads.",
+    "stones_give": "All three are home: moonstone, labradorite and rock crystal. The pouch is yours — guard it well!",
     "stones_label": "The Wizard's three stones",
     "poke_1": "Achoo! Stardust gets everywhere in this tower.",
     "poke_2": "Careful, apprentice — this hat holds three spells and a sandwich.",
     "poke_3": "Shh! I am counting orbits. Where was I… seven? Seventeen?",
     "poke_4": "Poke me once more and you will count the stars till dawn!",
     "task_window_hint": "You can drag this note anywhere or fold it up.",
-    "stones_lost": "Wait — my three stones! Those pumpkins have stolen them again! Catch each stone when a pumpkin hops away with it.",
-    "goal_stones": "Catch each crystal before the pumpkin hops away with it!",
+    "stones_lost": "The vial is yours — but wait! Those pumpkins stole my three stones. At the crossroads they will show the Dragon's key the way to Baba Yaga's yarn ball. Without them the spell will not open. Help me get them back!",
+    "goal_stones": "Catch each stone before the pumpkin hops away with it!",
     "stone_caught_moonstone": "Caught: moonstone",
     "stone_caught_labradorite": "Caught: labradorite",
     "stone_caught_rock_crystal": "Caught: rock crystal",
@@ -282,12 +546,29 @@
     "apprentice_recipe": "The Morning Elixir for the Water Spirit! He is frozen stiff at the crossroads.",
     "yaga_done": "I can smell Baba Yaga's herbs on you — good, the earthly half is ready. Now the heavenly half.",
     "yaga_not": "Not been to Baba Yaga yet? No matter — we start with my half.",
+    "two_halves": "Every elixir has two halves that balance each other: the earthly one — herbs — and the heavenly one — light. Whichever half comes first, ours is right here. Let us begin!",
     "goal_book": "Open the book on the Wizard's desk and read what you need.",
     "book_title": "The Wizard's half",
     "book_body": "Lemon, flaxseed oil and honey. Each one hides among look-alikes — choose carefully!",
     "book_find": "Find them",
     "first_help": "This first time I show you where to look. After that — search yourself, apprentice!",
-    "wrong_orange": "An orange? Sweet and round — and completely wrong. Look again!"
+    "wrong_orange": "An orange? Round, yes. Sour, no. Look again!",
+    "idle_lens": "The telescope is waiting — tap it and wipe the star dust off the lens.",
+    "wrong_mandarin": "A mandarin is a winter treat, not a star ingredient!",
+    "wrong_apple": "An apple a day keeps the healer away — but not the Water Spirit's frost!",
+    "wrong_pear": "Yellow, I grant you. But a pear is no lemon, apprentice.",
+    "wrong_banana": "Bananas? Do I look like a monkey's wizard?",
+    "wrong_grapes": "Grapes are for wine, and wine is for after the work is done!",
+    "wrong_jam": "Cherry jam! Sweet, but red as a dragon's nose — not honey.",
+    "wrong_pollen": "Bee pollen — close, the bees would laugh! Find their honey.",
+    "wrong_potion_purple": "That one turns your ears purple for a week. Put it down!",
+    "wrong_potion_pink": "A love potion? Not tonight, apprentice!",
+    "wrong_potion_green": "Swamp brew! Smells like the Leshy's boots.",
+    "wrong_potion_brown": "That is my cough syrup. Brown, yes — oil, no.",
+    "wrong_potion_teal": "Mermaid tears. Precious — and not what the book says.",
+    "wrong_potion_blue": "Night ink for my star charts. Keep looking!",
+    "wrong_potion_red": "Dragon pepper tincture! One drop and you breathe fire.",
+    "wrong_potion_sky": "Rain water from the full moon. Pretty, but not oil."
   },
   "wizard_sooty": "assets/images/wizard_road/wizard_sooty.webp",
   "hint_after_ms": 30000,
@@ -308,8 +589,30 @@
     505
   ],
   "groups": {
-    "fruit": 0.37,
-    "honey": 0.09,
-    "oil": 0.95
-  }
+    "fruit": 0.39,
+    "honey": 0.1,
+    "oil": 0.9
+  },
+  "props": [
+    {
+      "image": "assets/images/finale/lab_bowl_back.webp",
+      "spot": [
+        600,
+        382,
+        720,
+        456
+      ],
+      "after": ""
+    },
+    {
+      "image": "assets/images/finale/lab_bowl_front.webp",
+      "spot": [
+        600,
+        382,
+        720,
+        456
+      ],
+      "after": "mandarin"
+    }
+  ]
 }

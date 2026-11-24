@@ -51,6 +51,8 @@ class LabGame extends ChangeNotifier {
       ledger.record('lab_got_${item.id}',
           text: '${cfg.foundPrefix}${item.name}', points: cfg.pointsRight);
       recipes.setTicked(recipeId, item.id, true);
+      // A right find wipes the soot off: he praises clean (24 Nov).
+      _sooty = false;
       notifyListeners();
       return GatherResult.right;
     }

@@ -50,7 +50,7 @@ class _Recorder extends NavigatorObserver {
 
 const _lines = [
   'Ha! The forest spun you round. Try again!',
-  'Wrong rope, little one! The spiders are laughing.',
+  'Wrong rope, traveller! The spiders are laughing.',
   'Back already? The hut won\'t come to you by itself!',
 ];
 

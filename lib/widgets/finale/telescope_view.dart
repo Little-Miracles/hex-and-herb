@@ -13,6 +13,7 @@ import '../top_bar.dart';
 import '../tr_text.dart';
 import 'slot_art.dart';
 import 'starlight_vial.dart';
+import 'view_task_card.dart';
 import 'telescope_painters.dart';
 
 /// The telescope close-up over the laboratory: a brass rim, the night sky
@@ -32,6 +33,7 @@ class TelescopeView extends StatefulWidget {
     this.degPerPx = 0.5,
     this.ringTapDeg = 30,
     this.hint = '',
+    this.taskTitle = 'Task',
     this.round,
     this.onWrongLine,
   });
@@ -49,6 +51,9 @@ class TelescopeView extends StatefulWidget {
   /// One line over the lens: what to do with the rings (19 Nov). Empty = no
   /// line.
   final String hint;
+
+  /// The title of the task card over the rings.
+  final String taskTitle;
 
   final TelescopeGame game;
 
@@ -76,15 +81,18 @@ class TelescopeView extends StatefulWidget {
   static ({Rect stage, double labelH}) layoutFor(Size box, double safeTop) {
     final top = safeTop + TopBar.barHeight + 4;
     const labelH = 34.0;
+    // The task card sits at the bottom, under the vial label (24 Nov).
+    const cardH = ViewTaskCard.height + 16;
     final side = math.max(
         120.0,
         [
           box.width * 0.9,
           box.height * 0.78,
-          box.height - top - labelH - 8,
+          box.height - top - labelH - cardH - 8,
         ].reduce(math.min));
     final left = (box.width - side) / 2;
-    final stageTop = top + math.max(0.0, (box.height - top - labelH - side) / 2);
+    final stageTop =
+        top + math.max(0.0, (box.height - top - labelH - cardH - side) / 2);
     return (stage: Rect.fromLTWH(left, stageTop, side, side), labelH: labelH);
   }
 
@@ -247,15 +255,13 @@ class _TelescopeViewState extends State<TelescopeView>
         if (widget.hint.isNotEmpty && !_revealing)
           Positioned(
             left: 12,
-            right: 64,
-            top: top,
+            right: 12,
+            bottom: MediaQuery.of(context).padding.bottom + 12,
             child: IgnorePointer(
-              child: Text(
-                widget.hint,
+              child: ViewTaskCard(
                 key: TelescopeView.hintKey,
-                maxLines: 2,
-                style: bubbleTextStyle().copyWith(
-                    fontSize: 16, color: HexColors.silverBright),
+                title: widget.taskTitle,
+                body: widget.hint,
               ),
             ),
           ),

@@ -3,9 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 
 import '../sparkle_burst.dart';
-import '../story_bubble.dart' show bubbleTextStyle;
-import '../tr_text.dart';
 import 'stir_pad.dart';
+import 'view_task_card.dart';
 
 /// Before the telescope rings: the lens is covered with star dust and the
 /// player wipes it with circles of a finger (Gemini's idea, 23 Nov). Each
@@ -21,9 +20,13 @@ class LensWipe extends StatefulWidget {
     required this.onDone,
     required this.onClose,
     this.circles = 4,
+    this.taskTitle = 'Task',
   });
 
   final String hint;
+
+  /// The title of the task card over the lens.
+  final String taskTitle;
   final VoidCallback onDone;
   final VoidCallback onClose;
   final int circles;
@@ -81,11 +84,10 @@ class _LensWipeState extends State<LensWipe> with TickerProviderStateMixin {
       return Stack(key: LensWipe.wipeKey, children: [
         const Positioned.fill(child: ColoredBox(color: Color(0xE6070512))),
         Positioned(
-          left: 16,
-          right: 56,
-          top: top + 64,
-          child: Text(widget.hint,
-              textAlign: TextAlign.center, style: bubbleTextStyle()),
+          left: 12,
+          right: 12,
+          bottom: MediaQuery.of(context).padding.bottom + 12,
+          child: ViewTaskCard(title: widget.taskTitle, body: widget.hint),
         ),
         Positioned(
           right: 8,

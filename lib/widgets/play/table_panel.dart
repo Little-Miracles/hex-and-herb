@@ -86,6 +86,13 @@ class TablePanel extends StatelessWidget {
   /// The picture of one item in a square of [side]; the same drawing is used
   /// in the row, in the strip and while an item flies.
   static Widget itemArt(LabItemDef item, double side, {SlotConfig? slots}) {
+    if (item.image.isNotEmpty) {
+      return Image.asset(item.image,
+          fit: BoxFit.contain,
+          alignment: Alignment.bottomCenter,
+          errorBuilder: (_, __, ___) =>
+              IngredientImage(item.id, size: side, glow: true));
+    }
     switch (item.draw) {
       case 'flaxseed_oil_bottle':
         return FlaxseedOilBottleArt(side: side, slots: slots);

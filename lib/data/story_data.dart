@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'revisit_config.dart';
+
 /// Where a speaker's bubble tail points and on which side the bubble sits.
 @immutable
 class SpeakerAnchor {
@@ -48,6 +50,10 @@ class StoryData {
   Map<String, SpeakerAnchor> _speakers = const {};
   Map<String, int> _pauses = const {};
   bool _loaded = false;
+
+  /// The keepers who turn the player away from a finished road.
+  RevisitConfig _revisit = const RevisitConfig();
+  RevisitConfig get revisit => _revisit;
 
   bool get loaded => _loaded;
   String get spellHeading => _spellHeading;
@@ -108,6 +114,10 @@ class StoryData {
       _spellHeading = spell['heading'].toString();
       _spellLines = [for (final s in spell['lines'] as List) s.toString()];
       _decoys = [for (final s in spell['decoys'] as List) s.toString()];
+      final revisit = story['revisit'];
+      if (revisit is Map) {
+        _revisit = RevisitConfig.fromJson(Map<String, dynamic>.from(revisit));
+      }
       final scroll2 = story['scroll_2'];
       if (scroll2 is Map) {
         _scroll2Heading = scroll2['heading']?.toString() ?? '';

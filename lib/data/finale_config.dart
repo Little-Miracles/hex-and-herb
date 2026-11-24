@@ -51,8 +51,13 @@ class LabItemDef {
     this.trap = false,
     this.penalty,
     this.group = '',
+    this.image = '',
   });
   final String id, name, draw;
+
+  /// Its own picture (24 Nov: things drawn in the room's style). It is drawn
+  /// to fill [spot] exactly, standing on the spot's bottom edge.
+  final String image;
 
   /// The look-alike group the item stands in (fruit, honey, oil; 23 Nov).
   final String group;
@@ -78,6 +83,22 @@ class LabItemDef {
         trap: j['trap'] == true,
         penalty: j['penalty'] is num ? (j['penalty'] as num).toInt() : null,
         group: _s(j['group']),
+        image: _s(j['image']),
+      );
+}
+
+/// A picture in the room that is not a thing to find (the fruit bowl, 24
+/// Nov). It is drawn right after the item [after] (or under all items when
+/// [after] is empty) and takes no taps.
+class LabProp {
+  const LabProp({required this.image, required this.spot, this.after = ''});
+  final String image, after;
+  final Rect spot;
+
+  factory LabProp.fromJson(Map<String, dynamic> j) => LabProp(
+        image: _s(j['image']),
+        spot: _r(j['spot']),
+        after: _s(j['after']),
       );
 }
 
@@ -191,6 +212,7 @@ class LabConfig {
     this.revisit = const {},
     this.tableBook = Rect.zero,
     this.groups = const {},
+    this.props = const [],
     this.explosion = const [],
     this.telescopeWrong = const [],
     this.rules = const TelescopeRules(),
@@ -207,6 +229,9 @@ class LabConfig {
   /// Where each look-alike group stands: the camera target, as a fraction
   /// of the picture width.
   final Map<String, double> groups;
+
+  /// Pictures around the things that take no taps (the fruit bowl).
+  final List<LabProp> props;
 
   /// The Wizard's lines after the explosion, one per explosion, in order.
   final List<String> explosion;
@@ -299,6 +324,12 @@ class LabConfig {
       wizardSooty: _s(j['wizard_sooty']),
       hintAfterMs: _i(j['hint_after_ms'], 30000),
       tableBook: _r(j['table_book']),
+      props: j['props'] is List
+          ? (j['props'] as List)
+              .whereType<Map>()
+              .map((e) => LabProp.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const <LabProp>[],
       groups: {
         for (final e in _m(j['groups']).entries)
           if (e.value is num) e.key: (e.value as num).toDouble(),

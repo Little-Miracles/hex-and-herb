@@ -2,18 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// How a crystal moves with its pumpkin (Nataliia, 23 Nov: try all three and
-/// see which reads best).
+/// How a crystal moves with its pumpkin (Nataliia, 24 Nov).
 enum StoneMove {
-  /// The crystal lies on the floor under the pumpkin; the pumpkin hops up
-  /// above it and only then the crystal shows and can be tapped.
-  under,
+  /// The pumpkin stands still; the crystal hides behind it, jumps out above
+  /// it and hides again. It can be tapped while it is up.
+  peek,
 
-  /// The crystal rides above the pumpkin and hops with it.
-  rides,
+  /// The crystal jumps out from behind the pumpkin and lands beside it; the
+  /// pumpkin hops after it and covers it again. Then the next jump.
+  chase,
 
-  /// The crystal hops after the pumpkin, a little to its side and later.
-  follows,
+  /// Both hop at once in opposite directions, crossing each other's path.
+  dance,
 }
 
 /// The Wizard's stones (23 Nov): three pumpkins roll out from under the desk
@@ -31,7 +31,7 @@ class StoneCatch extends StatefulWidget {
     required this.onCaught,
     required this.onMissed,
     required this.onAllDone,
-    this.moves = const [StoneMove.under, StoneMove.rides, StoneMove.follows],
+    this.moves = const [StoneMove.peek, StoneMove.chase, StoneMove.dance],
     this.floorY = 0.88,
   });
 
@@ -98,7 +98,7 @@ class _StoneCatchState extends State<StoneCatch> with TickerProviderStateMixin {
   }
 
   StoneMove _move(int i) =>
-      i < widget.moves.length ? widget.moves[i] : StoneMove.rides;
+      i < widget.moves.length ? widget.moves[i] : StoneMove.dance;
 
   void _nextTurn() {
     if (!mounted) return;
@@ -125,11 +125,11 @@ class _StoneCatchState extends State<StoneCatch> with TickerProviderStateMixin {
   double _stone(Size s) => _pumpkin(s) * 0.7;
   double _hopHeight(Size s) => _pumpkin(s) * 1.6;
 
-  /// 0..1 height of the hop now; [lag] (in hops) for the following crystal.
-  double _hop({double lag = 0}) {
-    final t = _turn.value * StoneCatch.hops - lag;
-    if (t < 0) return 0;
-    return math.sin((t % 1) * math.pi);
+  /// The hop now: its number and 0..1 inside it.
+  ({int k, double t}) _phase() {
+    final v = _turn.value * StoneCatch.hops;
+    final k = math.min(v.floor(), StoneCatch.hops - 1);
+    return (k: k, t: v - k);
   }
 
   Offset _restOf(int i, Size s) {
@@ -137,6 +137,22 @@ class _StoneCatchState extends State<StoneCatch> with TickerProviderStateMixin {
     return Offset(
         s.width * _rest[i % _rest.length], s.height * widget.floorY - p / 2);
   }
+
+  // ── chase: the crystal jumps a step aside, the pumpkin follows ──────────
+  // Steps right, right, left, left: after four hops it is home again.
+  static const List<int> _chaseDir = [1, 1, -1, -1];
+  double _step(Size s) => math.min(_pumpkin(s) * 1.4, s.width * 0.11);
+
+  /// Where the pumpkin stands before chase hop [k] (an x offset from rest).
+  double _chaseFrom(int k, Size s) {
+    var x = 0.0;
+    for (var j = 0; j < k; j++) {
+      x += _chaseDir[j % _chaseDir.length] * _step(s);
+    }
+    return x;
+  }
+
+  static double _arc(double t) => math.sin(t.clamp(0.0, 1.0) * math.pi);
 
   /// The pumpkin [i]: centre and turn.
   ({Offset c, double angle}) _pumpkinAt(int i, Size s) {
@@ -148,35 +164,70 @@ class _StoneCatchState extends State<StoneCatch> with TickerProviderStateMixin {
       return (c: Offset(x, rest.dy), angle: t * math.pi * 4);
     }
     if (i != _active || _caught.contains(i)) return (c: rest, angle: 0);
-    final h = _hop();
-    return (
-      c: rest - Offset(0, h * _hopHeight(s)),
-      angle: math.sin(h * math.pi) * 0.25
-    );
+    final ph = _phase();
+    switch (_move(i)) {
+      case StoneMove.peek:
+        // Stands still; only a little wobble when the crystal jumps.
+        return (c: rest, angle: math.sin(ph.t * math.pi * 2) * 0.06);
+      case StoneMove.chase:
+        final from = _chaseFrom(ph.k, s);
+        final dir = _chaseDir[ph.k % _chaseDir.length];
+        // The second half of the hop: the pumpkin jumps onto the crystal.
+        final u = ((ph.t - 0.5) / 0.5).clamp(0.0, 1.0);
+        final x = from + dir * _step(s) * Curves.easeInOut.transform(u);
+        final h = _arc(u) * _hopHeight(s) * 0.7;
+        return (c: rest + Offset(x, -h), angle: dir * _arc(u) * 0.3);
+      case StoneMove.dance:
+        final a = _step(s) * 1.2;
+        final x = a * math.sin(_turn.value * math.pi * 2);
+        final h = _arc(ph.t) * _hopHeight(s);
+        return (c: rest + Offset(x, -h), angle: math.sin(ph.t * math.pi) * 0.25);
+    }
   }
 
   /// Where crystal [i] is now.
   Offset _stoneAt(int i, Size s) {
     final p = _pumpkin(s), st = _stone(s);
     final rest = _restOf(i, s);
+    final floor = rest + Offset(0, p / 2 - st / 2);
+    final ph = _phase();
     switch (_move(i)) {
-      case StoneMove.under:
-        // On the floor where the pumpkin stands.
-        return rest + Offset(0, p / 2 - st / 2);
-      case StoneMove.rides:
-        return _pumpkinAt(i, s).c - Offset(0, p / 2 + st * 0.7);
-      case StoneMove.follows:
-        final h = _hop(lag: 0.35);
-        return rest +
-            Offset(p * 0.95, p / 2 - st / 2 - h * _hopHeight(s) * 0.9);
+      case StoneMove.peek:
+        // Up from behind the pumpkin and back down behind it.
+        return rest - Offset(0, _arc(ph.t) * _hopHeight(s) * 1.1);
+      case StoneMove.chase:
+        final from = _chaseFrom(ph.k, s);
+        final dir = _chaseDir[ph.k % _chaseDir.length];
+        // The first half: it jumps out and lands one step aside.
+        final u = (ph.t / 0.45).clamp(0.0, 1.0);
+        final x = from + dir * _step(s) * u;
+        return floor + Offset(x, -_arc(u) * _hopHeight(s) * 1.2);
+      case StoneMove.dance:
+        // The mirror path, half a hop behind: they cross twice a round.
+        final a = _step(s) * 1.2;
+        final x = -a * math.sin(_turn.value * math.pi * 2);
+        final h = _arc((ph.t + 0.5) % 1) * _hopHeight(s) * 1.3;
+        return floor + Offset(x, -h - p * 0.3);
+    }
+  }
+
+  /// The crystal is out from behind its pumpkin.
+  bool _out(int i) {
+    final t = _phase().t;
+    switch (_move(i)) {
+      case StoneMove.peek:
+        return _arc(t) > 0.45;
+      case StoneMove.chase:
+        return t > 0.08 && t < 0.88;
+      case StoneMove.dance:
+        return true;
     }
   }
 
   /// The crystal can be seen and tapped now.
   bool _open(int i) {
     if (i != _active || _caught.contains(i) || _roll.value < 1) return false;
-    if (_move(i) == StoneMove.under) return _hop() > 0.6;
-    return true;
+    return _out(i);
   }
 
   void _tap(int i, Size s) {
@@ -204,15 +255,16 @@ class _StoneCatchState extends State<StoneCatch> with TickerProviderStateMixin {
     return LayoutBuilder(builder: (context, box) {
       final s = Size(box.maxWidth, box.maxHeight);
       final p = _pumpkin(s), st = _stone(s);
-      final hit = math.max(56.0, st * 1.4);
+      final hit = math.max(72.0, st * 1.8);
       final n = widget.stones.length;
       final children = <Widget>[];
       for (var i = 0; i < n; i++) {
         final stoneVisible =
             i == _active && !_caught.contains(i) && _roll.value >= 1;
         final stone = _stoneAt(i, s);
-        // A crystal lying under its pumpkin is drawn first (behind it).
-        if (stoneVisible && _move(i) == StoneMove.under) {
+        // A crystal that hides behind its pumpkin is drawn first.
+        final behind = _move(i) != StoneMove.dance;
+        if (stoneVisible && behind) {
           children.add(Positioned(
             left: stone.dx - st / 2,
             top: stone.dy - st / 2,
@@ -234,29 +286,39 @@ class _StoneCatchState extends State<StoneCatch> with TickerProviderStateMixin {
             ),
           ),
         ));
-        if (stoneVisible && _move(i) != StoneMove.under) {
+        if (stoneVisible && !behind) {
           children.add(Positioned(
             left: stone.dx - st / 2,
             top: stone.dy - st / 2,
             child: IgnorePointer(child: _stoneArt(i, st)),
           ));
         }
-        // The tap zone, only while the crystal is open.
+        // Where the crystal can be tapped (for tests to find); the catch
+        // itself is the press below.
         if (_open(i)) {
           children.add(Positioned(
             left: stone.dx - hit / 2,
             top: stone.dy - hit / 2,
             width: hit,
             height: hit,
-            child: GestureDetector(
-              key: StoneCatch.stoneKey(i),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _tap(i, s),
-            ),
+            child: SizedBox(key: StoneCatch.stoneKey(i)),
           ));
         }
       }
-      return Stack(clipBehavior: Clip.none, children: children);
+      // The catch is the press itself, near where the crystal is at that
+      // moment (24 Nov: a tap on a moving crystal was lost when it moved
+      // or hid before the finger came up). It does not block other taps.
+      return Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          final i = _active;
+          if (i < 0 || !_open(i)) return;
+          if ((e.localPosition - _stoneAt(i, s)).distance <= hit * 0.6) {
+            _tap(i, s);
+          }
+        },
+        child: Stack(clipBehavior: Clip.none, children: children),
+      );
     });
   }
 }

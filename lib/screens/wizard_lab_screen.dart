@@ -244,6 +244,12 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   late final AnimationController _blast; // the explosion, once
   bool _blasting = false;
   bool _sooty = false; // the Wizard is drawn with soot
+  // Which sooty clip plays (24 Nov): 1 the smoking book (the first blast),
+  // 2 the smoking flask (the second); 0 none.
+  int _sootyClip = 0;
+  VoidCallback? _afterWave; // what follows his wave instead of going back
+  Future<void>? _starlightLine;
+  bool _stonesTalk = false; // he is telling why the stones matter // his line after the vial, the stones wait
   int _explosions = 0;
   LabFindHint? _findHint;
   String? _twinkleId;
@@ -299,17 +305,60 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   static const Offset _pointTip = Offset(0.99, 0.143);
   static const double _fingerDoorSide = 84;
 
+  /// Grey, a little dim: the door while the Wizard is still talking.
+  static const List<double> _greyMatrix = [
+    0.25, 0.6, 0.15, 0, 0, //
+    0.25, 0.6, 0.15, 0, 0, //
+    0.25, 0.6, 0.15, 0, 0, //
+    0, 0, 0, 0.7, 0,
+  ];
+
   // A wave of the Wizard's hand when a crystal is caught (video 9, 23 Nov):
   // the camera glides to him, he waves, the camera glides back.
   bool _waving = false;
   double? _waveBackTo;
-  static const int _waveFrames = 21;
-  static const double _waveAspect = 383 / 720;
-  static const double _waveFeetX = 0.52;
-  static final List<String> _wavePictures = [
+  // Bumped when the player moves the camera: a return planned before that
+  // must not pull the view back (24 Nov: the screen jerked to and fro).
+  int _camGen = 0;
+  // The Canva wave of 24 Nov: he lifts the root and smiles, then the same
+  // frames backwards bring him to his standing pose again.
+  static const int _waveFrames = 25;
+  static const double _waveAspect = 353 / 735;
+  static const double _waveFeetX = 0.483;
+  static const double _waveHeightK = 1.02; // the frame is a bit taller
+  static final List<String> _waveFiles = [
     for (var i = 1; i <= _waveFrames; i++)
       'assets/images/wizard_road/wizard_wave_${i.toString().padLeft(2, '0')}.webp'
   ];
+  static final List<String> _wavePictures = [
+    ..._waveFiles,
+    ..._waveFiles.reversed.skip(1),
+  ];
+  // The second blast (24 Nov, Canva): in soot he turns away and reads his
+  // smoking book; the frames go there and back, round and round.
+  static const int _readFrames = 25;
+  static const double _readAspect = 431 / 728;
+  static const double _readFeetX = 0.411;
+  static const double _readHeightK = 1.01;
+  static final List<String> _readFiles = [
+    for (var i = 1; i <= _readFrames; i++)
+      'assets/images/wizard_road/wizard_sooty_read_${i.toString().padLeft(2, '0')}.webp'
+  ];
+  static final List<String> _readPictures = [
+    ..._readFiles,
+    ..._readFiles.reversed.skip(1).take(_readFrames - 2),
+  ];
+  // The other blast (24 Nov, Canva): in soot, facing us, he coughs out a
+  // puff of smoke and comes round; played once, the last frame stays.
+  static const int _smokeFrames = 25;
+  static const double _smokeAspect = 359 / 737;
+  static const double _smokeFeetX = 0.531;
+  static const double _smokeHeightK = 1.023;
+  static final List<String> _smokeFiles = [
+    for (var i = 1; i <= _smokeFrames; i++)
+      'assets/images/wizard_road/wizard_sooty_smoke_${i.toString().padLeft(2, '0')}.webp'
+  ];
+  static final List<String> _smokePictures = _smokeFiles;
   static final List<String> _pointPictures = [
     for (var i = 1; i <= _pointFrames; i++)
       'assets/images/wizard_road/wizard_point_${i.toString().padLeft(2, '0')}.webp'
@@ -538,9 +587,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     });
     await _handsSlide.forward(from: 0);
     if (!_go) return;
+    // "…and a skeleton reading a book!" — the camera shows him (24 Nov),
+    // at the right edge, not in the middle under the bubble and the book.
+    final imgW = _screen.height * cfg.lab.imageAspect;
+    _glideTo(_skeletonX - 0.3 * _screen.width / imgW, 1200);
     await _say(_Key.apprenticeLine, _Key.playerSpeaker,
         lineKey: _Key.apprenticeSound, hands: true);
     if (!_go) return;
+    _glideTo(cfg.lab.wizard.anchor.x, 1000);
     await _handsSlide.reverse();
     if (!_go) return;
     setState(() => _handsOn = false);
@@ -692,14 +746,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         if (!_go) return;
         await _apprenticeSay(lab.text('apprentice_recipe'));
         if (!_go) return;
-        final yagaDone = _satchel.isCollected('herbal_base') ||
-            (_journal.entry('yaga_base')?.done ?? false);
+        // One line whether Baba Yaga came first or not (24 Nov): every
+        // elixir is two halves, and his half is ours to do either way.
         await _say('', _Key.wizardSpeaker,
-            wizard: true, text: lab.text(yagaDone ? 'yaga_done' : 'yaga_not'));
+            wizard: true, text: lab.text('two_halves'));
         if (!_go) return;
-        await _say('', _Key.wizardSpeaker,
-            wizard: true, text: lab.text('table_ask'));
-        if (!_go) return;
+        // His deal only; the night sky and the dusty lens come after the
+        // search (24 Nov: the lens before the book was the cart before the
+        // horse).
         await _say('', _Key.wizardSpeaker,
             wizard: true, text: lab.text('table_ask_2'));
         if (!_go) return;
@@ -726,6 +780,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   }
 
   static const String _partId = 'magician_part';
+
+  /// The skeleton on the ladder (a fraction of the picture width).
+  static const double _skeletonX = 0.647;
 
   /// The apprentice says [text] from the hands with the book.
   Future<void> _apprenticeSay(String text) async {
@@ -904,17 +961,28 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     switch (result) {
       case GatherResult.right:
         _findHint?.found();
+        // He praises clean, not in soot (24 Nov).
+        if (_sooty) {
+          setState(() {
+            _sooty = false;
+            _sootyClip = 0;
+          });
+        }
         _flyItem(item, rect);
         final found = lab.texts['found_${item.id}'];
         if (found != null) _remarkLine(found, _wrongTurnMs);
-        _waveIfSeen();
         if (steps.step != LabStepId.table) {
-          // The third thing: the camera glides to the telescope and it starts
-          // to glow.
-          setState(() => _tableOpen = false);
-          _glideTo(lab.table.telescopeX, lab.table.toTelescopeMs);
-          _setTelescopeReady(true);
+          // The third thing: he waves, tells about tonight's sky and his
+          // dusty lens, then the camera glides to the telescope (24 Nov).
+          // The note waits: the telescope task shows after his "thank
+          // you" and the words about the sky (24 Nov: it showed first).
+          setState(() {
+            _tableOpen = false;
+            _goalOn = false;
+          });
+          _afterWave = () => _toTelescope(lab);
         }
+        _waveAtCatch();
       case GatherResult.wrong:
         if (item.trap) {
           _explode(lab);
@@ -954,8 +1022,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     if (cfg != null) {
       _waveBackTo ??= _pos.value;
       _glideTo(cfg.lab.wizard.anchor.x, 350);
+      final gen = _camGen;
       unawaited(_wait(LabBlastTiming.totalMs + 2600).then((_) {
-        if (_go && !_waving) _returnCamera();
+        if (_go && !_waving && gen == _camGen) _returnCamera();
       }));
     }
     final audio = _audio;
@@ -964,8 +1033,13 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     }
     setState(() {
       _sooty = true;
+      // The first blast: the smoking book; the next: the smoking flask.
+      _sootyClip = _explosions == 0 ? 1 : 2;
       _blasting = true;
     });
+    for (final p in _explosions == 0 ? _readFiles : _smokeFiles) {
+      precacheImage(AssetImage(p), context).ignore();
+    }
     _blast.forward(from: 0);
     final lines = lab.explosion;
     if (lines.isEmpty) return;
@@ -1030,6 +1104,29 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     });
   }
 
+  /// After the search: the Wizard's night sky and the dusty lens, then the
+  /// camera goes to the telescope and it glows.
+  Future<void> _toTelescope(LabConfig lab) async {
+    if (!_go) return;
+    // His word about the find first, then "thank you" (24 Nov: both
+    // bubbles at once).
+    for (var i = 0; i < 40 && _bubbles.any((b) => b.wizard); i++) {
+      await _wait(200);
+      if (!_go) return;
+    }
+    // The new task shows when he has finished (24 Nov: "wipe" was on the
+    // note while he was still saying it).
+    setState(() => _goalOn = false);
+    final line = lab.texts['table_ask'];
+    if (line != null) {
+      await _say('', _Key.wizardSpeaker, wizard: true, text: line);
+    }
+    if (!_go) return;
+    setState(() => _goalOn = true);
+    _glideTo(lab.table.telescopeX, lab.table.toTelescopeMs);
+    _setTelescopeReady(true);
+  }
+
   void _setTelescopeReady(bool on) {
     if (!_go || _vialFull) return;
     setState(() => _telescopeReady = on);
@@ -1037,6 +1134,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   void _openTelescope() {
     if (!_go || !_telescopeReady || _viewOpen || _vialFull) return;
+    for (final b in List.of(_bubbles)) {
+      if (b.wizard) _bubbleClosed(b);
+    }
     setState(() => _viewOpen = true);
   }
 
@@ -1059,13 +1159,18 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     setState(() {
       _telescopeReady = false;
       _vialFlying = true;
+      _goalOn = false;
     });
     final lab = _lab;
     if (lab != null) {
-      unawaited(() async {
+      // The +20 rises first, then his line; the stones wait for it
+      // (24 Nov: two bubbles at once said "go" and "catch").
+      _starlightLine = () async {
+        await _wait(1400);
+        if (!_go) return;
         await _say('', _Key.wizardSpeaker,
             wizard: true, text: lab.text('starlight'));
-      }());
+      }();
     }
   }
 
@@ -1076,20 +1181,37 @@ class _WizardLabScreenState extends State<WizardLabScreen>
       _viewOpen = false;
       _vialFull = true;
     });
-    _startStones();
+    final line = _starlightLine;
+    _starlightLine = null;
+    if (line == null) {
+      _startStones();
+    } else {
+      unawaited(line.then((_) => _startStones()));
+    }
   }
 
   /// The pumpkins run off with the Wizard's stones: the catching starts.
   void _startStones() {
     final lab = _lab;
-    if (!_go || lab == null || _stonesOn || _pouchGiven) return;
+    if (!_go || lab == null || _stonesOn || _stonesTalk || _pouchGiven) {
+      return;
+    }
     if (_satchel.isCollected(_stonesId)) return;
-    setState(() {
-      _stonesOn = true;
-      _stonesGot.clear();
-    });
-    unawaited(_say('', _Key.wizardSpeaker,
-        wizard: true, text: lab.text('stones_lost')));
+    _stonesTalk = true;
+    // Why the stones first, then the chase and its task (24 Nov: the task
+    // came before any word about the stones).
+    setState(() => _goalOn = false);
+    unawaited(() async {
+      await _say('', _Key.wizardSpeaker,
+          wizard: true, text: lab.text('stones_lost'));
+      _stonesTalk = false;
+      if (!_go || _satchel.isCollected(_stonesId)) return;
+      setState(() {
+        _stonesOn = true;
+        _stonesGot.clear();
+        _goalOn = true;
+      });
+    }());
   }
 
   /// A crystal is caught: +1, it flies to its slot in the note.
@@ -1112,14 +1234,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   void _stoneMissed() {
     final lab = _lab;
     if (!_go || lab == null) return;
-    _journal.deduct(1, reason: 'stone_missed');
+    _journal.deduct(1);
     _remarkLine(lab.text('stone_missed'), _wrongTurnMs);
   }
 
   /// All three are caught: the pouch comes up in the palms.
   void _stonesDone() {
     final lab = _lab;
-    if (!_go || lab == null) return;
+    if (!_go || lab == null || !_stonesOn) return;
     setState(() => _stonesOn = false);
     _givePouch();
     final line = lab.texts['stones_give'];
@@ -1142,8 +1264,6 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     if (!_go) return;
     setState(() => _lensClean = true);
     _gameChanged();
-    final line = _lab?.texts['lens_done'];
-    if (line != null) _remarkLine(line, _wrongTurnMs);
   }
 
   // ── The Wizard's stones ───────────────────────────────────────────────────
@@ -1200,23 +1320,16 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   void _waveAtCatch() {
     final cfg = _cfg;
     if (!_go || cfg == null || _pointing) return;
-    for (final p in _wavePictures) {
+    for (final p in _waveFiles) {
       precacheImage(AssetImage(p), context).ignore();
     }
     _waveBackTo ??= _pos.value;
     _glideTo(cfg.lab.wizard.anchor.x, 700);
-    setState(() => _waving = true);
-  }
-
-  /// A right pick: the Wizard waves if he is on the screen (no camera move —
-  /// after the first group the apprentice searches alone, 23 Nov).
-  void _waveIfSeen() {
-    final cfg = _cfg;
-    if (!_go || cfg == null || _pointing || _waving) return;
-    final box = _wizardBox(_screen, cfg, _pos.value).rect;
-    if (!box.overlaps(Offset.zero & _screen)) return;
-    for (final p in _wavePictures) {
-      precacheImage(AssetImage(p), context).ignore();
+    if (_sooty) {
+      // The waving frames are of the clean Wizard: in soot he only shows
+      // himself for a moment (24 Nov: the clean frames flashed).
+      unawaited(_wait(1600).then((_) => _waveDone()));
+      return;
     }
     setState(() => _waving = true);
   }
@@ -1224,6 +1337,13 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   void _waveDone() {
     if (!_go) return;
     setState(() => _waving = false);
+    final next = _afterWave;
+    if (next != null) {
+      _afterWave = null;
+      _waveBackTo = null;
+      next();
+      return;
+    }
     _returnCamera();
   }
 
@@ -1284,8 +1404,11 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         final t = Curves.easeInOutCubic.transform(_doorDrop.value);
         final c = Offset.lerp(from, to, t)!;
         final grow = 0.5 + 0.5 * t;
-        final pulse =
-            t < 1 ? 1.0 : 1 + 0.05 * math.sin(_pulseClock.value * 2 * math.pi);
+        // Grey and still while he talks; it wakes when he is done (24 Nov).
+        final quiet = !_bubbles.any((b) => b.wizard);
+        final pulse = t < 1 || !quiet
+            ? 1.0
+            : 1 + 0.05 * math.sin(_pulseClock.value * 2 * math.pi);
         return Positioned(
           left: c.dx - side / 2,
           top: c.dy - side / 2,
@@ -1293,18 +1416,22 @@ class _WizardLabScreenState extends State<WizardLabScreen>
           height: side,
           child: Transform.scale(
             scale: grow * pulse,
-            child: Stack(
+            child: ColorFiltered(
+              colorFilter: quiet
+                  ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                  : const ColorFilter.matrix(_greyMatrix),
+              child: Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
                   PulseGlow(
                       clock: _pulseClock,
-                      active: t >= 1 && !_askExit,
+                      active: t >= 1 && !_askExit && quiet,
                       size: const Size(side, side),
                       config: _play),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _leave,
+                    onTap: quiet ? _leave : null,
                     child: Container(
                       width: side,
                       height: side,
@@ -1328,6 +1455,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                     ),
                   ),
                 ]),
+            ),
           ),
         );
       },
@@ -1415,6 +1543,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     // The player takes over: the pan stops for good and the hint goes.
     _dragged = true;
     _panClock.stop();
+    _playerMoved();
     // A glide to the table or the telescope stops too; the step stays.
     _viewGlide?.stop();
     if (_hintOn) setState(() => _hintOn = false);
@@ -1508,6 +1637,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
             Positioned.fill(
               child: LensWipe(
                 hint: _lab!.text('lens_hint'),
+                taskTitle: _lab!.texts['task_title'] ?? 'Task',
                 onDone: _lensWiped,
                 onClose: _closeTelescope,
               ),
@@ -1520,6 +1650,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
               stars: _lab!.stars,
               vialLabel: _lab!.text('vial_label'),
               hint: _lab!.texts['telescope_hint'] ?? '',
+              taskTitle: _lab!.texts['task_title'] ?? 'Task',
               ringTapDeg: _lab!.ringTapDeg,
               onClose: _closeTelescope,
               onSolved: _starlightCaught,
@@ -1652,6 +1783,11 @@ class _WizardLabScreenState extends State<WizardLabScreen>
 
   String _goalText(LabConfig lab, LabSteps steps) {
     if (_stonesOn) return lab.text('goal_stones');
+    // The vial is full but the stones are still to come (24 Nov: "done,
+    // go back" showed before the pumpkins ran off).
+    if (_vialFull && !_satchel.isCollected(_stonesId)) {
+      return lab.text('goal_stones');
+    }
     if (_vialFull) return _play.text('goal_done');
     switch (steps.step) {
       case LabStepId.table:
@@ -1808,9 +1944,15 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     final lab = _lab;
     final steps = _steps;
     if (lab == null || steps == null || _askExit || _viewOpen) return;
+    // No "the door is behind you" while the stones are being caught.
+    if (_stonesOn || (_vialFull && !_satchel.isCollected(_stonesId))) return;
     final step = _vialFull ? LabStepId.done : steps.step;
+    // Before the rings the lens waits to be wiped (24 Nov).
+    final key = step == LabStepId.telescope && !_lensClean
+        ? 'idle_lens'
+        : 'idle_${step.name}';
     unawaited(_say('', _Key.wizardSpeaker,
-        wizard: true, text: lab.text('idle_${step.name}')));
+        wizard: true, text: lab.text(key)));
   }
 
   Widget _scene(WizardRoadConfig cfg, Size size, bool started) {
@@ -1854,7 +1996,9 @@ class _WizardLabScreenState extends State<WizardLabScreen>
             if (_blasting && started) _smoke(cfg, size, pos),
             if (started) _wizard(cfg, size, pos),
             if (started) _pokeSparks(cfg, size, pos),
-            if (started && _lab != null) _vial(_lab!, lab, size, a),
+            // Full, it is in the satchel, not on the table (24 Nov).
+            if (started && _lab != null && !_vialFull)
+              _vial(_lab!, lab, size, a),
             if (started && _lab != null) _telescopeZone(_lab!, lab, size, a),
             if (started && _lab != null) _doorZone(_lab!, lab, size, a),
           ]);
@@ -1885,9 +2029,16 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   }
 
   /// One step of an arrow: the camera glides a part of the screen that way.
+  /// The player looks around: no planned way back is kept.
+  void _playerMoved() {
+    _camGen++;
+    _waveBackTo = null;
+  }
+
   void _arrowStep(int dir) {
     final cfg = _cfg;
     if (!_go || cfg == null) return;
+    _playerMoved();
     final size = _screen;
     final range = _rangeFor(size, cfg);
     if (range <= _minRange) return;
@@ -2119,18 +2270,40 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     final image = sooty ? _lab!.wizardSooty : cfg.lab.wizard.image;
     if (_waving && !_pointing) {
       final box = _wizardBox(size, cfg, pos);
-      final w = box.height * _waveAspect;
-      final r = Rect.fromLTWH(box.foot.dx - _waveFeetX * w,
-          box.foot.dy - box.height, w, box.height);
+      final h = box.height * _waveHeightK;
+      final w = h * _waveAspect;
+      final r =
+          Rect.fromLTWH(box.foot.dx - _waveFeetX * w, box.foot.dy - h, w, h);
       return Positioned.fromRect(
         rect: r,
         child: IgnorePointer(
           child: FrameAnimationWidget(
             key: const Key('lab_wizard_wave'),
             frames: _wavePictures,
-            fps: 8,
+            fps: 12,
             loop: false,
             onComplete: _waveDone,
+            width: r.width,
+            height: r.height,
+            loading: Image.asset(image, fit: BoxFit.fitHeight),
+          ),
+        ),
+      );
+    }
+    if (sooty && _sootyClip > 0 && !_pointing) {
+      final read = _sootyClip == 1;
+      final h = box.height * (read ? _readHeightK : _smokeHeightK);
+      final w = h * (read ? _readAspect : _smokeAspect);
+      final feetX = read ? _readFeetX : _smokeFeetX;
+      final r = Rect.fromLTWH(box.foot.dx - feetX * w, box.foot.dy - h, w, h);
+      return Positioned.fromRect(
+        rect: r,
+        child: IgnorePointer(
+          child: FrameAnimationWidget(
+            key: Key(read ? 'lab_wizard_sooty_read' : 'lab_wizard_sooty_smoke'),
+            frames: read ? _readPictures : _smokePictures,
+            fps: 8,
+            loop: read, // the cough plays once
             width: r.width,
             height: r.height,
             loading: Image.asset(image, fit: BoxFit.fitHeight),

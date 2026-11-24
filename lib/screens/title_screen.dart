@@ -120,6 +120,22 @@ class _TitleScreenState extends State<TitleScreen> {
     ));
   }
 
+  /// Debug builds only (24 Nov): at the crossroads ready to go — the
+  /// satchel packed, the Water Spirit's task given, no story; the left and
+  /// right paths open at once.
+  Future<void> _debugJumpToCrossroadsReady() async {
+    AudioService.instance.allowPlayback();
+    await StoreroomState.instance.load();
+    StoreroomState.instance.solve();
+    await _debugPackSatchel();
+    _debugGiveWaterSpiritTask();
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: const RouteSettings(name: Routes.crossroads),
+      builder: (_) => const CrossroadsScreen(startUnlocked: true),
+    ));
+  }
+
   /// Debug builds only: jump straight to the Yaga road at the ropes stage.
   void _debugJumpToYagaRoad() {
     AudioService.instance.allowPlayback();
@@ -349,6 +365,13 @@ class _TitleScreenState extends State<TitleScreen> {
                     icon: const Icon(Icons.alt_route,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToRules,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_crossroads_ready'),
+                    tooltip: 'Debug: at the crossroads, paths open',
+                    icon: const Icon(Icons.signpost,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToCrossroadsReady,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_yaga_hut'),

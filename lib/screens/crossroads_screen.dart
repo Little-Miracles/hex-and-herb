@@ -14,6 +14,7 @@ import '../data/guest_layout.dart';
 import '../data/play_clear_config.dart';
 import '../data/progress_reset.dart';
 import '../data/recipe_data.dart';
+import '../data/revisit_config.dart';
 import '../data/scene_data.dart';
 import '../data/story_data.dart';
 import '../data/wizard_road_config.dart';
@@ -22,6 +23,7 @@ import '../data/yaga_road_config.dart';
 import '../data/yaga_road_texts.dart';
 import '../game/ambient_rules.dart';
 import '../game/artifacts_state.dart';
+import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/exit_relay.dart';
 import '../game/finale/brew_game.dart';
@@ -41,6 +43,7 @@ import '../game/visit_store.dart';
 import '../game/path_choice.dart';
 import '../game/road_plans.dart';
 import '../game/recipe_store.dart';
+import '../game/revisit_decision.dart';
 import '../game/voice_service.dart';
 import '../game/wizard_return_plan.dart';
 import '../main.dart';
@@ -64,6 +67,7 @@ import '../widgets/play/play_hud.dart';
 import '../widgets/play/pulse_glow.dart';
 import '../widgets/path_clip_player.dart';
 import '../widgets/recipe_page.dart';
+import '../widgets/sign_shake.dart';
 import '../widgets/smoke_ring.dart';
 import '../widgets/story_bubble.dart';
 import '../widgets/swaying_signpost.dart';
@@ -94,7 +98,7 @@ class CrossroadsScreen extends StatefulWidget {
       this.zoomOut = false,
       this.playStory = false,
       @visibleForTesting this.scene,
-      @visibleForTesting this.startUnlocked = false,
+      this.startUnlocked = false,
       @visibleForTesting this.frameProbe,
       this.onFinale,
       this.openFinaleBook = false,
@@ -104,7 +108,8 @@ class CrossroadsScreen extends StatefulWidget {
       @visibleForTesting this.journal,
       @visibleForTesting this.satchel,
       @visibleForTesting this.finaleProgress,
-      @visibleForTesting this.play});
+      @visibleForTesting this.play,
+      @visibleForTesting this.onSound});
 
   final bool zoomOut;
   final bool playStory;
@@ -112,7 +117,8 @@ class CrossroadsScreen extends StatefulWidget {
   /// Tests pass the scene so nothing is read from the asset bundle.
   final SceneDef? scene;
 
-  /// Tests start with the path choice open, without playing the story.
+  /// The path choice open at once, without the story (tests, and the
+  /// "ready at the crossroads" debug jump of 24 Nov).
   final bool startUnlocked;
 
   /// Tests replace the "does this frame decode" check (see [decodableFrames]).
@@ -140,6 +146,9 @@ class CrossroadsScreen extends StatefulWidget {
 
   /// Tests pass the shared play rules; the app reads the file.
   final PlayClearConfig? play;
+
+  /// Tests read the asset path of a refusal sound that was started (sound on).
+  final void Function(String path)? onSound;
 
   @override
   State<CrossroadsScreen> createState() => _CrossroadsScreenState();
@@ -169,6 +178,14 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   double _clipFps = 6;
   bool _hideOverlays = false; // all Code_Overlays are hidden during a clip
   bool _preloaded = false;
+
+  // A done road is refused: the keeper's clip and line, or a shaking sign.
+  bool _revisitBusy = false;
+  List<String>? _revisitFrames;
+  double _revisitFps = RevisitConfig.defaultFps;
+  Completer<void>? _revisitClip;
+  String? _shakeId; // id of the sign that shakes (no clip to show)
+  late final AnimationController _shake;
 
   bool _leaving = false;
   bool _storyActive = false;
@@ -263,6 +280,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         vsync: this, duration: const Duration(milliseconds: 2500))
       ..repeat();
     _pulseClock = makePulseClock(this);
+    _shake = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 450));
     _satchel.addListener(_rebuild);
     _loadPlay();
     if (widget.startUnlocked) _paths.unlock();
@@ -352,8 +371,18 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   /// A tap on a sign or on the centre pumpkin.
   void _onSignTap(String? id) {
-    if (id == null || _leaving) return;
+    // One refusal at a time: no stacking of clips, sounds or bubbles.
+    if (id == null || _leaving || _revisitBusy) return;
     _stopSignPulse();
+    if (_paths.phase == PathPhase.waiting) {
+      final ticks = crossroadsTicks(_satchel);
+      final outcome = decideRevisit(
+          wizardDone: ticks.star, yagaDone: ticks.herbs, road: id);
+      if (outcome != RevisitOutcome.open) {
+        _refuse(id, outcome).ignore();
+        return;
+      }
+    }
     switch (_paths.tap(id)) {
       case PathTapResult.ignored:
         return;
@@ -373,6 +402,76 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                 ? const WizardRoadArgs(startAtStarSpace: true)
                 : const YagaRoadArgs(startAtRopes: true));
     }
+  }
+
+  /// A tap on a road that is already done: the road stays closed. The keeper
+  /// of the road plays his clip and says one line (a fairy-tale warning only;
+  /// nothing is taken away). Without a decodable clip the sign shakes.
+  Future<void> _refuse(String id, RevisitOutcome outcome) async {
+    _revisitBusy = true;
+    try {
+      await StoryData.instance.load();
+      if (!_go) return;
+      final cfg = StoryData.instance.revisit;
+      final keeper = cfg.keepers[id];
+      final all = outcome == RevisitOutcome.refuseAll;
+      _playRevisitSound(all ? cfg.soundAll : cfg.soundOne);
+
+      final frames = keeper == null
+          ? <String>[]
+          : await decodableFrames(context, keeper.frames,
+              probe: widget.frameProbe);
+      if (!_go) return;
+      Completer<void>? clip;
+      if (frames.isNotEmpty) {
+        clip = _revisitClip = Completer<void>();
+        setState(() {
+          _revisitFrames = frames;
+          _revisitFps = cfg.fps;
+          _hideOverlays = true;
+        });
+      } else {
+        _shake.duration = Duration(milliseconds: cfg.shakeMs);
+        setState(() => _shakeId = id);
+        _shake.forward(from: 0);
+      }
+
+      final who =
+          keeper?.who ?? (id == PathChoice.wizard ? 'dragon' : 'keeper');
+      final lineKey = all ? cfg.lineAll : keeper?.line;
+      final text = lineKey == null ? '' : StoryData.instance.line(lineKey);
+      final size = _stageSize ?? MediaQuery.of(context).size;
+      // The bubble is silent: a voice would replace the sound effect on the
+      // single audio player.
+      final say = text.isEmpty
+          ? Future<void>.value()
+          : _sayText('${who}_road', text,
+              anchor: _faceAnchor(size, who), voice: false);
+      await Future.wait<void>([say, if (clip != null) clip.future]);
+    } finally {
+      _endRevisitClip();
+      if (mounted && _shakeId != null) setState(() => _shakeId = null);
+      _revisitBusy = false;
+    }
+  }
+
+  void _playRevisitSound(String path) {
+    final audio = _audio;
+    if (path.isEmpty || audio == null || !audio.isSoundOn) return;
+    widget.onSound?.call(path);
+    AudioService.instance.playOnce(path, audio).ignore();
+  }
+
+  /// The keeper's clip is over (or the screen goes away): show the crossroads
+  /// again. Safe to call twice.
+  void _endRevisitClip() {
+    final clip = _revisitClip;
+    _revisitClip = null;
+    if (_revisitFrames != null) {
+      _revisitFrames = null;
+      if (mounted) setState(() => _hideOverlays = false);
+    }
+    if (clip != null && !clip.isCompleted) clip.complete();
   }
 
   /// The light reached the forest: play the clip, or go straight to the route
@@ -604,12 +703,13 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     for (final b in _bubbles) {
       if (!b.done.isCompleted) b.done.complete();
     }
-    for (final c in [_recipeWritten, _flyDone]) {
+    for (final c in [_recipeWritten, _flyDone, _revisitClip]) {
       if (c != null && !c.isCompleted) c.complete();
     }
     _signTimer?.cancel();
     _satchel.removeListener(_rebuild);
     _pulseClock.dispose();
+    _shake.dispose();
     _warm?.dispose();
     _brew?.dispose();
     _give?.dispose();
@@ -931,7 +1031,10 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   /// A line whose text is not in [StoryData] (the Yaga road texts).
   Future<void> _sayText(String speaker, String text,
-      {String? lineKey, SpeakerAnchor? anchor, VoidCallback? onStart}) async {
+      {String? lineKey,
+      SpeakerAnchor? anchor,
+      VoidCallback? onStart,
+      bool voice = true}) async {
     if (!_go) return;
     final done = Completer<void>();
     setState(() => _bubbles.add(_BubbleRequest(
@@ -941,6 +1044,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           anchor ?? StoryData.instance.speaker(speaker),
           done,
           lineKey,
+          voice: voice,
         )));
     onStart?.call();
     await done.future;
@@ -1359,6 +1463,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                           pumpkins: scene.pumpkins[layout] ?? const [],
                           running: ambientRunning(
                             clipPlaying: _clipFrames != null ||
+                                _revisitFrames != null ||
                                 _paths.phase == PathPhase.clip,
                             bookOpen: bookOpen,
                           ),
@@ -1428,6 +1533,19 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         onFinished: _onClipFinished,
                       ),
                     ),
+                  // The keeper's clip: the same layer and fit as a road clip.
+                  // Keyed: ambient life above comes and goes, the clip must
+                  // not restart when the list shifts.
+                  if (_revisitFrames != null)
+                    Positioned.fill(
+                      key: const ValueKey<String>('revisit_clip_slot'),
+                      child: PathClipPlayer(
+                        key: const ValueKey<String>('revisit_clip'),
+                        frames: _revisitFrames!,
+                        fps: _revisitFps,
+                        onFinished: _endRevisitClip,
+                      ),
+                    ),
                   if (_showRecipe && _recipeRect != null)
                     RecipePage(
                       recipe: RecipeData.instance.recipe(_recipeId)!,
@@ -1464,7 +1582,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         for (final b in _bubbles)
                           BubbleEntry(
                             id: b.id,
-                            speaker: b.speaker,
+                            speaker: b.voice ? b.speaker : null,
                             lineKey: b.key,
                             text: b.text,
                             anchor: b.anchor,
@@ -1701,17 +1819,21 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         return Positioned(
           left: p.dx - w / 2,
           top: p.dy - hh,
-          child: SwayingSignpost(
-            swaying: _paths.phase == PathPhase.waiting,
-            lifted: _lifted == item.onTap,
-            child: DialogueLabel(
-              textKey: item.label ?? '',
-              fallback: item.labelEn,
-              builder: (_, text) => Signpost(
-                label: text,
-                pointsLeft: item.id == 'sign_wizard',
-                height: h,
-                onTap: () => _onSignTap(item.onTap),
+          child: SignShake(
+            animation: _shake,
+            active: _shakeId == item.onTap,
+            child: SwayingSignpost(
+              swaying: _paths.phase == PathPhase.waiting,
+              lifted: _lifted == item.onTap,
+              child: DialogueLabel(
+                textKey: item.label ?? '',
+                fallback: item.labelEn,
+                builder: (_, text) => Signpost(
+                  label: text,
+                  pointsLeft: item.id == 'sign_wizard',
+                  height: h,
+                  onTap: () => _onSignTap(item.onTap),
+                ),
               ),
             ),
           ),
@@ -1741,8 +1863,12 @@ class _FlyRequest {
 
 class _BubbleRequest {
   _BubbleRequest(
-      this.id, this.speaker, this.text, this.anchor, this.done, this.key);
+      this.id, this.speaker, this.text, this.anchor, this.done, this.key,
+      {this.voice = true});
   final int id;
+
+  /// False: the bubble makes no voice sound.
+  final bool voice;
   final String speaker;
   final String? key;
   final String text;

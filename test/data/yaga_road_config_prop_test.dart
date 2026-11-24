@@ -318,7 +318,7 @@ const List<_Case> _cases = [
 /// (requirements 8.3, 9, 10 and 5).
 const List<String> _authorWrongLines = [
   'Ha! The forest spun you round. Try again!',
-  'Wrong rope, little one! The spiders are laughing.',
+  'Wrong rope, traveller! The spiders are laughing.',
   'Back already? The hut won\'t come to you by itself!',
 ];
 
