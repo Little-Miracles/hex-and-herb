@@ -36,26 +36,34 @@ void main() {
 
   test('lab texts are the author texts, word for word', () {
     expect(lab.text('wrong_olive_oil'),
-        'Olive oil? Good for a salad, not for this elixir.');
+        'Olive oil?! We are brewing starlight, apprentice, not tossing a salad!');
     expect(lab.text('wrong_lime'),
-        'A lime is not a lemon, apprentice. Look again.');
-    expect(
-        lab.text('wrong_maple_syrup'), 'Sweet, but the recipe asks for honey.');
-    expect(lab.text('starlight'),
-        'Starlight caught. Go — the Water Spirit is waiting.');
-    expect(lab.text('vial_label'), 'Starlight vial');
+        "Too green, too cheeky! That's a lime — it belongs in a pirate's mug, not my cauldron!");
+    expect(lab.text('wrong_maple_syrup'),
+        'Maple syrup? Lovely on pancakes, a disaster for the planets!');
+    expect(lab.text('wrong_pear'),
+        'Yellow, I grant you. But a pear is no lemon, apprentice.');
+    expect(lab.text('wrong_jam'),
+        "Cherry jam! Sweet, but red as a dragon's nose — not honey.");
+    expect(lab.text('wrong_potion_brown'),
+        'That is my cough syrup. Brown, yes — oil, no.');
+    expect(lab.text('starlight'), 'Starlight caught — well done, apprentice!');
+    expect(lab.text('vial_label'), 'Vial of starlight');
   });
 
   test('item names are the author names', () {
+    // 25 pictures in three groups (24 Nov): fruit on the middle table, honey
+    // jars on the left table, bottles on the mantel.
     expect(lab.items.map((i) => i.name).toList(), [
-      'Lemon',
-      'Flaxseed oil',
-      'Honey',
-      'Olive oil',
-      'Lime',
-      'Maple syrup',
-      'Honey?',
+      'Grapes', 'Pear', 'Lemon', 'Orange', 'Mandarin', 'Bananas', 'Apple',
+      'Lime', 'Maple syrup', 'Honey?', 'Cherry jam', 'Honey', 'Pollen',
+      'Honey?', 'Maple syrup', 'Purple potion', 'Olive oil', 'Pink potion',
+      'Green potion', 'Brown potion', 'Teal potion', 'Blue potion',
+      'Red potion', 'Flaxseed oil', 'Sky-blue potion',
     ]);
+    // Two skull traps among the honey jars.
+    expect(lab.items.where((i) => i.trap).map((i) => i.id).toList(),
+        ['honey_skull', 'honey_twin']);
     expect(lab.required, ['lemon', 'flaxseed_oil', 'honey']);
     // The twin jar has no remark: it explodes and the Wizard says one of
     // the `explosion` lines instead.
@@ -143,7 +151,7 @@ void main() {
         r.top >= 0 &&
         r.right <= pic.right &&
         r.bottom <= pic.bottom;
-    expect(lab.items.length, 7);
+    expect(lab.items.length, 25);
     final all = <String, dynamic>{
       'telescope': lab.telescopeRect,
       'vial': lab.vialRect,
@@ -162,9 +170,20 @@ void main() {
     ]) {
       expect(inside(e), isTrue);
     }
+    // Since 24 Nov the things are pictures packed in a bowl or a row: things
+    // of the same group may touch, but never another group, the telescope,
+    // the vial or the door.
+    String groupOf(String key) {
+      for (final i in lab.items) {
+        if (i.id == key) return i.group;
+      }
+      return key;
+    }
+
     final keys = all.keys.toList();
     for (var a = 0; a < keys.length; a++) {
       for (var b = a + 1; b < keys.length; b++) {
+        if (groupOf(keys[a]) == groupOf(keys[b])) continue;
         expect(all[keys[a]].overlaps(all[keys[b]]), isFalse,
             reason: '${keys[a]} / ${keys[b]}');
       }

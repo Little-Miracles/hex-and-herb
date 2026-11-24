@@ -26,3 +26,16 @@ The laboratory was rated "0 out of 10 as a game": the items stand in one strip (
 
 ## Texts
 English only, in `finale_lab.json`: `explosion`, `telescope_wrong`, `telescope_fast`, `telescope_late`. No gendered words for the apprentice.
+
+## 24 November — tasks Part C (by Claude, by hand, after the author's playthrough videos)
+
+Not to be confused with "Part C. Telescope as a game" above: this part is the third day of work on the laboratory.
+
+1. **Pictures instead of drawn spots.** 25 items with their own `image`, in three groups: fruit in a bowl on the middle table (bowl back and front are `props`, drawn behind and in front of the fruit), a row of honey jars on the left table with two skull traps (`honey_skull`, `honey_twin`, −3 each), a row of bottles on the mantel. Every decoy has its own `wrong_*` line. A picture item fills its spot exactly (a 44 px box would cover its neighbours in the bowl and the rows).
+2. **Talk order.** `ask_recipe` → the apprentice's line (the camera shows the skeleton at the right edge) → `two_halves` (one line whether Baba Yaga was visited or not) → `table_ask_2` → the book on the desk. After the third find he finishes his remark, says `table_ask` ("Thank you… Jupiter… dusty lens"), and only then the telescope task shows.
+3. **Soot and wave.** A right find wipes the soot (screen and `LabGame._sooty = false`); the clean Wizard waves with `wizard_wave_01..25`, played forward and back, 12 fps.
+4. **Blasts.** The first blast plays `wizard_sooty_read_01..25` (he reads a smoking book, loops there and back); the second plays `wizard_sooty_smoke_01..25` (he coughs a puff of smoke, once).
+5. **Close-ups.** In the lens and telescope views the task sits at the bottom on a parchment card (`ViewTaskCard`).
+6. **Stones.** The Wizard explains first (`stones_lost`), then the pumpkins run and the task shows. Three moves (`StoneMove`: peek, chase, dance). A stone is caught on the press itself (`Listener.onPointerDown`), not on tap-up. `stones_give` rewritten; `_stonesDone` runs once. A missed stone costs 1 point.
+7. **Vial and door.** The full vial is no longer drawn on the table (it is in the satchel). The door at his finger is grey and not tappable while he talks.
+8. **Camera.** A planned way back after a blast or a wave is dropped when the player moves the view (`_camGen`, `_playerMoved`).

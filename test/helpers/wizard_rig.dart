@@ -22,6 +22,7 @@ import 'package:hex_and_herb/main.dart' show FadeRoute;
 import 'package:hex_and_herb/screens/wizard_lab_screen.dart';
 import 'package:hex_and_herb/screens/wizard_road_screen.dart';
 import 'package:hex_and_herb/widgets/gate_stage.dart';
+import 'package:hex_and_herb/widgets/play/steady_tap.dart';
 import 'package:hex_and_herb/game/tower_spell_choice.dart';
 import 'package:hex_and_herb/widgets/story_bubble.dart';
 import 'package:hex_and_herb/widgets/tower_cards.dart';
@@ -103,6 +104,9 @@ Future<WizardRoadConfig> prepareWizard(WidgetTester tester,
     // with a laboratory that was never visited.
     await FinaleProgress.instance.reset();
   });
+  // A test that failed before leaveWizard leaves the chain stuck in its dead
+  // fake clock; without this the next test hangs for 10 minutes.
+  VoiceService.instance.resetQueueForTesting();
   await _adoptVoiceQueue(tester);
   VoiceService.instance.backend = voice ?? RecordingVoice();
   final result = await tester
@@ -157,6 +161,13 @@ Future<WizardRig> makeWizardRig(WidgetTester tester, Size size,
     {int points = 10, bool soundOn = true}) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
+  // A test that fails before leaveWizard would leave the voice chain in its
+  // dead fake clock, and the next test would hang for 10 minutes waiting on
+  // it. Flush and move the chain here as well (twice is harmless).
+  addTearDown(() async {
+    await tester.pump();
+    await _settleVoiceQueue(tester);
+  });
   final voice = RecordingVoice();
   final cfg = await prepareWizard(tester, voice: voice);
   final audio = AudioState();
@@ -325,4 +336,34 @@ Future<void> _adoptVoiceQueue(WidgetTester tester) async {
   voices.stop('wizard');
   await tester.pump();
   voices.backend = keep;
+}
+
+/// The laboratory table since 23 Nov: after his talk the Wizard sends the
+/// player to the book on his desk; its page has "Find them", which starts the
+/// search. Taps the bubbles away until the book glows, then reads it.
+///
+/// On a 390 px phone the row of the book page overflows with the square test
+/// font only ("Flaxseed oil" = 180 px); that one overflow is taken here.
+Future<void> readLabBook(WidgetTester tester) async {
+  final book = find.byKey(const Key('lab_table_book'));
+  await tapThroughUntil(tester, () => book.evaluate().isNotEmpty);
+  await tester.pump(const Duration(milliseconds: 100));
+  tester.widget<SteadyTap>(book).onTap();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byKey(const Key('lab_book_find')));
+  await tester.pump(const Duration(milliseconds: 300));
+  final e = tester.takeException();
+  expect(e == null || '$e'.contains('overflowed'), isTrue, reason: '$e');
+}
+
+/// The Wizard's wave (24 Nov) is a FrameAnimationWidget: it precaches its 25
+/// pictures before it plays, and the pictures only load on the real clock.
+/// Waits for the wave to show, lets the pictures load, then lets it play out.
+Future<void> letWaveFramesLoad(WidgetTester tester) async {
+  final wave = find.byKey(const Key('lab_wizard_wave'));
+  await pumpUntil(tester, () => wave.evaluate().isNotEmpty, 3000, step: 50);
+  if (wave.evaluate().isEmpty) return;
+  await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1500)));
+  await pumpUntil(tester, () => wave.evaluate().isEmpty, 8000, step: 50);
 }

@@ -39,10 +39,14 @@ void main() {
       expect(twin.trap, isTrue);
       expect(twin.penalty, 3);
       expect(twin.correct, isFalse);
-      // Far from the real honey: more than a third of the picture apart.
-      final honey = cfg.item('honey')!;
-      expect((twin.spot.center - honey.spot.center).distance,
-          greaterThan(cfg.picture.width / 3));
+      // Since 24 Nov the twin stands in the row of honey jars, next to the
+      // real honey and a second skull trap.
+      expect(twin.group, 'honey');
+      expect(cfg.item('honey')!.group, 'honey');
+      final skull = cfg.item('honey_skull')!;
+      expect(skull.trap, isTrue);
+      expect(skull.penalty, 3);
+      expect(skull.group, 'honey');
       expect(cfg.explosion, [
         '*cough* ... Look closer next time, apprentice. Honey does not wear a skull.',
         'My beard! My beautiful beard! Read the labels!',
@@ -62,14 +66,19 @@ void main() {
       expect(cfg.hintAfterMs, 30000);
     });
 
-    test('no two spots side by side; decoys away from their look-alikes', () {
-      final items = cfg.items;
-      for (var a = 0; a < items.length; a++) {
-        for (var b = a + 1; b < items.length; b++) {
-          final gap = (items[a].spot.center - items[b].spot.center).distance;
-          expect(gap, greaterThan(150),
-              reason: '${items[a].id} / ${items[b].id}');
-        }
+    // 24 Nov: look-alikes now stand together on purpose (a fruit bowl, a row
+    // of honey jars, a row of bottles). Each right thing hides in its own
+    // group among decoys, and the groups are far apart.
+    test('each right thing hides in its own group among decoys', () {
+      final groups = <String, List<LabItemDef>>{};
+      for (final i in cfg.items) {
+        expect(i.group, isNotEmpty, reason: i.id);
+        groups.putIfAbsent(i.group, () => []).add(i);
+      }
+      expect(groups.keys.toSet(), {'fruit', 'honey', 'oil'});
+      for (final g in groups.values) {
+        expect(g.where((i) => i.correct).length, 1);
+        expect(g.where((i) => !i.correct).length, greaterThanOrEqualTo(5));
       }
       for (final pair in const [
         ['lemon', 'lime'],
@@ -77,10 +86,19 @@ void main() {
         ['flaxseed_oil', 'olive_oil'],
         ['honey', 'honey_twin'],
       ]) {
-        final d =
-            (cfg.item(pair[0])!.spot.center - cfg.item(pair[1])!.spot.center)
-                .distance;
-        expect(d, greaterThan(400), reason: pair.join(' / '));
+        expect(cfg.item(pair[0])!.group, cfg.item(pair[1])!.group,
+            reason: pair.join(' / '));
+      }
+      Offset centre(List<LabItemDef> g) =>
+          g.map((i) => i.spot.center).reduce((a, b) => a + b) / g.length.toDouble();
+      final keys = groups.keys.toList();
+      for (var a = 0; a < keys.length; a++) {
+        for (var b = a + 1; b < keys.length; b++) {
+          expect(
+              (centre(groups[keys[a]]!) - centre(groups[keys[b]]!)).distance,
+              greaterThan(400),
+              reason: '${keys[a]} / ${keys[b]}');
+        }
       }
     });
   });
@@ -102,6 +120,16 @@ void main() {
         ..restore(g.toJson());
       expect(back.sooty, isTrue);
       expect(back.penalised, contains('honey_twin'));
+    });
+
+    test('the skull jar is a trap too; a right find wipes the soot', () {
+      final l = MemoryKitchenLedger(10);
+      final g = LabGame(cfg, l, RecipeStore.forTesting());
+      expect(g.take('honey_skull'), GatherResult.wrong);
+      expect(l.events.single.points, -3);
+      expect(g.sooty, isTrue);
+      expect(g.take('lemon'), GatherResult.right);
+      expect(g.sooty, isFalse);
     });
 
     test('other decoys still cost 1 and leave the Wizard clean', () {
@@ -261,7 +289,10 @@ void main() {
       expect(lost, lessThanOrEqualTo(maxLoss));
       expect(paid, lessThanOrEqualTo(cfg.required.length * cfg.pointsRight));
       expect(l.score, greaterThanOrEqualTo(start - maxLoss));
-      expect(g.sooty, g.penalised.contains('honey_twin'));
+      // Sooty only after a trap; a right find wipes the soot (24 Nov).
+      if (g.sooty) {
+        expect(g.penalised.any((id) => cfg.item(id)!.trap), isTrue);
+      }
     }
   }, iterations: 200);
 

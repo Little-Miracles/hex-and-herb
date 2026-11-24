@@ -364,21 +364,19 @@ void main() {
     await leaveWizard(tester);
   });
 
-  testWidgets('on a portrait screen the picture pans by itself until a drag',
+  // 23 Nov: the room swinging to and fro while the Wizard talked looked
+  // aimless; on a portrait screen too the camera moves only on purpose
+  // (glides to the speaker or the book, the arrows, a drag).
+  testWidgets('on a portrait screen the picture does not swing by itself',
       (tester) async {
-    final rig = await _pumpLab(tester, _phone);
-    // Not before the greeting is over.
-    await pumpFor(tester, 800, step: 100);
-    final start = _viewX(tester);
-    await _skipBubbles(tester, () => _bubbleText(tester) == null &&
-        _viewX(tester) != start);
-    await pumpFor(tester, 2000, step: 100);
-    final moving = _viewX(tester);
-    await pumpFor(tester, 1000, step: 100);
-    expect(_viewX(tester), isNot(moving), reason: 'it keeps panning');
-    expect(rig.cfg.lab.pan.startAfterGreeting, isTrue);
+    await _pumpLab(tester, _phone);
+    await _skipBubbles(tester, () => _bubbleText(tester) == null);
+    await pumpFor(tester, 2000, step: 100); // a glide on purpose ends
+    final still = _viewX(tester);
+    await pumpFor(tester, 3000, step: 100);
+    expect(_viewX(tester), still, reason: 'no look-around pan');
 
-    // The first drag takes over for good.
+    // A drag leaves the view where the finger let go.
     await tester.drag(_picture(), const Offset(10, 0), warnIfMissed: false);
     await tester.pump();
     final held = _viewX(tester);

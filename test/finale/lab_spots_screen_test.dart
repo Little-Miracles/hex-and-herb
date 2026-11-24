@@ -73,6 +73,7 @@ Finder _spots() => find.byKey(LabSpots.layerKey);
 Finder _spot(String id) => find.byKey(LabSpots.spotKey(id));
 
 Future<void> _toRoom(WidgetTester tester) async {
+  await readLabBook(tester);
   await tapThroughUntil(tester, () => _spots().evaluate().isNotEmpty);
   await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
   await pumpFor(tester, 1800, step: 100); // the glide ends
@@ -116,12 +117,14 @@ void main() {
     await leaveWizard(tester);
   });
 
-  testWidgets('spots move with the picture and are at least 44 px',
+  // 24 Nov: the things are pictures that fill their spot exactly (a 44 px
+  // box would cover the neighbours in the bowl and the rows).
+  testWidgets('spots move with the picture and keep their size',
       (tester) async {
     final lab = await _pump(tester);
     await _toRoom(tester);
     final before = tester.getRect(_spot('lemon'));
-    expect(before.width, greaterThanOrEqualTo(44));
+    expect(before.width, greaterThan(0));
     await tester.dragFrom(const Offset(640, 760), const Offset(-200, 0));
     await tester.pump(const Duration(milliseconds: 50));
     final after = tester.getRect(_spot('lemon'));
@@ -140,13 +143,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(lab.ledger.events.single.id, 'lab_wrong_honey_twin');
     expect(lab.ledger.events.single.points, -3);
-    expect(find.byKey(const Key('lab_wizard_sooty')), findsOneWidget);
+    // The first blast: he reads a smoking book (24 Nov frames).
+    expect(find.byKey(const Key('lab_wizard_sooty_read')), findsOneWidget);
     expect(_spot('honey_twin'), findsNothing, reason: 'the jar is gone');
     await pumpFor(tester, 1200, step: 50);
     expect(bubbleEntries(tester).map((e) => e.text), [lab.cfg.explosion.first]);
     expect(lab.progress.lab?['sooty'], isTrue);
     await pumpFor(tester, 2000, step: 100);
-    expect(find.byKey(const Key('lab_wizard_sooty')), findsOneWidget);
+    expect(find.byKey(const Key('lab_wizard_sooty_read')), findsOneWidget,
+        reason: 'the reading clip loops there and back');
     await leaveWizard(tester);
   });
 

@@ -19,6 +19,7 @@ import 'package:hex_and_herb/widgets/finale/telescope_view.dart';
 import 'package:hex_and_herb/widgets/play/lab_spots.dart';
 
 import '../helpers/kitchen_rig.dart';
+import '../helpers/quiet_fonts.dart';
 import '../helpers/wizard_rig.dart';
 
 const Size _laptop = Size(1280, 800);
@@ -111,15 +112,6 @@ Future<void> _dragRing(WidgetTester tester, int ring, double dx) async {
   await tester.pump(const Duration(milliseconds: 16));
 }
 
-double _vialFill(WidgetTester tester) {
-  final f = find.descendant(
-      of: find.byKey(const Key('lab_vial')),
-      matching: find.byWidgetPredicate(
-          (w) => w is CustomPaint && w.painter is VialFillPainter));
-  if (f.evaluate().isEmpty) return -1;
-  return (tester.widget<CustomPaint>(f).painter! as VialFillPainter).fill;
-}
-
 TelescopeRingsPainter _rings(WidgetTester tester) =>
     tester.widget<CustomPaint>(find.byKey(TelescopeView.ringsKey)).painter!
         as TelescopeRingsPainter;
@@ -130,30 +122,38 @@ void main() {
   testWidgets(
       'the telescope glows only after the table; an early tap is ignored',
       (tester) async {
-    final lab = await _pump(tester);
-    await tapThroughUntil(
-        tester, () => find.byKey(LabSpots.layerKey).evaluate().isNotEmpty);
-    await _clearBubbles(tester);
-    // While the table is open: no glow, and a tap on the telescope opens
-    // nothing.
-    expect(_glow(), findsNothing);
-    await tester.tap(_zone(), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(_view(), findsNothing);
-    await _take(tester, 'lemon');
-    await _take(tester, 'honey');
-    await _take(tester, 'flaxseed_oil');
-    expect(lab.game.stage, LabStage.telescope);
-    // The third thing closes the table; the glow comes within a second.
-    await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.byKey(LabSpots.layerKey), findsNothing);
-    await _clearBubbles(tester);
-    expect(_glow(), findsOneWidget);
-    // A tap opens the close-up within 500 ms.
-    await tester.tap(_zone(), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(_view(), findsOneWidget);
-    await leaveWizard(tester);
+    // The wave pictures load on the real clock, where the web fonts of the
+    // test fail to load; quietFonts lets only those failures pass.
+    await quietFonts(() async {
+      final lab = await _pump(tester);
+      await readLabBook(tester);
+      await tapThroughUntil(
+          tester, () => find.byKey(LabSpots.layerKey).evaluate().isNotEmpty);
+      await _clearBubbles(tester);
+      // While the table is open: no glow, and a tap on the telescope opens
+      // nothing.
+      expect(_glow(), findsNothing);
+      await tester.tap(_zone(), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(_view(), findsNothing);
+      await _take(tester, 'lemon');
+      await _take(tester, 'honey');
+      await _take(tester, 'flaxseed_oil');
+      expect(lab.game.stage, LabStage.telescope);
+      // The third thing closes the table; he waves, says table_ask and only
+      // then the telescope glows (24 Nov).
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(find.byKey(LabSpots.layerKey), findsNothing);
+      await letWaveFramesLoad(tester);
+      await tapThroughUntil(tester, () => _glow().evaluate().isNotEmpty);
+      await _clearBubbles(tester);
+      expect(_glow(), findsOneWidget);
+      // A tap opens the close-up within 500 ms.
+      await tester.tap(_zone(), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_view(), findsOneWidget);
+      await leaveWizard(tester);
+    });
   });
 
   testWidgets('solving fills the vial, pays 20 once and gives one card',
@@ -162,7 +162,8 @@ void main() {
     await tapThroughUntil(tester, () => _glow().evaluate().isNotEmpty);
     await _clearBubbles(tester);
     await _openView(tester);
-    expect(find.text('Starlight vial', findRichText: true), findsOneWidget);
+    expect(find.text(lab.cfg.text('vial_label'), findRichText: true),
+        findsOneWidget);
     // Start angles 70 and -110; 0.5 degree per pixel.
     await _dragRing(tester, 0, -140);
     await _dragRing(tester, 1, 220);
@@ -221,17 +222,15 @@ void main() {
     await leaveWizard(tester);
   });
 
-  testWidgets('back in the finished lab: the vial is full and nothing starts',
+  // 24 Nov: the full vial is in the satchel, no longer drawn on the table.
+  testWidgets('back in the finished lab: no vial on the table, nothing starts',
       (tester) async {
     final rig = await makeWizardRig(tester, _laptop);
     final cfg = _cfg();
     final satchel = ArtifactsState.fromItems([
-      ArtifactItem(
-          id: 'magician_part',
-          label: 'p',
-          image: 'p',
-          collected: true,
-          gather: false),
+      for (final id in ['magician_part', 'magician_stones'])
+        ArtifactItem(
+            id: id, label: 'p', image: 'p', collected: true, gather: false),
     ]);
     await tester.pumpWidget(wizardApp(
       WizardLabScreen(
@@ -247,18 +246,14 @@ void main() {
       rig,
     ));
     await tester.pump(const Duration(milliseconds: 16));
-    await tapThroughUntil(tester, () => _vialFill(tester) == 1);
+    await tapThroughUntil(tester,
+        () => find.byKey(const Key('lab_door_zone')).evaluate().isNotEmpty);
     await _clearBubbles(tester);
     await pumpFor(tester, 1500);
-    final fill = tester
-        .widget<CustomPaint>(find.descendant(
-            of: find.byKey(const Key('lab_vial')),
-            matching: find.byWidgetPredicate(
-                (w) => w is CustomPaint && w.painter is VialFillPainter)))
-        .painter! as VialFillPainter;
-    expect(fill.fill, 1);
+    expect(find.byKey(const Key('lab_vial')), findsNothing);
     expect(_glow(), findsNothing);
     expect(find.byKey(LabSpots.layerKey), findsNothing);
+    expect(find.byKey(const Key('lab_stone_catch')), findsNothing);
     await leaveWizard(tester);
   });
 }

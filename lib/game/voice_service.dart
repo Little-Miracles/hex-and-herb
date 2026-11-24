@@ -100,6 +100,17 @@ class VoiceService {
     _loaded = true;
   }
 
+  /// Drops a voice chain left behind by a widget test that failed midway
+  /// (its fake clock never runs again, so the next test would wait forever).
+  @visibleForTesting
+  void resetQueueForTesting() {
+    _queue = Future<void>.value();
+    _token++;
+    _current = null;
+    _currentLoops = false;
+    _startedAt = null;
+  }
+
   /// True when [speaker]'s voice loops while the bubble is on screen.
   bool hasLoop(String speaker) => _voices[speaker]?.loop != null;
 

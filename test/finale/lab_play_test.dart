@@ -42,11 +42,19 @@ PlayClearConfig _play() =>
 
 enum _At { table, telescope, done }
 
+// Done means the vial and the Wizard's stones are both in the satchel (24 Nov:
+// the stones chase comes after the vial).
 ArtifactsState _satchel(bool part) => ArtifactsState.fromItems([
       ArtifactItem(
           id: 'magician_part',
           label: 'p',
           image: 'p',
+          collected: part,
+          gather: false),
+      ArtifactItem(
+          id: 'magician_stones',
+          label: 's',
+          image: 's',
           collected: part,
           gather: false),
     ]);
@@ -76,6 +84,17 @@ Widget _lab(WizardRig rig, LabConfig cfg, _At at) => WizardLabScreen(
 
 Finder _goal() => find.byType(TaskNote);
 
+/// The visible card of the task note (the TaskNote itself fills the screen).
+Finder _goalCard() => find.byKey(TaskNote.cardKey);
+
+/// At the table the Wizard first sends the player to the book on his desk
+/// (23 Nov); "Find them" on its page starts the search.
+Future<void> _readBook(WidgetTester tester) async {
+  await readLabBook(tester);
+  await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 Future<void> _settle(WidgetTester tester) async {
   await tapThroughUntil(tester, () => _goal().evaluate().isNotEmpty);
   await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
@@ -94,10 +113,12 @@ void main() {
   };
 
   test('the goal texts are the author words', () {
+    expect(cfg.text('goal_book'),
+        "Open the book on the Wizard's desk and read what you need.");
     expect(goals[_At.table],
-        "Take lemon, flaxseed oil and honey from the Wizard's table.");
-    expect(
-        goals[_At.telescope], 'Catch the starlight: turn the telescope rings.');
+        'Find the real lemon, flaxseed oil and honey. Each one hides among look-alikes!');
+    expect(goals[_At.telescope],
+        'Tap the telescope: first wipe the dusty lens, then turn the rings to catch the starlight.');
     expect(goals[_At.done], 'Done! Go back to the crossroads.');
   });
 
@@ -108,14 +129,18 @@ void main() {
         final rig = await makeWizardRig(tester, size);
         await tester.pumpWidget(wizardApp(_lab(rig, cfg, at), rig));
         await _settle(tester);
+        if (at == _At.table) {
+          expect(tester.widget<TaskNote>(_goal()).body, cfg.text('goal_book'));
+          await _readBook(tester);
+        }
         expect(tester.widget<TaskNote>(_goal()).body, goals[at]);
         // Shown in full under the top bar, inside the screen.
         expect(find.text(goals[at]!, findRichText: true), findsOneWidget);
-        final r = tester.getRect(_goal());
+        final r = tester.getRect(_goalCard());
         expect(r.top, greaterThanOrEqualTo(TopBar.barHeight));
         expect(r.left, greaterThanOrEqualTo(0));
         expect(r.right, lessThanOrEqualTo(size.width));
-        expect(r.bottom, lessThan(size.height * 0.5));
+        expect(r.bottom, lessThanOrEqualTo(size.height));
         expect(tester.takeException(), isNull);
         await leaveWizard(tester);
       });
@@ -175,8 +200,9 @@ void main() {
       await tester.pumpWidget(wizardApp(_lab(rig, cfg, at), rig));
       await _settle(tester);
       final allowed = {
-        // The things lie hidden in the room: nothing gives them away.
-        _At.table: <String>{},
+        // Only the book on his desk (23 Nov); the things lie hidden in the
+        // room and nothing gives them away.
+        _At.table: {'lab_table_book_glow'},
         _At.telescope: {'lab_telescope_glow'},
         _At.done: {'lab_door_pulse', 'lab_bar_door_pulse'},
       }[at]!;

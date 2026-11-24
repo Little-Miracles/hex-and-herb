@@ -23,15 +23,17 @@ void main() {
 
   test('table texts are the author words', () {
     expect(lab.text('table_ask'),
-        'Lemon, flaxseed oil and honey wait on my table. Bring them, then we catch some starlight.');
+        'Thank you, apprentice! Tonight Jupiter meets the Moon — once in a hundred years — but my telescope lens is covered in star dust. Wipe it clean, then turn the rings and catch the starlight for your vial.');
+    expect(lab.text('table_ask_2'),
+        'The light of the stars cannot be bought — only earned. Help me tonight, and a spark of it will go into your elixir.');
+    expect(lab.text('two_halves'),
+        'Every elixir has two halves that balance each other: the earthly one — herbs — and the heavenly one — light. Whichever half comes first, ours is right here. Let us begin!');
     expect(lab.text('goal_table'),
-        "Take lemon, flaxseed oil and honey from the Wizard's table.");
+        'Find the real lemon, flaxseed oil and honey. Each one hides among look-alikes!');
     expect(lab.text('goal_telescope'),
-        'Catch the starlight: turn the telescope rings.');
-    expect(lab.text('starlight'),
-        'Starlight caught. Go — the Water Spirit is waiting.');
+        'Tap the telescope: first wipe the dusty lens, then turn the rings to catch the starlight.');
+    expect(lab.text('starlight'), 'Starlight caught — well done, apprentice!');
   });
-
   test('repeat lines (19 Nov) and decoy lines are supplied', () {
     for (final k in ['idle_table', 'idle_telescope', 'idle_done']) {
       expect(lab.text(k), isNot(kMissingText), reason: k);

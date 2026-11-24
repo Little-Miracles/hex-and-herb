@@ -76,9 +76,12 @@ Future<_Lab> _pump(WidgetTester tester,
 Finder _table() => find.byKey(LabSpots.layerKey);
 Finder _item(String id) => find.byKey(LabSpots.spotKey(id));
 
-/// Taps the greeting bubbles away until the table is open.
+/// Taps the talk away, reads the book on his desk ("Find them") and lets
+/// his "I show you only once" line end: the things lie in the room.
 Future<void> _toTable(WidgetTester tester) async {
+  await readLabBook(tester);
   await tapThroughUntil(tester, () => _table().evaluate().isNotEmpty);
+  await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
   await tester.pump(const Duration(milliseconds: 100));
 }
 
@@ -105,17 +108,33 @@ void main() {
 
   for (final size in [_laptop, _phone]) {
     testWidgets(
-        'after the greeting: the table line, the glide, seven spots, no table, goal line '
+        'after the greeting and the book: the help line, the spots, goal line '
         '(${size.width.toInt()})', (tester) async {
       final lab = await _pump(tester, size: size);
-      await _toTable(tester);
-      expect(_bubbleTexts(tester), [lab.cfg.text('table_ask')]);
+      await readLabBook(tester);
+      // "This first time I show you where to look" (24 Nov order).
+      await pumpUntil(
+          tester,
+          () => _bubbleTexts(tester).contains(lab.cfg.text('first_help')),
+          3000,
+          step: 50);
+      expect(_bubbleTexts(tester).last, lab.cfg.text('first_help'));
+      await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
       expect(_goal(tester), lab.cfg.text('goal_table'));
       expect(find.byType(TablePanel), findsNothing);
+      // The things are pictures that fill their spot exactly (24 Nov): in a
+      // bowl or a row a 44 px box would cover the neighbours.
+      final align = Alignment(
+          (tester.widget<Image>(find.byKey(const Key('lab_picture'))).alignment
+                  as Alignment)
+              .x,
+          0);
       for (final item in lab.cfg.items) {
+        final want = labRectOnScreen(size, lab.rig.cfg.lab.imageAspect, align,
+            item.spot, lab.cfg.picture);
         final r = tester.getRect(_item(item.id));
-        expect(r.width, greaterThanOrEqualTo(44), reason: item.id);
-        expect(r.height, greaterThanOrEqualTo(44), reason: item.id);
+        expect(r.width, closeTo(want.width, 0.5), reason: item.id);
+        expect(r.height, closeTo(want.height, 0.5), reason: item.id);
       }
       expect(_strip(tester).foundCount, 0);
       expect(tester.takeException(), isNull);
@@ -158,9 +177,15 @@ void main() {
       final entry = bubbleEntries(tester).single;
       expect(entry.autoCloseMs, lab.cfg.wrongBubbleMs);
       expect(entry.showClose, isFalse);
-      await pumpFor(tester, lab.cfg.wrongBubbleMs + 300, step: 50);
+      // It closes by itself (a long line types longer first).
+      await pumpUntil(tester, () => bubbleEntries(tester).isEmpty,
+          lab.cfg.wrongBubbleMs + 6000,
+          step: 50);
       expect(bubbleEntries(tester), isEmpty);
-      // Again: the line again, no second penalty.
+      // Again: the line again, no second penalty. The screen drops a second
+      // report of one tap within 400 ms of the real clock (23 Nov).
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 450)));
       await _tapItem(tester, id);
       await pumpFor(tester, 300, step: 50);
       expect(lab.ledger.events.length, 1);
@@ -181,7 +206,17 @@ void main() {
     expect(lab.game.stage, LabStage.telescope);
     await pumpFor(tester, 1000, step: 50);
     expect(_table(), findsNothing);
-    expect(_goal(tester), lab.cfg.text('goal_telescope'));
+    // 24 Nov: he finishes his remark and says table_ask ("Thank you…
+    // Jupiter… dusty lens"); only then the telescope task shows.
+    var saidAsk = false;
+    await letWaveFramesLoad(tester);
+    await tapThroughUntil(tester, () {
+      if (_bubbleTexts(tester).contains(lab.cfg.text('table_ask'))) {
+        saidAsk = true;
+      }
+      return _goal(tester) == lab.cfg.text('goal_telescope');
+    });
+    expect(saidAsk, isTrue);
     expect(lab.progress.lab?['step'], 'telescope');
     expect(lab.progress.lab?['found'], ['flaxseed_oil', 'honey', 'lemon']);
     await leaveWizard(tester);
@@ -196,6 +231,7 @@ void main() {
         'vial': false,
         'step': 'table',
         'greeted': true,
+        'book': true, // the book page was read before
       });
     final lab = await _pump(tester, progress: progress);
     await pumpFor(tester, 600, step: 50);
@@ -248,9 +284,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tapThroughUntil(tester,
           () => find.byKey(const Key('lab_door_zone')).evaluate().isNotEmpty);
-      // The table line may stand over the door: let it end first.
-      await tapThroughUntil(tester, () => _table().evaluate().isNotEmpty);
-      await tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
+      // His talk may stand over the door: let it end first.
+      await _toTable(tester);
       await tester.pump(const Duration(milliseconds: 100));
       final door = find.byKey(const Key('lab_door_zone'));
       final size = tester.getSize(door);

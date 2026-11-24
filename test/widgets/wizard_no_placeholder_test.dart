@@ -33,7 +33,11 @@ void main() {
     // Built from parts so this file does not match itself.
     const word = 'Wizard' 'Placeholder' 'Screen';
     final hits = <String>[];
-    for (final f in [..._files('lib'), ..._files('test')]) {
+    // Only Dart files: macOS Finder leaves binary .DS_Store files here.
+    for (final f in [
+      ..._files('lib', ext: ['.dart']),
+      ..._files('test', ext: ['.dart'])
+    ]) {
       if (f.readAsStringSync().contains(word)) hits.add(f.path);
     }
     expect(hits, isEmpty);
