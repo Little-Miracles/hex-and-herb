@@ -533,7 +533,9 @@ class _BrewBenchState extends State<BrewBench> with TickerProviderStateMixin {
             animation: _splashAnim,
             builder: (_, __) {
               final t = _splashAnim.value;
-              final id = _splash!;
+              // The builder can run once more after the fall ended (25 Nov).
+              final id = _splash;
+              if (id == null) return const SizedBox.shrink();
               final top = Offset(_c.center.dx, _c.top - _c.height * 0.6);
               final into = Offset(_c.center.dx, _c.top + _c.height * 0.25);
               final sz = _c.width * 0.35;

@@ -226,20 +226,17 @@ void main() {
       });
     }
 
-    testQ('the ticks follow the satchel and stay filled when a part is used',
+    testQ('the ticks follow the satchel; with both halves the line goes',
         (tester) async {
       final w = await _world(tester, carried: ['herbal_base'], met: false);
       await _pumpGoal(tester, w);
       expect(_filledTicks(), 1);
 
+      // Both halves in (25 Nov, the author): the ticks are done and the old
+      // line does not stay over the crossroads work.
       w.satchel.collect('magician_part');
       await pumpFor(tester, 300);
-      expect(_filledTicks(), 2);
-
-      // A part that goes into the brew keeps its tick.
-      w.satchel.consume('satchel', 'herbal_base');
-      await pumpFor(tester, 300);
-      expect(_filledTicks(), 2);
+      expect(_goalText(tester), isNull);
       await leaveWizard(tester);
     });
 
@@ -279,11 +276,7 @@ void main() {
       await leaveWizard(tester);
     });
 
-    // KNOWN GAME BUG (25 Nov, not fixed here): during the arrival the goal
-    // line still shows the old ticks line, because `_goalText` falls back to
-    // `goal_ticks` while `_brewShown` is false
-    // (lib/screens/crossroads_screen.dart, `_goalText`, last return). The
-    // author wants no line while the keepers talk. Remove `skip` when fixed.
+    // The author wants no line while the keepers talk (25 Nov).
     testWidgets(
         'the old ticks line does not come back while the keepers talk',
         (tester) => quietFonts(() async {
@@ -292,8 +285,7 @@ void main() {
               final goals = await arrivalGoals(tester, w);
               expect(goals.values, everyElement(isNull));
               await leaveWizard(tester);
-            }),
-        skip: true);
+            }));
 
     testQ('the goal line is above an open bubble', (tester) async {
       final w = await _world(tester, carried: ['herbal_base']);

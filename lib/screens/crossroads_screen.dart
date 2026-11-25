@@ -2145,6 +2145,10 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       // ticks are done, they must not come back; no line until the next step.
       return null;
     }
+    // Both halves are in (the arrival plays): the ticks are done and must
+    // not come back (25 Nov).
+    final t = crossroadsTicks(_satchel);
+    if (t.herbs && t.star) return null;
     return quest.text('goal_ticks');
   }
 

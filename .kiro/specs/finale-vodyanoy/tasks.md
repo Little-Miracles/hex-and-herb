@@ -180,4 +180,4 @@
   - [x] 28.4 `BrewBench`: pot goes home, ring, half a turn, stirs, pouch, crystal refused, points, elixir
   - [x] 28.5 Goal lines with `Task: `, idle repeat; `dawn_test.dart` and `play_again_test.dart` deleted; config, debug-jump and revisit tests follow the new texts
 - [x] 29. Checkpoint: `flutter analyze` clean; one full run
-- [ ] 30. Open (found by the tests, not fixed): ticks line shows during the arrival; null check in `brew_bench.dart:536`; signs held through the water step
+- [x] 30. Found by the tests, fixed by Claude the same evening: no ticks line once both halves are in (the arrival included); the pouch splash builder returns nothing when `_splash` is null. Kept as intended: the signs stay held through the water step

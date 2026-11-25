@@ -140,15 +140,10 @@ String? _cueText(WidgetTester tester) {
   return tester.widget<RichText>(rich.first).text.toPlainText();
 }
 
-/// KNOWN GAME BUG (25 Nov, not fixed here): when a thing from the Wizard's
-/// pouch finishes falling, the splash builder runs once more with `_splash`
-/// already null (lib/widgets/finale/brew_bench.dart:536, `_splash!`) and
-/// throws a null-check error. The game goes on; this clears exactly that one
-/// error so the rest of the test can run.
+/// The splash builder used to throw a null-check error after a pouch thing
+/// fell (fixed 25 Nov in brew_bench.dart): no error is allowed now.
 void _allowSplashNullCheck(WidgetTester tester) {
-  final e = tester.takeException();
-  expect(e == null || e.toString().contains('Null check'), isTrue,
-      reason: 'only the known splash error is allowed, got $e');
+  expect(tester.takeException(), isNull);
 }
 
 /// Waits until the demo is over and it is the player's turn.
