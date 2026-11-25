@@ -4,6 +4,7 @@ import '../data/story_data.dart';
 import '../game/artifacts_state.dart';
 import '../game/storeroom_state.dart';
 import '../theme.dart';
+import 'panel_scale.dart';
 import 'storeroom_window.dart';
 import 'spell_line_text.dart';
 import 'tr_text.dart';
@@ -33,6 +34,11 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
   /// or null.
   String? _openScroll;
 
+  /// The page's scale (set in build); the sizes below are written for the
+  /// right page of the book on a 390 px phone.
+  PanelScale _s = const PanelScale(kBookPageReference,
+      reference: kBookPageReference);
+
   @override
   void initState() {
     super.initState();
@@ -53,7 +59,15 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PanelScaleBuilder(
+        reference: kBookPageReference,
+        builder: (context, s) {
+          _s = s;
+          return _page();
+        },
+      );
+
+  Widget _page() {
     final satchel = ArtifactsState.instance;
     if (!satchel.loaded) return const SizedBox.shrink();
 
@@ -70,31 +84,31 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
           children: [
             if (satchel.gatherMode)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: EdgeInsets.only(bottom: _s.px(8)),
                 child: Text(
                   satchel.gatherLine,
                   style: HexColors.inkText(
-                    fontSize: 18,
+                    fontSize: _s.px(18),
                     fontWeight: FontWeight.w700,
                     height: 1.3,
                   ),
                 ),
               ),
             Wrap(
-              spacing: 10,
-              runSpacing: 10,
+              spacing: _s.px(10),
+              runSpacing: _s.px(10),
               children: [
                 for (final c in satchel.containers)
                   _card(
                     label: c.label,
                     image: c.image,
-                    imageSize: 80,
-                    width: 124,
+                    imageSize: _s.px(80),
+                    width: _s.px(124),
                     // No red cross: only the green check once it is packed.
                     badge: satchel.gatherMode &&
                             storeroom.loaded &&
                             storeroom.isCorrect
-                        ? const SatchelBadge(ok: true)
+                        ? SatchelBadge(ok: true, size: _s.px(26))
                         : null,
                     note: satchel.gatherMode &&
                             storeroom.loaded &&
@@ -110,8 +124,8 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                     _card(
                       label: b.label,
                       image: b.image,
-                      imageSize: 120,
-                      width: 164,
+                      imageSize: _s.px(120),
+                      width: _s.px(164),
                       onTap: b.action == _spellAction
                           ? () =>
                               setState(() => _openScroll = 'crossroads_spell')
@@ -147,21 +161,21 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                 child: Text(
                   container.label,
                   style: HexColors.inkText(
-                      fontSize: 22, fontWeight: FontWeight.w800),
+                      fontSize: _s.px(22), fontWeight: FontWeight.w800),
                 ),
               ),
             ]),
-            const SizedBox(height: 6),
+            SizedBox(height: _s.px(6)),
             Wrap(
-              spacing: 10,
-              runSpacing: 10,
+              spacing: _s.px(10),
+              runSpacing: _s.px(10),
               children: [
                 for (final item in container.carried)
                   _card(
                     label: item.label,
                     image: item.image,
-                    imageSize: 64,
-                    width: 104,
+                    imageSize: _s.px(64),
+                    width: _s.px(104),
                     check: satchel.gatherMode,
                     onTap: item.action == _spellAction ||
                             item.action == _scroll2Action
@@ -192,14 +206,14 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
       width: width,
       child: Material(
         color: HexColors.parchmentDark.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(_s.px(10)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(_s.px(10)),
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
-              padding: const EdgeInsets.all(6),
+              padding: EdgeInsets.all(_s.px(6)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -216,29 +230,30 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                         ),
                       ),
                       if (check)
-                        const Positioned(
-                          right: -6,
-                          top: -6,
-                          child: _CheckMark(),
+                        Positioned(
+                          right: -_s.px(6),
+                          top: -_s.px(6),
+                          child: _CheckMark(size: _s.px(22)),
                         ),
                       if (badge != null)
-                        Positioned(right: -8, top: -8, child: badge),
+                        Positioned(
+                            right: -_s.px(8), top: -_s.px(8), child: badge),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: _s.px(4)),
                   Text(
                     label,
                     textAlign: TextAlign.center,
                     style: HexColors.inkText(
-                        fontSize: 15, fontWeight: FontWeight.w700),
+                        fontSize: _s.px(15), fontWeight: FontWeight.w700),
                   ),
                   if (note != null) ...[
-                    const SizedBox(height: 4),
+                    SizedBox(height: _s.px(4)),
                     Text(
                       note,
                       textAlign: TextAlign.center,
                       style: HexColors.inkText(
-                          fontSize: 14,
+                          fontSize: _s.px(14),
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF6B4A2B)),
                     ),
@@ -277,22 +292,22 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
                 child: Text(
                   text.$1,
                   style: HexColors.inkText(
-                      fontSize: 22, fontWeight: FontWeight.w800),
+                      fontSize: _s.px(22), fontWeight: FontWeight.w800),
                 ),
               ),
             ]),
-            const SizedBox(height: 6),
+            SizedBox(height: _s.px(6)),
             // The spell stays in English; a small grey translation shows under
             // each line in other languages.
             for (final line in text.$2)
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: EdgeInsets.only(bottom: _s.px(6)),
                 child: SpellLineText(
                   english: line,
                   textAlign: TextAlign.left,
                   hintColor: const Color(0xFF6E6252),
                   style: HexColors.inkText(
-                    fontSize: 19,
+                    fontSize: _s.px(19),
                     fontWeight: FontWeight.w700,
                     height: 1.25,
                   ),
@@ -306,16 +321,17 @@ class _ArtifactsPageState extends State<ArtifactsPage> {
 }
 
 class _CheckMark extends StatelessWidget {
-  const _CheckMark();
+  const _CheckMark({required this.size});
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 22,
-        height: 22,
+        width: size,
+        height: size,
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
           color: Color(0xFF2E7D32),
         ),
-        child: const Icon(Icons.check, size: 16, color: Colors.white),
+        child: Icon(Icons.check, size: size * 0.72, color: Colors.white),
       );
 }

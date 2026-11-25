@@ -15,6 +15,7 @@ import '../services/translation_service.dart';
 import '../theme.dart';
 import 'bubble_shape.dart';
 import 'cover_frames.dart';
+import 'panel_scale.dart';
 import 'top_bar.dart';
 import 'typewriter_text.dart';
 
@@ -82,11 +83,12 @@ class _BubbleStageState extends State<BubbleStage> {
   /// Pages per (language, width, text); measuring is not free.
   final Map<String, List<String>> _pageCache = {};
 
-  List<String> _pagesFor(String text, String lang, double textW, double scale) {
-    final key = '$lang|${textW.round()}|$scale|$text';
+  List<String> _pagesFor(String text, String lang, double textW, double scale,
+      TextStyle style) {
+    final key = '$lang|${textW.round()}|$scale|${style.fontSize}|$text';
     if (_pageCache.length > 200) _pageCache.clear();
-    return _pageCache.putIfAbsent(key,
-        () => paginateBubble(text, bubbleTextStyle(), textW, scale: scale));
+    return _pageCache.putIfAbsent(
+        key, () => paginateBubble(text, style, textW, scale: scale));
   }
 
   @override
@@ -110,6 +112,13 @@ class _BubbleStageState extends State<BubbleStage> {
         final maxW = phone
             ? math.min(size.width * 0.8, 380.0)
             : math.min(size.width * 0.40, 380.0);
+        // Text and padding follow the bubble width (312 px on a 390 px
+        // phone). They shrink on a narrower phone but do not grow: the bubble
+        // is capped at 380 px, so larger text would only mean more pages.
+        final panel =
+            PanelScale(maxW, reference: kBubbleReferenceWidth, maxScale: 1);
+        final style = bubbleTextStyle(fontSize: panel.px(19));
+        final padX = panel.px(kBubblePadL) + kBubblePadR;
 
         final specs = <BubbleSpec>[];
         final anchors = <int, Offset>{};
@@ -132,13 +141,13 @@ class _BubbleStageState extends State<BubbleStage> {
           faces[id] = face;
 
           final shown = TranslationService.instance.t(entry.text, lang);
-          final list = _pagesFor(shown, lang, maxW - kBubblePadX, scale);
+          final list = _pagesFor(shown, lang, maxW - padX, scale, style);
           final page = math.min(_pageOf[id] ?? 0, list.length - 1);
           pages[id] = list;
           pageNow[id] = page;
-          final style = bubbleTextStyle();
           double heightFor(double w) => bubbleHeight(
-              measureBubbleText(list[page], style, w - kBubblePadX, scale));
+              measureBubbleText(list[page], style, w - padX, scale),
+              panel);
 
           specs.add(BubbleSpec(
             id: id,
@@ -164,6 +173,7 @@ class _BubbleStageState extends State<BubbleStage> {
               if (slots[id] != null)
                 _BubbleView(
                   key: ValueKey(id),
+                  panel: panel,
                   entry: byId[id]!,
                   rect: slots[id]!.rect,
                   chip: slots[id]!.chip,
@@ -190,18 +200,21 @@ const double kBubblePadL = 20;
 const double kBubblePadR = 44;
 const double kBubblePadT = 14;
 const double kBubblePadB = 16;
-const double kBubblePadX = kBubblePadL + kBubblePadR;
+
+/// Width of a bubble on a 390 px phone; sizes inside follow the real width.
+const double kBubbleReferenceWidth = 312;
 
 /// Both buttons (40 px each) must fit in the right column.
 const double kBubbleMinHeight = 88;
 
 /// Bubble height for a text of [textHeight]: it grows with the text.
-double bubbleHeight(double textHeight) =>
-    math.max(kBubbleMinHeight, textHeight + kBubblePadT + kBubblePadB);
+double bubbleHeight(double textHeight, PanelScale panel) => math.max(
+    kBubbleMinHeight,
+    textHeight + panel.px(kBubblePadT) + panel.px(kBubblePadB));
 
 /// The bubble text: frosted-glass look, light silver, soft shadow.
-TextStyle bubbleTextStyle() => HexColors.inkText(
-      fontSize: 19,
+TextStyle bubbleTextStyle({double fontSize = 19}) => HexColors.inkText(
+      fontSize: fontSize,
       fontWeight: FontWeight.w600,
       height: 1.25,
       color: const Color(0xFFEDEFF5),
@@ -210,6 +223,7 @@ TextStyle bubbleTextStyle() => HexColors.inkText(
 class _BubbleView extends StatefulWidget {
   const _BubbleView({
     super.key,
+    required this.panel,
     required this.entry,
     required this.rect,
     required this.chip,
@@ -221,6 +235,7 @@ class _BubbleView extends StatefulWidget {
     required this.onReopen,
   });
 
+  final PanelScale panel;
   final BubbleEntry entry;
   final Rect rect;
   final bool chip;
@@ -365,7 +380,8 @@ class _BubbleViewState extends State<_BubbleView> {
     final player = widget.entry.anchor.isPlayer;
     // The text is laid out for the final size; only the shape glides.
     final target = widget.rect;
-    final bodyH = target.height - kBubblePadT - kBubblePadB;
+    final padT = widget.panel.px(kBubblePadT);
+    final bodyH = target.height - padT - widget.panel.px(kBubblePadB);
     return Positioned.fill(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
@@ -412,8 +428,8 @@ class _BubbleViewState extends State<_BubbleView> {
                   child: Stack(
                     children: [
                       Positioned(
-                        left: kBubblePadL,
-                        top: kBubblePadT,
+                        left: widget.panel.px(kBubblePadL),
+                        top: padT,
                         right: kBubblePadR,
                         height: bodyH,
                         child: SizedBox(
@@ -422,7 +438,8 @@ class _BubbleViewState extends State<_BubbleView> {
                             key: ValueKey(key),
                             text: pageText,
                             controller: _typing,
-                            style: bubbleTextStyle(),
+                            style: bubbleTextStyle(
+                                fontSize: widget.panel.px(19)),
                             onFinished: () {
                               if (mounted) {
                                 setState(() => _finishedKey = key);
@@ -465,7 +482,7 @@ class _BubbleViewState extends State<_BubbleView> {
               Positioned(
                 left: rect.left - 6,
                 top: rect.top - 10,
-                child: const _BookEmblem(),
+                child: _BookEmblem(size: widget.panel.px(30)),
               ),
           ],
         ),
@@ -537,12 +554,14 @@ class _RimPainter extends CustomPainter {
 
 /// A small glowing book: "this is me" for the player's bubble.
 class _BookEmblem extends StatelessWidget {
-  const _BookEmblem();
+  const _BookEmblem({required this.size});
+
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 30,
-        height: 30,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: const Color(0xFF2A2140),
@@ -555,8 +574,8 @@ class _BookEmblem extends StatelessWidget {
             ),
           ],
         ),
-        child: const Icon(Icons.menu_book_rounded,
-            size: 18, color: HexColors.goldenGlow),
+        child: Icon(Icons.menu_book_rounded,
+            size: size * 0.6, color: HexColors.goldenGlow),
       );
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../../theme.dart';
+import '../panel_scale.dart';
 import 'translated.dart';
 
 /// One slot of an [ItemStrip].
@@ -69,46 +70,54 @@ class ItemStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Everything but the slots follows the slot size (written for 48).
+    final u = PanelScale(slotSize, reference: 48, maxScale: 10);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: HexColors.nearBlack.withOpacity(0.6),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: HexColors.silverDark, width: 1),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final s in slots) ...[
-                _SlotView(
-                  slot: s,
-                  size: slotSize,
-                  colorMs: colorMs,
-                  child: slotBuilder(context, s.id, slotSize),
+        // On a narrow screen the whole strip shrinks to fit.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding:
+                EdgeInsets.symmetric(horizontal: u.px(10), vertical: u.px(4)),
+            decoration: BoxDecoration(
+              color: HexColors.nearBlack.withOpacity(0.6),
+              borderRadius: BorderRadius.circular(u.px(14)),
+              border: Border.all(color: HexColors.silverDark, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final s in slots) ...[
+                  _SlotView(
+                    slot: s,
+                    size: slotSize,
+                    colorMs: colorMs,
+                    child: slotBuilder(context, s.id, slotSize),
+                  ),
+                  SizedBox(width: u.px(6)),
+                ],
+                SizedBox(width: u.px(4)),
+                TranslatedBuilder(
+                  source: counterTemplate,
+                  builder: (shown) {
+                    // A translation that lost {n} falls back to the source.
+                    final t = shown.contains('{n}') ? shown : counterTemplate;
+                    return Text(
+                      t.replaceAll('{n}', '$foundCount'),
+                      style: HexColors.inkText(
+                        fontSize: u.px(18),
+                        color: HexColors.silverBright,
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(width: 6),
               ],
-              const SizedBox(width: 4),
-              TranslatedBuilder(
-                source: counterTemplate,
-                builder: (shown) {
-                  // A translation that lost {n} falls back to the source.
-                  final t = shown.contains('{n}') ? shown : counterTemplate;
-                  return Text(
-                    t.replaceAll('{n}', '$foundCount'),
-                    style: HexColors.inkText(
-                      fontSize: 18,
-                      color: HexColors.silverBright,
-                    ),
-                  );
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -138,7 +147,7 @@ class _SlotView extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(size * 0.2),
             color: const Color(0x22FFFFFF),
             border: Border.all(
               color: slot.found ? HexColors.goldenGlow : HexColors.silverDark,
@@ -153,7 +162,7 @@ class _SlotView extends StatelessWidget {
               child: child,
             ),
             child: Padding(
-              padding: const EdgeInsets.all(3),
+              padding: EdgeInsets.all(size * 0.06),
               child: child,
             ),
           ),

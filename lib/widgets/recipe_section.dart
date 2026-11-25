@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/recipe_data.dart';
 import '../game/recipe_store.dart';
 import '../theme.dart';
+import 'panel_scale.dart';
 import 'recipe_checkbox.dart';
 import 'tr_text.dart';
 
@@ -16,6 +17,7 @@ class RecipeSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = PanelScale.of(context);
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) {
@@ -24,32 +26,34 @@ class RecipeSection extends StatelessWidget {
           children: [
             Text(
               recipe.title,
-              style: HexColors.inkText(fontSize: 20, fontWeight: FontWeight.w800),
+              style: HexColors.inkText(
+                  fontSize: s.px(20), fontWeight: FontWeight.w800),
             ),
             for (final group in recipe.groups) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: s.px(8)),
               Text(
                 group.heading,
-                style:
-                    HexColors.inkText(fontSize: 18, fontWeight: FontWeight.w800),
+                style: HexColors.inkText(
+                    fontSize: s.px(18), fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: s.px(4)),
               for (final ing in group.ingredients)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(bottom: s.px(6)),
                   child: Row(
                     children: [
                       RecipeCheckbox(
+                        size: s.px(24),
                         ticked: store.isTicked(recipe.id, ing.id),
                         onTap: () => store.setTicked(recipe.id, ing.id,
                             !store.isTicked(recipe.id, ing.id)),
                       ),
-                      const SizedBox(width: 10),
+                      SizedBox(width: s.px(10)),
                       Expanded(
                         child: Text(
                           ing.name,
                           style: HexColors.inkText(
-                              fontSize: 18, fontWeight: FontWeight.w600),
+                              fontSize: s.px(18), fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],

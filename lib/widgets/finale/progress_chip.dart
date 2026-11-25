@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w;
 
 import '../../theme.dart';
+import '../panel_scale.dart';
 import '../top_bar.dart';
 import '../tr_text.dart';
 
@@ -80,8 +81,12 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Written for a 390 px phone; the chip shrinks on a narrower screen and
+    // keeps its size on a wide one (the top bar above it does not grow).
+    final s = PanelScale(MediaQuery.of(context).size.width,
+        reference: 390, maxScale: 1);
     final style = HexColors.inkText(
-      fontSize: 18,
+      fontSize: s.px(18),
       fontWeight: FontWeight.w800,
       color: HexColors.goldenGlow,
     ).copyWith(decoration: TextDecoration.none);
@@ -89,12 +94,12 @@ class _Chip extends StatelessWidget {
       label: ProgressChip.textFor(label, found, total),
       excludeSemantics: true,
       child: Container(
-        height: ProgressChip.height,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        height: s.px(ProgressChip.height),
+        padding: EdgeInsets.symmetric(horizontal: s.px(12)),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.black.withOpacity(0.55),
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(s.px(15)),
           border: Border.all(
               color: HexColors.goldenGlow.withOpacity(0.5), width: 1),
         ),

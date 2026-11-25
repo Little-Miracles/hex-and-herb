@@ -129,20 +129,23 @@ class GateWord extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The word is as wide as its gate: its size is a fraction of that width.
     return IgnorePointer(
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            word,
-            textAlign: TextAlign.center,
-            style: bubbleTextStyle().copyWith(
-              fontSize: 15,
-              color: Color.lerp(color, HexColors.silverBright, 0.7),
-              shadows: [
-                Shadow(color: color.withOpacity(0.9), blurRadius: 10),
-                const Shadow(color: Colors.black87, blurRadius: 3),
-              ],
+      child: LayoutBuilder(
+        builder: (context, c) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              word,
+              textAlign: TextAlign.center,
+              style: bubbleTextStyle().copyWith(
+                fontSize: c.maxWidth * 0.15,
+                color: Color.lerp(color, HexColors.silverBright, 0.7),
+                shadows: [
+                  Shadow(color: color.withOpacity(0.9), blurRadius: 10),
+                  const Shadow(color: Colors.black87, blurRadius: 3),
+                ],
+              ),
             ),
           ),
         ),

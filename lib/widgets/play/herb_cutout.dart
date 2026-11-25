@@ -111,15 +111,16 @@ class _HerbCutoutState extends State<HerbCutout> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: HexColors.deepPurple,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(size.width * 0.1),
             border: Border.all(color: HexColors.silverDark),
           ),
           child: Center(
             child: Text(
               widget.name,
               textAlign: TextAlign.center,
+              // The label is a fraction of the picture's own width.
               style: HexColors.inkText(
-                  fontSize: 14, color: HexColors.silverBright),
+                  fontSize: size.width * 0.22, color: HexColors.silverBright),
             ),
           ),
         ),

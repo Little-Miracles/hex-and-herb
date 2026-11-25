@@ -5,6 +5,7 @@ import '../../game/finale/finale_progress.dart';
 import '../../game/recipe_store.dart';
 import '../../theme.dart';
 import '../ingredient_image.dart';
+import '../panel_scale.dart';
 import '../tr_text.dart';
 
 /// Splits the recipe card into whole paragraphs for display. It only cuts on
@@ -89,6 +90,13 @@ class RecipesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return PanelScaleBuilder(
+      reference: kBookPageReference,
+      builder: (context, s) => _page(s),
+    );
+  }
+
+  Widget _page(PanelScale s) {
     return AnimatedBuilder(
       animation: Listenable.merge([store, progress ?? FinaleProgress.instance]),
       builder: (context, _) {
@@ -100,8 +108,8 @@ class RecipesTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: s.px(8),
+                  runSpacing: s.px(8),
                   children: [
                     for (final group in recipe.groups)
                       for (final ing in group.ingredients)
@@ -114,18 +122,18 @@ class RecipesTab extends StatelessWidget {
                   ],
                 ),
                 if (paragraphs.isNotEmpty) ...[
-                  const SizedBox(height: 14),
+                  SizedBox(height: s.px(14)),
                   Column(
                     key: cardKey,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (var i = 0; i < paragraphs.length; i++)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
+                          padding: EdgeInsets.only(bottom: s.px(10)),
                           child: Text(
                             paragraphs[i],
                             style: HexColors.inkText(
-                              fontSize: i == 0 ? 22 : 17,
+                              fontSize: s.px(i == 0 ? 22 : 17),
                               fontWeight:
                                   i == 0 ? FontWeight.w800 : FontWeight.w600,
                               height: 1.3,
@@ -159,16 +167,17 @@ class _IngredientCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final picture = IngredientImage(id, size: 56, glow: glow);
+    final s = PanelScale.of(context);
+    final picture = IngredientImage(id, size: s.px(56), glow: glow);
     return SizedBox(
       key: RecipesTab.iconKey(id),
-      width: 72,
+      width: s.px(72),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 56,
-            height: 56,
+            width: s.px(56),
+            height: s.px(56),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -185,25 +194,26 @@ class _IngredientCell extends StatelessWidget {
                   ),
                 if (found)
                   Positioned(
-                    right: -4,
-                    bottom: -4,
+                    right: -s.px(4),
+                    bottom: -s.px(4),
                     child: Icon(
                       Icons.check_circle,
                       key: RecipesTab.tickKey(id),
-                      size: 22,
+                      size: s.px(22),
                       color: const Color(0xFFC9951B),
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 2),
+          SizedBox(height: s.px(2)),
           Text(
             name,
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: HexColors.inkText(fontSize: 13, fontWeight: FontWeight.w700),
+            style: HexColors.inkText(
+                fontSize: s.px(13), fontWeight: FontWeight.w700),
           ),
         ],
       ),

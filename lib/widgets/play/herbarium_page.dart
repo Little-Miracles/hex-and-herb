@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../data/yaga_kitchen_config.dart';
 import '../../data/yaga_road_config.dart';
 import '../../theme.dart';
+import '../panel_scale.dart';
 import '../tr_text.dart';
 import 'herb_cutout.dart';
 
@@ -15,6 +16,9 @@ const double _rowFrameFrac = 0.30; // each of three: at least 25 %
 const double _columnFrameFrac = 0.5; // one per line: at least 40 %
 const double _frameAspect = 2.2; // frame height / frame width: a tall bundle
 const double _pictureAspect = 1.25; // the same for a real herb picture (18 Nov)
+
+// Width of the heading strip on the left page of the book on a 390 px phone.
+const double _captionReference = 101;
 
 /// Which part of the page to show. The open book puts the drawings on the
 /// right page and the heading, the bottom line and the button on the left.
@@ -104,10 +108,16 @@ class _HerbariumPageState extends State<HerbariumPage> {
     if (kc == null && !_failed) return const SizedBox.expand();
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
+      // The heading (left page) is a narrow strip: its reference is smaller.
+      final s = PanelScale(w,
+          reference: widget.part == HerbariumPart.caption
+              ? _captionReference
+              : kBookPageReference);
       final row = w >= _rowMinWidth;
       final frameW = w * (row ? _rowFrameFrac : _columnFrameFrac);
       Widget herb(String id) => _HerbEntry(
             id: id,
+            s: s,
             frameW: frameW,
             itemW: row ? w * 0.31 : w,
             name: _text('herbarium_name_$id'),
@@ -123,13 +133,13 @@ class _HerbariumPageState extends State<HerbariumPage> {
           key: kHerbariumBottomKey,
           textAlign: TextAlign.center,
           style: HexColors.inkText(
-              fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
+              fontSize: s.px(16), fontWeight: FontWeight.w700, height: 1.3),
         ),
         if (widget.onFind != null) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: s.px(12)),
           Center(
               child: _FindButton(
-                  label: _text('find_them'), onTap: widget.onFind!)),
+                  s: s, label: _text('find_them'), onTap: widget.onFind!)),
         ],
       ];
       if (widget.part == HerbariumPart.caption) {
@@ -143,9 +153,9 @@ class _HerbariumPageState extends State<HerbariumPage> {
                   _text('herbarium_tab_label'),
                   textAlign: TextAlign.center,
                   style: HexColors.inkText(
-                      fontSize: 30, fontWeight: FontWeight.w800),
+                      fontSize: s.px(30), fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 18),
+                SizedBox(height: s.px(18)),
                 ...bottom,
               ],
             ),
@@ -166,13 +176,13 @@ class _HerbariumPageState extends State<HerbariumPage> {
             else
               for (final id in kHerbariumHerbs) ...[
                 herb(id),
-                const SizedBox(height: 10),
+                SizedBox(height: s.px(10)),
               ],
             if (!herbsOnly) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: s.px(10)),
               ...bottom,
             ],
-            const SizedBox(height: 8),
+            SizedBox(height: s.px(8)),
           ],
         ),
       );
@@ -183,6 +193,7 @@ class _HerbariumPageState extends State<HerbariumPage> {
 class _HerbEntry extends StatelessWidget {
   const _HerbEntry({
     required this.id,
+    required this.s,
     required this.frameW,
     required this.itemW,
     required this.name,
@@ -193,6 +204,7 @@ class _HerbEntry extends StatelessWidget {
     this.picture,
   });
   final String id, name, hint, backdrop;
+  final PanelScale s;
 
   /// The real picture of the herb; the hut bundle then sits small in the
   /// corner, so the player still knows what to look for under the ceiling.
@@ -204,7 +216,7 @@ class _HerbEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final frameH = frameW * (picture != null ? _pictureAspect : _frameAspect);
-    const pad = 4.0;
+    final pad = s.px(4);
     return SizedBox(
       width: itemW,
       child: Column(
@@ -218,16 +230,17 @@ class _HerbEntry extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: const Color(0x14000000),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(s.px(8)),
                 border: Border.all(color: HexColors.ink.withOpacity(0.35)),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(pad),
+                padding: EdgeInsets.all(pad),
                 child: Center(
                   child: picture != null
                       ? _withPicture(frameW - 2 * pad, frameH - 2 * pad)
                       : source == null
                           ? _Missing(
+                              s: s,
                               name: name,
                               w: frameW - 2 * pad,
                               h: frameH - 2 * pad)
@@ -243,19 +256,20 @@ class _HerbEntry extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: s.px(6)),
           Text(
             name,
             key: herbariumNameKey(id),
             textAlign: TextAlign.center,
-            style: HexColors.inkText(fontSize: 18, fontWeight: FontWeight.w800),
+            style: HexColors.inkText(
+                fontSize: s.px(18), fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 2),
+          SizedBox(height: s.px(2)),
           Text(
             hint,
             key: herbariumHintKey(id),
             textAlign: TextAlign.center,
-            style: HexColors.inkText(fontSize: 15, height: 1.25),
+            style: HexColors.inkText(fontSize: s.px(15), height: 1.25),
           ),
         ],
       ),
@@ -265,7 +279,12 @@ class _HerbEntry extends StatelessWidget {
 
 /// A drawing that has no rectangle in the data: a labelled box.
 class _Missing extends StatelessWidget {
-  const _Missing({required this.name, required this.w, required this.h});
+  const _Missing(
+      {required this.s,
+      required this.name,
+      required this.w,
+      required this.h});
+  final PanelScale s;
   final String name;
   final double w, h;
 
@@ -276,20 +295,22 @@ class _Missing extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: HexColors.deepPurple,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(s.px(6)),
           ),
           child: Center(
             child: Text(name,
                 textAlign: TextAlign.center,
                 style: HexColors.inkText(
-                    fontSize: 14, color: HexColors.silverBright)),
+                    fontSize: s.px(14), color: HexColors.silverBright)),
           ),
         ),
       );
 }
 
 class _FindButton extends StatelessWidget {
-  const _FindButton({required this.label, required this.onTap});
+  const _FindButton(
+      {required this.s, required this.label, required this.onTap});
+  final PanelScale s;
   final String label;
   final VoidCallback onTap;
 
@@ -307,14 +328,14 @@ class _FindButton extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: EdgeInsets.symmetric(horizontal: s.px(18)),
             child: Center(
               widthFactor: 1,
               child: Text(
                 label,
                 maxLines: 1,
                 style: HexColors.inkText(
-                  fontSize: 16,
+                  fontSize: s.px(16),
                   fontWeight: FontWeight.w700,
                   color: HexColors.silver,
                 ),
@@ -336,44 +357,45 @@ extension on _HerbEntry {
     final r = source;
     final ratio = r == null ? 0.45 : r.width / r.height;
     final insetH = h * 0.55;
-    final insetW = (insetH - 6) * ratio + 6;
+    final insetW = (insetH - s.px(6)) * ratio + s.px(6);
     return SizedBox(
       width: w,
       height: h,
       child: Stack(children: [
         Positioned.fill(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(s.px(6)),
             child: Image.asset(picture!,
                 key: Key('herbarium_picture_$id'),
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _Missing(name: name, w: w, h: h)),
+                errorBuilder: (_, __, ___) =>
+                    _Missing(s: s, name: name, w: w, h: h)),
           ),
         ),
         if (source != null)
           Positioned(
-            right: 4,
-            bottom: 4,
+            right: s.px(4),
+            bottom: s.px(4),
             width: insetW,
             height: insetH,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: const Color(0xFFEFDDB8),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(s.px(6)),
                 border: Border.all(color: HexColors.ink.withOpacity(0.5)),
                 boxShadow: const [
                   BoxShadow(color: Color(0x66000000), blurRadius: 4)
                 ],
               ),
               child: Padding(
-                padding: const EdgeInsets.all(3),
+                padding: EdgeInsets.all(s.px(3)),
                 child: HerbCutout(
                   imagePath: backdrop,
                   provider: provider,
                   source: source!,
                   name: name,
-                  width: insetW - 6,
-                  height: insetH - 6,
+                  width: insetW - s.px(6),
+                  height: insetH - s.px(6),
                 ),
               ),
             ),

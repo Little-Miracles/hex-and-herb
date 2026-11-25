@@ -18,12 +18,14 @@ class SatchelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The card is a game piece of fixed size (the strip layout relies on it);
+    // what is inside is a fraction of that size.
     return Container(
       width: width,
       height: height,
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(width * 0.07),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(width * 0.14),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -52,7 +54,7 @@ class SatchelCard extends StatelessWidget {
               errorBuilder: (_, __, ___) => _Placeholder(label: item.label),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: width * 0.025),
           Text(
             item.label,
             maxLines: 2,
@@ -60,7 +62,7 @@ class SatchelCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(
                 color: Color(0xFFE8E8E8),
-                fontSize: 12,
+                fontSize: width * 0.143,
                 fontWeight: FontWeight.w700,
                 height: 1.1),
           ),

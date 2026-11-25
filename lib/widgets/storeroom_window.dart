@@ -10,6 +10,7 @@ import '../game/audio_state.dart';
 import '../game/journal_state.dart';
 import '../game/storeroom_state.dart';
 import '../theme.dart';
+import 'panel_scale.dart';
 import 'scroll_text.dart';
 import 'sparkle_burst.dart';
 import 'top_bar.dart';
@@ -82,9 +83,14 @@ class StoreroomWindow extends StatefulWidget {
 
 class _StoreroomWindowState extends State<StoreroomWindow>
     with SingleTickerProviderStateMixin {
-  static const double _slotW = 96;
-  static const double _slotH = 124;
-  static const double _thumb = 52;
+  // Sizes are written for the panel on a 390 px phone (374 wide) and follow
+  // the real panel width (set in build). They do not grow past that: the
+  // wide two-column layout was designed with these sizes and would need
+  // scrolling on a laptop if they grew.
+  PanelScale _s = const PanelScale(374, reference: 374, maxScale: 1);
+  double get _slotW => _s.px(96);
+  double get _slotH => _s.px(124);
+  double get _thumb => _s.px(52);
 
   final StoreroomState _state = StoreroomState.instance;
   final GlobalKey _areaKey = GlobalKey();
@@ -231,20 +237,22 @@ class _StoreroomWindowState extends State<StoreroomWindow>
   Widget _ask() {
     Widget button(String label, VoidCallback onTap, {required bool main}) =>
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          padding: EdgeInsets.symmetric(horizontal: _s.px(6)),
           child: Material(
             color: main ? const Color(0xFF2E5A2A) : const Color(0xFFE9D8B4),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(_s.px(12)),
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(_s.px(12)),
               onTap: onTap,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 44),
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(
+                    horizontal: _s.px(18), vertical: _s.px(10)),
                 child: Text(
                   label,
                   style: HexColors.inkText(
-                      fontSize: 18,
+                      fontSize: _s.px(18),
                       fontWeight: FontWeight.w800,
                       color: main ? Colors.white : HexColors.ink),
                 ),
@@ -258,12 +266,13 @@ class _StoreroomWindowState extends State<StoreroomWindow>
         child: Center(
           child: Container(
             key: const ValueKey('storeroom_ready_question'),
-            constraints: const BoxConstraints(maxWidth: 420),
-            margin: const EdgeInsets.all(20),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            constraints: BoxConstraints(maxWidth: _s.px(420)),
+            margin: EdgeInsets.all(_s.px(20)),
+            padding: EdgeInsets.fromLTRB(
+                _s.px(20), _s.px(18), _s.px(20), _s.px(16)),
             decoration: BoxDecoration(
               color: HexColors.parchment,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(_s.px(16)),
               border: Border.all(color: const Color(0xFFB8862E), width: 2),
               boxShadow: const [
                 BoxShadow(color: Color(0x88F2C14E), blurRadius: 18),
@@ -276,12 +285,12 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                   _state.readyQuestion,
                   textAlign: TextAlign.center,
                   style: HexColors.inkText(
-                      fontSize: 20, fontWeight: FontWeight.w800),
+                      fontSize: _s.px(20), fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: _s.px(14)),
                 Wrap(
                   alignment: WrapAlignment.center,
-                  runSpacing: 8,
+                  runSpacing: _s.px(8),
                   children: [
                     button(_state.readyYes, () {
                       setState(() => _askShown = false);
@@ -294,12 +303,12 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                   ],
                 ),
                 if (_state.readyBookHint.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: _s.px(12)),
                   Text(
                     _state.readyBookHint,
                     textAlign: TextAlign.center,
                     style: HexColors.inkText(
-                        fontSize: 15,
+                        fontSize: _s.px(15),
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF6B4A2B)),
                   ),
@@ -318,24 +327,26 @@ class _StoreroomWindowState extends State<StoreroomWindow>
     final maxW = math.min(760.0, mq.size.width - 16);
     final maxH =
         mq.size.height - mq.padding.vertical - TopBar.barHeight - 4 - 16;
+    _s = PanelScale(maxW, reference: 374, maxScale: 1);
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
       child: Material(
         color: HexColors.parchment,
         elevation: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(_s.px(16)),
           side: const BorderSide(color: Color(0xFF6B4A2B), width: 2),
         ),
         child: Stack(
           children: [
             SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              padding: EdgeInsets.fromLTRB(
+                  _s.px(16), _s.px(12), _s.px(16), _s.px(16)),
               child: Stack(
                 key: _areaKey,
                 clipBehavior: Clip.none,
                 children: [
-                  _content(maxW - 32),
+                  _content(maxW - 2 * _s.px(16)),
                   if (_flyingId != null) _flight(),
                 ],
               ),
@@ -364,8 +375,8 @@ class _StoreroomWindowState extends State<StoreroomWindow>
   Widget _content(double innerW) {
     final wide = innerW >= 600;
     final pool = Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: _s.px(6),
+      runSpacing: _s.px(6),
       alignment: WrapAlignment.center,
       // Only the things still lying here: the rest close up, no holes
       // (14 Nov). An item flying back keeps its new place, invisible.
@@ -381,27 +392,29 @@ class _StoreroomWindowState extends State<StoreroomWindow>
           padding: const EdgeInsets.only(right: 44),
           child: Text(
             _state.title,
-            style: HexColors.inkText(fontSize: 26, fontWeight: FontWeight.w800),
+            style: HexColors.inkText(
+                fontSize: _s.px(26), fontWeight: FontWeight.w800),
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: _s.px(4)),
         Text(
           _state.line,
-          style: HexColors.inkText(fontSize: 18, fontWeight: FontWeight.w700),
+          style: HexColors.inkText(
+              fontSize: _s.px(18), fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: _s.px(10)),
         if (wide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: pool),
-              const SizedBox(width: 12),
-              SizedBox(width: 220, child: _satchel()),
+              SizedBox(width: _s.px(12)),
+              SizedBox(width: _s.px(220), child: _satchel()),
             ],
           )
         else ...[
           _satchel(),
-          const SizedBox(height: 10),
+          SizedBox(height: _s.px(10)),
           pool,
         ],
       ],
@@ -427,11 +440,11 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                 child: Column(
                   children: [
                     SizedBox(
-                      width: 72,
-                      height: 72,
+                      width: _s.px(72),
+                      height: _s.px(72),
                       child: _picture(item),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: _s.px(2)),
                     Expanded(child: _label(item, 14, 3)),
                   ],
                 ),
@@ -451,20 +464,20 @@ class _StoreroomWindowState extends State<StoreroomWindow>
         maxLines: lines,
         overflow: TextOverflow.ellipsis,
         style: HexColors.inkText(
-            fontSize: size, fontWeight: FontWeight.w700, height: 1.1),
+            fontSize: _s.px(size), fontWeight: FontWeight.w700, height: 1.1),
       );
 
   /// A tappable card: a faint panel under the item so it reads as one thing.
   Widget _card({required VoidCallback onTap, required Widget child}) => InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(_s.px(10)),
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.28),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(_s.px(10)),
             border: Border.all(color: const Color(0x446B4A2B)),
           ),
-          child: Padding(padding: const EdgeInsets.all(3), child: child),
+          child: Padding(padding: EdgeInsets.all(_s.px(3)), child: child),
         ),
       );
 
@@ -482,8 +495,8 @@ class _StoreroomWindowState extends State<StoreroomWindow>
           children: [
             SizedBox(
               key: _satchelKey,
-              width: 150,
-              height: 150,
+              width: _s.px(150),
+              height: _s.px(150),
               child: Image.asset(kSatchelImage,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink()),
@@ -491,14 +504,16 @@ class _StoreroomWindowState extends State<StoreroomWindow>
             // Only the green check once everything needed is in; no red
             // cross on the satchel itself.
             if (ok)
-              const Positioned(
-                  right: 8, top: 0, child: SatchelBadge(ok: true, size: 32)),
+              Positioned(
+                  right: _s.px(8),
+                  top: 0,
+                  child: SatchelBadge(ok: true, size: _s.px(32))),
           ],
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: _s.px(6)),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: _s.px(6),
+          runSpacing: _s.px(6),
           alignment: WrapAlignment.center,
           children: [
             for (final item in inside)
@@ -508,9 +523,9 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                 excludeSemantics: true,
                 onTap: () => _onItemTap(item.id),
                 child: SizedBox(
-                  width: 100,
+                  width: _s.px(100),
                   child: Stack(
-                    // Tight 100 px for the card, so the mark sits on it.
+                    // Tight card width, so the mark sits on it.
                     fit: StackFit.passthrough,
                     clipBehavior: Clip.none,
                     children: [
@@ -534,14 +549,14 @@ class _StoreroomWindowState extends State<StoreroomWindow>
                       // red cross = not needed. It is a tap target too:
                       // tapping it takes the item out again.
                       Positioned(
-                        right: 2,
-                        top: 2,
+                        right: _s.px(2),
+                        top: _s.px(2),
                         child: GestureDetector(
                           key: ValueKey('satchel_mark_${item.id}'),
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onItemTap(item.id),
                           child: SatchelBadge(
-                              ok: _state.isNeeded(item.id), size: 22),
+                              ok: _state.isNeeded(item.id), size: _s.px(22)),
                         ),
                       ),
                     ],
@@ -551,13 +566,13 @@ class _StoreroomWindowState extends State<StoreroomWindow>
           ],
         ),
         if (_note() case final note?) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: _s.px(8)),
           Text(
             note,
             key: const ValueKey('storeroom_note'),
             textAlign: TextAlign.center,
             style: HexColors.inkText(
-                fontSize: 17,
+                fontSize: _s.px(17),
                 fontWeight: FontWeight.w700,
                 color: _state.lastAddedWrong
                     ? const Color(0xFF8E1B1B)
@@ -576,7 +591,7 @@ class _StoreroomWindowState extends State<StoreroomWindow>
             label: Text(
               _state.readLabel,
               style: HexColors.inkText(
-                  fontSize: 17,
+                  fontSize: _s.px(17),
                   fontWeight: FontWeight.w800,
                   color: const Color(0xFF2E5A2A)),
             ),
@@ -603,10 +618,10 @@ class _StoreroomWindowState extends State<StoreroomWindow>
           animation: _fly,
           builder: (_, __) {
             final k = Curves.easeInOut.transform(_fly.value);
-            final mid = Offset.lerp(_from, _to, 0.5)! - const Offset(0, 60);
+            final mid = Offset.lerp(_from, _to, 0.5)! - Offset(0, _s.px(60));
             final p = _quad(_from, mid, _to, k);
             // Shrinks on the way in, grows on the way out.
-            final size = _goingIn ? 72 - 24 * k : 48 + 24 * k;
+            final size = _s.px(_goingIn ? 72 - 24 * k : 48 + 24 * k);
             final sparkleT =
                 _goingIn ? ((_fly.value - 0.7) / 0.3).clamp(0.0, 1.0) : 0.0;
             return Stack(clipBehavior: Clip.none, children: [
@@ -621,9 +636,9 @@ class _StoreroomWindowState extends State<StoreroomWindow>
               ),
               if (sparkleT > 0 && sparkleT < 1)
                 Positioned(
-                  left: _to.dx - 40,
-                  top: _to.dy - 40,
-                  child: SparkleBurst(t: sparkleT, radius: 40),
+                  left: _to.dx - _s.px(40),
+                  top: _to.dy - _s.px(40),
+                  child: SparkleBurst(t: sparkleT, radius: _s.px(40)),
                 ),
             ]);
           },

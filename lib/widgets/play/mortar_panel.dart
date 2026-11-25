@@ -12,6 +12,7 @@ import '../../game/mortar_game.dart';
 import '../../theme.dart';
 import '../finale/draw_kit.dart';
 import '../finale/slot_art.dart';
+import '../panel_scale.dart';
 import 'pulse_glow.dart';
 import 'translated.dart';
 
@@ -394,6 +395,8 @@ class _MortarPanelState extends State<MortarPanel>
           (widget.progress / widget.cfg.grindSteps).clamp(0.0, 1.0).toDouble();
       final spin = _spinCenter(box);
       final ringR = box.width * 0.62;
+      // The words follow the mortar's width (214 px on a 390 px phone).
+      final s = PanelScale(box.width, reference: 214);
       final tip =
           _pestleTip ?? (spin + Offset(box.width * 0.12, 0));
       return Listener(
@@ -491,7 +494,7 @@ class _MortarPanelState extends State<MortarPanel>
               Positioned(
                 left: 0,
                 right: 0,
-                top: math.max(4.0, box.center.dy - ringR - 48),
+                top: math.max(s.px(4), box.center.dy - ringR - s.px(48)),
                 child: IgnorePointer(
                   child: Center(
                     child: TweenAnimationBuilder<double>(
@@ -516,11 +519,11 @@ class _MortarPanelState extends State<MortarPanel>
                           return Text(
                             t,
                             key: const Key('mortar_counter'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: HexColors.goldenGlow,
-                              fontSize: 24,
+                              fontSize: s.px(24),
                               fontWeight: FontWeight.w600,
-                              shadows: [
+                              shadows: const [
                                 Shadow(color: Colors.black, blurRadius: 6),
                                 Shadow(
                                     color: Color(0xAA000000), blurRadius: 14),
@@ -536,9 +539,9 @@ class _MortarPanelState extends State<MortarPanel>
             // Baba Yaga's short words, fading.
             if (_flash != null)
               Positioned(
-                left: 16,
-                right: 16,
-                top: math.max(36.0, box.center.dy - ringR - 14),
+                left: s.px(16),
+                right: s.px(16),
+                top: math.max(s.px(36), box.center.dy - ringR - s.px(14)),
                 child: IgnorePointer(
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey<int>(_flashSerial),
@@ -555,11 +558,11 @@ class _MortarPanelState extends State<MortarPanel>
                         shown,
                         key: const Key('mortar_words'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFFF3D9A4),
-                          fontSize: 18,
+                        style: TextStyle(
+                          color: const Color(0xFFF3D9A4),
+                          fontSize: s.px(18),
                           fontStyle: FontStyle.italic,
-                          shadows: [
+                          shadows: const [
                             Shadow(color: Colors.black, blurRadius: 6),
                             Shadow(color: Color(0xAA000000), blurRadius: 12),
                           ],

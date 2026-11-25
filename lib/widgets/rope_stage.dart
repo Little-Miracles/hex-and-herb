@@ -18,6 +18,7 @@ import 'bubble_shape.dart';
 import 'candle_timer.dart';
 import 'code_spider.dart';
 import 'glow_prints.dart';
+import 'panel_scale.dart';
 import 'placeholder_asset.dart';
 import 'story_bubble.dart' show bubbleTextStyle;
 import 'top_bar.dart';
@@ -509,6 +510,7 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
             PlaceholderWidget(label: name, width: h * 0.7, height: h),
       );
 
+  /// The "Pull me!" bubble on a 390 px wide screen; it scales with the width.
   static const Size _pullBubbleSize = Size(104, 40);
 
   @override
@@ -567,7 +569,7 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     final candleWidth = candle.heightPx * anchor.width / anchor.height;
     final style = bubbleTextStyle().copyWith(
       // Smaller on a narrow phone, so the block fits between 0.78 and 0.92.
-      fontSize: (size.width / 390 * 15).clamp(14.0, 17.0),
+      fontSize: PanelScale(size.width, reference: 390, maxScale: 1.13).px(15),
       color: const Color(0xFFD9FFFA),
       shadows: [
         Shadow(color: HexColors.ghostGlow.withOpacity(0.9), blurRadius: 14),
@@ -647,15 +649,16 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
     final i = _bubbleRope;
     if (i < 0 || _appear[i] <= 0) return const SizedBox.shrink();
     final rects = _creatureRects(size, tops, h);
+    final u = PanelScale(size.width, reference: 390, maxScale: 1.3);
     final rect = placePullBubble(
       screen: size,
       topInset: MediaQuery.of(context).padding.top + TopBar.barHeight,
-      bubble: _pullBubbleSize,
+      bubble: Size(u.px(_pullBubbleSize.width), u.px(_pullBubbleSize.height)),
       index: i,
       creatures: rects,
       ropeXs: [for (final r in _cfg.ropes) r.x * size.width],
       ropeEnds: [for (final t in tops) t + h * 0.12],
-      gap: 14,
+      gap: u.px(14),
     );
     if (rect == null) return const SizedBox.shrink();
     final own = rects[i];
@@ -680,13 +683,14 @@ class _RopeStageState extends State<RopeStage> with TickerProviderStateMixin {
                 rect: rect,
                 child: Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: EdgeInsets.symmetric(horizontal: u.px(12)),
                     child: Text(
                       YagaRoadTexts.resolve('creature_pull',
                           config: widget.config),
                       textAlign: TextAlign.center,
                       maxLines: 1,
-                      style: bubbleTextStyle().copyWith(fontSize: 15, height: 1.1),
+                      style: bubbleTextStyle()
+                          .copyWith(fontSize: u.px(15), height: 1.1),
                     ),
                   ),
                 ),

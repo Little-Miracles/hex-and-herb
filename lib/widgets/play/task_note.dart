@@ -7,6 +7,7 @@ import '../../game/pause_controller.dart';
 import '../../data/yaga_kitchen_config.dart' show TaskNoteCfg;
 import '../../game/task_note_place.dart';
 import '../../theme.dart';
+import '../panel_scale.dart';
 import '../top_bar.dart';
 import 'translated.dart';
 
@@ -64,6 +65,10 @@ class TaskNoteState extends State<TaskNote> {
 
   bool get folded => _folded;
 
+  /// Sizes inside the card follow its real width (a narrow screen shrinks
+  /// the card below [TaskNoteCfg.width]); set in build.
+  PanelScale _s = const PanelScale(280, reference: 280);
+
   @override
   void initState() {
     super.initState();
@@ -116,6 +121,8 @@ class TaskNoteState extends State<TaskNote> {
       final top = mq.padding.top + TopBar.barHeight;
       final bottom = mq.padding.bottom;
       final phone = cfg.startBottom || screen.width / screen.height < 0.65;
+      final cardW = (screen.width - 2 * cfg.margin).clamp(0.0, cfg.width);
+      _s = PanelScale(cardW, reference: cfg.width);
       return CustomSingleChildLayout(
         delegate: _NoteLayout(
           cfg: cfg,
@@ -161,24 +168,25 @@ class TaskNoteState extends State<TaskNote> {
         width: s,
         height: s,
         decoration: _paper.copyWith(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(s * 0.2),
           border: Border.all(color: HexColors.parchmentDark, width: 1.2),
         ),
-        child: const Icon(Icons.assignment_outlined,
-            color: HexColors.ink, size: 26),
+        child: Icon(Icons.assignment_outlined,
+            color: HexColors.ink, size: s * 0.54),
       ),
     );
   }
 
   Widget _card() {
     final cfg = widget.cfg;
-    final ink = HexColors.inkText(fontSize: 17, height: 1.15);
+    final s = _s;
+    final ink = HexColors.inkText(fontSize: s.px(17), height: 1.15);
     return Container(
       key: TaskNote.cardKey,
       width: cfg.width,
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 10),
+      padding: EdgeInsets.fromLTRB(s.px(12), s.px(4), s.px(4), s.px(10)),
       decoration: _paper.copyWith(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(s.px(8)),
         border: Border.all(color: HexColors.parchmentDark, width: 1.2),
       ),
       child: Column(
@@ -191,27 +199,28 @@ class TaskNoteState extends State<TaskNote> {
                 source: widget.title,
                 builder: (t) => Text(t,
                     style: HexColors.inkText(
-                        fontSize: 20, fontWeight: FontWeight.w800)),
+                        fontSize: s.px(20), fontWeight: FontWeight.w800)),
               ),
             ),
             GestureDetector(
               key: TaskNote.foldKey,
               behavior: HitTestBehavior.opaque,
               onTap: _toggle,
-              child: const SizedBox(
+              child: SizedBox(
                 width: 44,
                 height: 44,
-                child: Icon(Icons.minimize, color: HexColors.ink, size: 22),
+                child: Icon(Icons.minimize,
+                    color: HexColors.ink, size: s.px(22)),
               ),
             ),
           ]),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: EdgeInsets.only(right: s.px(8)),
             child: MaybeTranslated(
                 source: widget.body, builder: (t) => Text(t, style: ink)),
           ),
           if (widget.strip != null) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: s.px(8)),
             FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
@@ -219,7 +228,7 @@ class TaskNoteState extends State<TaskNote> {
           ],
           if (_hintShown && (_hintOn || _hintGone?.isActive == true))
             Padding(
-              padding: const EdgeInsets.only(top: 6, right: 8),
+              padding: EdgeInsets.only(top: s.px(6), right: s.px(8)),
               child: AnimatedOpacity(
                 key: TaskNote.hintKey,
                 opacity: _hintOn ? 1 : 0,
@@ -228,7 +237,7 @@ class TaskNoteState extends State<TaskNote> {
                   source: widget.windowHint,
                   builder: (t) => Text(t,
                       style: HexColors.inkText(
-                          fontSize: 14,
+                          fontSize: s.px(14),
                           fontWeight: FontWeight.w500,
                           color: const Color(0xFF6B5330))),
                 ),

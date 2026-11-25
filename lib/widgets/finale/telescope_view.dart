@@ -8,6 +8,7 @@ import '../../game/finale/telescope_game.dart';
 import '../../game/finale/telescope_round.dart';
 import '../../game/pause_controller.dart' show PausableTimer;
 import '../../theme.dart';
+import '../panel_scale.dart';
 import '../story_bubble.dart' show bubbleTextStyle;
 import '../top_bar.dart';
 import '../tr_text.dart';
@@ -227,6 +228,8 @@ class _TelescopeViewState extends State<TelescopeView>
       final side = l.stage.width;
       final left = l.stage.left;
       final stageTop = l.stage.top;
+      // Label and card margins follow the stage (351 px on a 390 px phone).
+      final s = PanelScale(side, reference: 351);
       return Stack(fit: StackFit.expand, children: [
         // The dim barrier takes every touch, so the lab does not pan.
         const ModalBarrier(color: Color(0xB3000000), dismissible: false),
@@ -248,15 +251,15 @@ class _TelescopeViewState extends State<TelescopeView>
               widget.vialLabel,
               key: TelescopeView.vialLabelKey,
               style: bubbleTextStyle().copyWith(
-                  fontSize: 16, color: HexColors.silverBright),
+                  fontSize: s.px(16), color: HexColors.silverBright),
             ),
           ),
         ),
         if (widget.hint.isNotEmpty && !_revealing)
           Positioned(
-            left: 12,
-            right: 12,
-            bottom: MediaQuery.of(context).padding.bottom + 12,
+            left: s.px(12),
+            right: s.px(12),
+            bottom: MediaQuery.of(context).padding.bottom + s.px(12),
             child: IgnorePointer(
               child: ViewTaskCard(
                 key: TelescopeView.hintKey,

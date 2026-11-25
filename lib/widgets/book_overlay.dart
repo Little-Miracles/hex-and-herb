@@ -23,9 +23,13 @@ import 'finale/print_page.dart';
 import 'finale/print_service.dart';
 import 'finale/recipes_tab.dart';
 import 'journal_page.dart';
+import 'panel_scale.dart';
 import 'play/herbarium_page.dart';
 import 'top_bar.dart';
 import 'tr_text.dart';
+
+/// Width of the open book on a 390 px phone (96 % of the screen).
+const double _kBookReference = 374;
 
 /// A modal overlay showing the player's book as a code-drawn open-book spread
 /// with three ribbon tabs (Tonight / Artifacts / Recipes), a close control, and a Continue
@@ -245,6 +249,7 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
     final size = mq.size;
     // Slightly smaller than the window, with sensible upper caps (req 1).
     final maxWidth = (size.width * 0.96).clamp(0.0, 900.0);
+    final s = PanelScale(maxWidth, reference: _kBookReference);
 
     // The open book starts just below the shared top bar (its safe-area inset
     // plus the bar height) and uses the rest of the height down to a small
@@ -276,22 +281,22 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
                 ),
                 if (_printMessage && widget.printUnavailable != null)
                   Positioned(
-                    left: 12,
-                    right: 12,
-                    bottom: 12,
+                    left: s.px(12),
+                    right: s.px(12),
+                    bottom: s.px(12),
                     child: Container(
                       key: kBookPrintMessageKey,
-                      padding: const EdgeInsets.all(12),
+                      padding: EdgeInsets.all(s.px(12)),
                       decoration: BoxDecoration(
                         color: HexColors.nearBlack.withOpacity(0.92),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(s.px(10)),
                         border: Border.all(color: HexColors.silver),
                       ),
                       child: Text(
                         widget.printUnavailable!,
                         textAlign: TextAlign.center,
                         style: HexColors.inkText(
-                          fontSize: 16,
+                          fontSize: s.px(16),
                           color: HexColors.silver,
                         ),
                       ),
@@ -361,6 +366,7 @@ class _OpenBook extends StatelessWidget {
         // drawing). The spine sits ~37% from the left; the right page runs to
         // a small right margin where the cover edge also sits.
         final BookGeometry g = BookGeometry.of(w, h);
+        final s = PanelScale(w, reference: _kBookReference);
 
         // The right-page text sits inside a margin so it never touches the
         // gutter or the outer edge.
@@ -374,7 +380,7 @@ class _OpenBook extends StatelessWidget {
         // Ribbon tabs hang from the top edge of the right page. They size
         // themselves to their (possibly translated) labels rather than a fixed
         // width, so a long label is never clipped (Bugfix 2.11).
-        const double ribbonH = 54;
+        final double ribbonH = s.px(54);
         final double ribbonTop = (g.pageTop - ribbonH * 0.35).clamp(0.0, h);
         final double firstRibbonLeft = g.spineX + w * 0.05;
         // Cap the ribbons to the page width so a very long label shrinks its
@@ -438,22 +444,25 @@ class _OpenBook extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _RibbonTab(
+                      s: s,
                       label: 'Tonight',
                       color: HexColors.deepPurple,
                       selected: activeTab == BookTab.tonight,
                       maxWidth: ribbonMaxWidth,
                       onTap: () => onSelectTab(BookTab.tonight),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: s.px(12)),
                     _RibbonTab(
+                      s: s,
                       label: 'Artifacts',
                       color: const Color(0xFF5A3C20),
                       selected: activeTab == BookTab.artifacts,
                       maxWidth: ribbonMaxWidth,
                       onTap: () => onSelectTab(BookTab.artifacts),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: s.px(12)),
                     _RibbonTab(
+                      s: s,
                       label: 'Recipes',
                       color: HexColors.nearBlack,
                       selected: activeTab == BookTab.recipes,
@@ -461,8 +470,9 @@ class _OpenBook extends StatelessWidget {
                       onTap: () => onSelectTab(BookTab.recipes),
                     ),
                     if (herbariumLabel != null) ...[
-                      const SizedBox(width: 12),
+                      SizedBox(width: s.px(12)),
                       _RibbonTab(
+                        s: s,
                         label: herbariumLabel!,
                         color: const Color(0xFF2F4A2A),
                         selected: activeTab == BookTab.herbarium,
@@ -486,7 +496,7 @@ class _OpenBook extends StatelessWidget {
               Positioned(
                 top: 6,
                 right: 6 + 44 + 8,
-                child: _PrintButton(label: printLabel!, onTap: onPrint),
+                child: _PrintButton(s: s, label: printLabel!, onTap: onPrint),
               ),
           ],
         );
@@ -529,13 +539,16 @@ class _RightPage extends StatelessWidget {
         !bookRecipeKnown()) {
       // Only the promise: not the journal (its entries and the total belong
       // to the Tonight page).
-      return SingleChildScrollView(
-        child: Text(
-          AcademyTexts.instance.lockedPage(
-              activeTab == BookTab.recipes ? 'recipes' : 'herbarium'),
-          key: const ValueKey('book_locked_page'),
-          style: HexColors.inkText(
-              fontSize: 18, fontWeight: FontWeight.w600, height: 1.4),
+      return PanelScaleBuilder(
+        reference: kBookPageReference,
+        builder: (context, s) => SingleChildScrollView(
+          child: Text(
+            AcademyTexts.instance.lockedPage(
+                activeTab == BookTab.recipes ? 'recipes' : 'herbarium'),
+            key: const ValueKey('book_locked_page'),
+            style: HexColors.inkText(
+                fontSize: s.px(18), fontWeight: FontWeight.w600, height: 1.4),
+          ),
         ),
       );
     }
@@ -585,6 +598,7 @@ class _RightPage extends StatelessWidget {
 /// notched (triangular) bottom. The active ribbon has a ghostly blue glow.
 class _RibbonTab extends StatelessWidget {
   const _RibbonTab({
+    required this.s,
     required this.label,
     required this.color,
     required this.selected,
@@ -592,6 +606,7 @@ class _RibbonTab extends StatelessWidget {
     required this.onTap,
   });
 
+  final PanelScale s;
   final String label;
   final Color color;
   final bool selected;
@@ -619,7 +634,7 @@ class _RibbonTab extends StatelessWidget {
                 ? <BoxShadow>[
                     BoxShadow(
                       color: HexColors.ghostGlow.withOpacity(0.8),
-                      blurRadius: 12,
+                      blurRadius: s.px(12),
                       spreadRadius: 1,
                     ),
                   ]
@@ -630,7 +645,8 @@ class _RibbonTab extends StatelessWidget {
             child: ColoredBox(
               color: color,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                padding: EdgeInsets.fromLTRB(
+                    s.px(12), s.px(8), s.px(12), s.px(16)),
                 // Single line, grows to fit; a very long label scales its font
                 // down instead of being cut with an ellipsis (Bugfix 2.11).
                 child: FittedBox(
@@ -640,7 +656,7 @@ class _RibbonTab extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     style: HexColors.inkText(
-                      fontSize: 15,
+                      fontSize: s.px(15),
                       fontWeight: FontWeight.w700,
                       color: HexColors.silver,
                     ),
@@ -676,8 +692,10 @@ class _RibbonClipper extends CustomClipper<Path> {
 
 /// The Print / Save as PDF button: a dark pill, at least 44×44.
 class _PrintButton extends StatelessWidget {
-  const _PrintButton({required this.label, required this.onTap});
+  const _PrintButton(
+      {required this.s, required this.label, required this.onTap});
 
+  final PanelScale s;
   final String label;
   final VoidCallback? onTap;
 
@@ -695,14 +713,14 @@ class _PrintButton extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.symmetric(horizontal: s.px(14)),
             child: Center(
               widthFactor: 1,
               child: Text(
                 label,
                 maxLines: 1,
                 style: HexColors.inkText(
-                  fontSize: 15,
+                  fontSize: s.px(15),
                   fontWeight: FontWeight.w700,
                   color: HexColors.silver,
                 ),

@@ -6,6 +6,7 @@ import '../game/journal_state.dart';
 import '../game/recipe_store.dart';
 import '../theme.dart';
 import 'finale/gold_seal.dart';
+import 'panel_scale.dart';
 import 'recipe_section.dart';
 import 'tr_text.dart';
 
@@ -28,6 +29,13 @@ class JournalPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final journal = JournalState.instance;
     final store = RecipeStore.instance;
+    return PanelScaleBuilder(
+      reference: kBookPageReference,
+      builder: (context, s) => _page(journal, store, s),
+    );
+  }
+
+  Widget _page(JournalState journal, RecipeStore store, PanelScale s) {
     return AnimatedBuilder(
       animation: Listenable.merge([journal, store]),
       builder: (context, _) {
@@ -40,12 +48,12 @@ class JournalPage extends StatelessWidget {
                 Text(
                   greeting,
                   style: HexColors.inkText(
-                    fontSize: 18,
+                    fontSize: s.px(18),
                     fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: s.px(12)),
                 for (final e in journal.entries)
                   if (!e.done && !e.penalty)
                     _OpenTaskRow(
@@ -54,16 +62,16 @@ class JournalPage extends StatelessWidget {
                   else
                     _EntryRow(entry: e),
                 if (recipe != null && store.isKnown(_kRecipeId)) ...[
-                  const SizedBox(height: 8),
+                  SizedBox(height: s.px(8)),
                   RecipeSection(recipe: recipe, store: store),
                 ],
-                const SizedBox(height: 12),
+                SizedBox(height: s.px(12)),
                 // The total for the whole night: only here, at the bottom,
                 // set apart by a line, so it never reads as the reward of
                 // the task above it (14 Nov).
                 Container(
                   height: 1.5,
-                  margin: const EdgeInsets.only(bottom: 8),
+                  margin: EdgeInsets.only(bottom: s.px(8)),
                   color: const Color(0x886B4A2B),
                 ),
                 Row(key: scoreRowKey, children: [
@@ -73,15 +81,15 @@ class JournalPage extends StatelessWidget {
                     child: Text(
                       '${journal.scoreLabel}:',
                       style: HexColors.inkText(
-                          fontSize: 22, fontWeight: FontWeight.w800),
+                          fontSize: s.px(22), fontWeight: FontWeight.w800),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: s.px(10)),
                   w.Text(
                     '${journal.score}',
                     key: scoreValueKey,
                     style: HexColors.inkText(
-                        fontSize: 22, fontWeight: FontWeight.w800),
+                        fontSize: s.px(22), fontWeight: FontWeight.w800),
                   ),
                 ]),
               ],
@@ -98,22 +106,23 @@ class _EntryRow extends StatelessWidget {
 
   final JournalEntry entry;
 
-  Widget _marker() {
+  Widget _marker(PanelScale s) {
     if (entry.penalty) {
-      return const SizedBox(
-        width: 28,
-        height: 28,
-        child: Icon(Icons.remove_circle, size: 26, color: Color(0xFFB3261E)),
+      return SizedBox(
+        width: s.px(28),
+        height: s.px(28),
+        child: Icon(Icons.remove_circle,
+            size: s.px(26), color: const Color(0xFFB3261E)),
       );
     }
-    if (entry.done) return const GoldSeal(size: 28);
+    if (entry.done) return GoldSeal(size: s.px(28));
     return Container(
-      width: 28,
-      height: 28,
+      width: s.px(28),
+      height: s.px(28),
       alignment: Alignment.center,
       child: Container(
-        width: 24,
-        height: 24,
+        width: s.px(24),
+        height: s.px(24),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(color: HexColors.ink, width: 2),
@@ -124,8 +133,9 @@ class _EntryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = PanelScale.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: s.px(8)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -133,25 +143,25 @@ class _EntryRow extends StatelessWidget {
           // for points taken away, an empty ring for an open task.
           KeyedSubtree(
             key: JournalPage.markerKey(entry.def.id),
-            child: _marker(),
+            child: _marker(s),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: s.px(10)),
           Expanded(
             child: Text(
               entry.text,
               style: HexColors.inkText(
-                fontSize: 18,
+                fontSize: s.px(18),
                 fontWeight: FontWeight.w700,
                 height: 1.25,
               ),
             ),
           ),
           if (entry.done && entry.points != 0) ...[
-            const SizedBox(width: 8),
+            SizedBox(width: s.px(8)),
             w.Text(
               entry.points > 0 ? '+${entry.points}' : '\u2212${-entry.points}',
               style: HexColors.inkText(
-                fontSize: 18,
+                fontSize: s.px(18),
                 fontWeight: FontWeight.w800,
                 color: entry.points > 0
                     ? const Color(0xFF2E7D32)
@@ -201,6 +211,7 @@ class _OpenTaskRowState extends State<_OpenTaskRow>
   @override
   Widget build(BuildContext context) {
     const total = 4600.0;
+    final s = PanelScale.of(context);
     final delay = _OpenTaskRow.delay.inMilliseconds / total;
     const inLen = 600 / total;
     return AnimatedBuilder(
@@ -219,13 +230,13 @@ class _OpenTaskRowState extends State<_OpenTaskRow>
         return Opacity(
           opacity: appear,
           child: Transform.translate(
-            offset: Offset(0, 14 * (1 - appear)),
+            offset: Offset(0, s.px(14) * (1 - appear)),
             child: Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              margin: EdgeInsets.only(bottom: s.px(6)),
+              padding: EdgeInsets.fromLTRB(s.px(8), s.px(8), s.px(8), 0),
               decoration: BoxDecoration(
                 color: const Color(0x33E8B04A),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(s.px(10)),
                 border: Border.all(
                     color:
                         const Color(0xFFB8862E).withOpacity(0.5 + 0.5 * glow),

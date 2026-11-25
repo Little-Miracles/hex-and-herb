@@ -20,6 +20,7 @@ import '../widgets/bevel_button.dart';
 import '../widgets/book_button.dart';
 import '../widgets/book_fly_animation.dart';
 import '../widgets/frame_animation.dart';
+import '../widgets/panel_scale.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
 import '../widgets/typewriter_text.dart';
@@ -88,19 +89,10 @@ Rect _parchmentImageRect(_Layout layout) {
   return const Rect.fromLTRB(0.36, 0.25, 0.65, 0.74);
 }
 
-/// Scroll-text font size per layout (kept readable without overflowing).
-double _scrollFontSize(_Layout layout) {
-  switch (layout) {
-    case _Layout.phonePortrait:
-      return 15;
-    case _Layout.tabletPortrait:
-      return 17;
-    case _Layout.landscape:
-      return 18;
-    case _Layout.phoneLandscape:
-      return 15;
-  }
-}
+/// Scroll-text font size: a fraction of the parchment's width (15 px on the
+/// 245 px wide parchment of a 390 px phone, at most 1.2 times that).
+double _scrollFontSize(Rect parchment) =>
+    PanelScale(parchment.width, reference: 245, maxScale: 1.2).px(15);
 
 /// Maps an image-space [Rect] (fractions 0..1 of a *square* 1:1 backdrop) to a
 /// screen-space [Rect] under [BoxFit.cover], matching exactly how the backdrop
@@ -640,7 +632,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
         if (_phase != _Phase.unroll)
           Positioned.fromRect(
             rect: parchmentRect,
-            child: _buildParchmentText(layout),
+            child: _buildParchmentText(parchmentRect),
           ),
 
         // ── Book rise + fly (first visit only) ───────────────────────────
@@ -661,9 +653,9 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// The scroll text inside the parchment, clipped and scrollable so no pixel
   /// draws on the surrounding scene (5.3, 5.4). During typing it is a
   /// [TypewriterText]; otherwise the full (translating) text.
-  Widget _buildParchmentText(_Layout layout) {
+  Widget _buildParchmentText(Rect parchment) {
     final style = HexColors.inkText(
-      fontSize: _scrollFontSize(layout),
+      fontSize: _scrollFontSize(parchment),
       fontWeight: FontWeight.w600,
       height: 1.4,
     );
@@ -694,7 +686,7 @@ class _AcademyScreenState extends State<AcademyScreen> {
       onTap: _onParchmentTap,
       child: ClipRect(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(parchment.width * 0.033),
           child: Center(child: textChild),
         ),
       ),
@@ -741,13 +733,17 @@ class _AcademyScreenState extends State<AcademyScreen> {
   /// Removed on the first tap of the book.
   Widget _buildSpeechBubble(Size size) {
     final Offset slot = _bookSlotCenter(size);
+    final parchment = _coverRect(
+        _parchmentImageRect(_layoutFor(size.width / size.height)), size);
+    final s = PanelScale(size.width, reference: 390, maxScale: 1.2);
     // Hang the bubble just under the bar, its right edge near the book slot.
     return Positioned(
       top: slot.dy + TopBar.barHeight / 2 + 6,
-      right: 12,
+      right: s.px(12),
       child: _SpeechBubble(
         text: _kOpenBookLine,
-        fontSize: _scrollFontSize(_layoutFor(size.width / size.height)),
+        fontSize: _scrollFontSize(parchment),
+        scale: s,
       ),
     );
   }
@@ -756,22 +752,26 @@ class _AcademyScreenState extends State<AcademyScreen> {
 /// A parchment speech bubble with a small tail pointing UP toward the top-bar
 /// book button. Dark readable ink on parchment, in the dialogue.md style.
 class _SpeechBubble extends StatelessWidget {
-  const _SpeechBubble({required this.text, required this.fontSize});
+  const _SpeechBubble(
+      {required this.text, required this.fontSize, required this.scale});
 
   final String text;
   final double fontSize;
+  final PanelScale scale;
 
   @override
   Widget build(BuildContext context) {
+    final s = scale;
     return CustomPaint(
-      painter: _BubbleTailPainter(),
+      painter: _BubbleTailPainter(s.px(18), s.px(14)),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 220),
-        margin: const EdgeInsets.only(top: 14), // room for the upward tail
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        constraints: BoxConstraints(maxWidth: s.px(220)),
+        margin: EdgeInsets.only(top: s.px(14)), // room for the upward tail
+        padding:
+            EdgeInsets.symmetric(horizontal: s.px(16), vertical: s.px(10)),
         decoration: BoxDecoration(
           color: HexColors.parchment,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(s.px(12)),
           border: Border.all(color: HexColors.parchmentDark, width: 1.5),
           boxShadow: const [
             BoxShadow(
@@ -794,11 +794,14 @@ class _SpeechBubble extends StatelessWidget {
 /// Paints the little triangular tail rising from the TOP-right of the bubble,
 /// pointing up toward the top-bar book button.
 class _BubbleTailPainter extends CustomPainter {
+  _BubbleTailPainter(this.tailW, this.tailH);
+
+  final double tailW;
+  final double tailH;
+
   @override
   void paint(Canvas canvas, Size size) {
-    const double tailW = 18;
-    const double tailH = 14;
-    const double baseY = tailH; // the body starts below the tail
+    final double baseY = tailH; // the body starts below the tail
     final double x = size.width * 0.72; // toward the right, toward the book
 
     final fill = Paint()..color = HexColors.parchment;
@@ -823,7 +826,8 @@ class _BubbleTailPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BubbleTailPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BubbleTailPainter oldDelegate) =>
+      oldDelegate.tailW != tailW || oldDelegate.tailH != tailH;
 }
 
 /// The Academy page's persistent Continue button (Bugfix Fix 3 + layout

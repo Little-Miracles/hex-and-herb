@@ -27,6 +27,7 @@ import '../widgets/candle_timer.dart';
 import '../widgets/cover_frames.dart';
 import '../widgets/dialogue_label.dart';
 import '../widgets/glow_prints.dart';
+import '../widgets/panel_scale.dart';
 import '../widgets/wick_flame.dart';
 import '../widgets/intro_effects.dart';
 import '../widgets/sparkle_burst.dart';
@@ -928,35 +929,7 @@ class _IntroScreenState extends State<IntroScreen>
               ),
             ),
           // The goal line while the candle is still in the satchel.
-          if (_goal != null)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 28,
-              child: IgnorePointer(
-                child: Center(
-                  child: DecoratedBox(
-                    key: const ValueKey('intro_goal_line'),
-                    decoration: BoxDecoration(
-                      color: HexColors.parchment,
-                      borderRadius: BorderRadius.circular(14),
-                      border:
-                          Border.all(color: const Color(0xFF6B4A2B), width: 2),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      child: Text(
-                        _goal!,
-                        textAlign: TextAlign.center,
-                        style: HexColors.inkText(
-                            fontSize: 20, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          if (_goal != null) _goalLine(),
 
           // The candle in the player's hands.
           if (_step == IntroStep.candle) _candleHandsLayer(),
@@ -1080,21 +1053,62 @@ class _IntroScreenState extends State<IntroScreen>
     );
   }
 
-  Widget _bannerBox() => DecoratedBox(
-        decoration: BoxDecoration(
-          color: HexColors.parchment.withOpacity(0.92),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF6B4A2B), width: 1.5),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
-            StoryData.instance.line('spell_banner'),
-            textAlign: TextAlign.center,
-            style: HexColors.inkText(fontSize: 18, fontWeight: FontWeight.w700),
+  /// Sizes of the small parchment cards of this screen are written for a
+  /// 390 px wide screen and follow its width.
+  PanelScale _cardScale() => PanelScale(MediaQuery.of(context).size.width,
+      reference: 390, maxScale: 1.2);
+
+  Widget _goalLine() {
+    final s = _cardScale();
+    return Positioned(
+      left: s.px(16),
+      right: s.px(16),
+      bottom: s.px(28),
+      child: IgnorePointer(
+        child: Center(
+          child: DecoratedBox(
+            key: const ValueKey('intro_goal_line'),
+            decoration: BoxDecoration(
+              color: HexColors.parchment,
+              borderRadius: BorderRadius.circular(s.px(14)),
+              border: Border.all(color: const Color(0xFF6B4A2B), width: 2),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: s.px(16), vertical: s.px(10)),
+              child: Text(
+                _goal!,
+                textAlign: TextAlign.center,
+                style: HexColors.inkText(
+                    fontSize: s.px(20), fontWeight: FontWeight.w800),
+              ),
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _bannerBox() {
+    final s = _cardScale();
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: HexColors.parchment.withOpacity(0.92),
+        borderRadius: BorderRadius.circular(s.px(12)),
+        border: Border.all(color: const Color(0xFF6B4A2B), width: 1.5),
+      ),
+      child: Padding(
+        padding:
+            EdgeInsets.symmetric(horizontal: s.px(14), vertical: s.px(8)),
+        child: Text(
+          StoryData.instance.line('spell_banner'),
+          textAlign: TextAlign.center,
+          style: HexColors.inkText(
+              fontSize: s.px(18), fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
 
   /// First-person hands with the unlit candle: rise from the bottom edge (same
   /// slide-up as the book), a pulsing hint above the wick, a code-drawn flame
@@ -1175,20 +1189,23 @@ class _IntroScreenState extends State<IntroScreen>
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
                                           color: HexColors.parchment,
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                              size.width * 0.03),
                                           border: Border.all(
                                               color: const Color(0xFF6B4A2B),
                                               width: 2),
                                         ),
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 14, vertical: 8),
+                                          padding: EdgeInsets.symmetric(
+                                              horizontal: size.width * 0.03,
+                                              vertical: size.width * 0.017),
                                           child: Text(
                                             StoryData.instance
                                                 .line('candle_hint'),
                                             style: HexColors.inkText(
-                                                fontSize: 20,
+                                                // 20 px on the 468 px wide
+                                                // picture of a 390 px phone.
+                                                fontSize: size.width * 0.043,
                                                 fontWeight: FontWeight.w800),
                                           ),
                                         ),

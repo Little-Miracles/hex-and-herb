@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../game/storeroom_state.dart';
 import '../theme.dart';
+import 'panel_scale.dart';
 import 'storeroom_window.dart' show kSatchelImage;
 import 'top_bar.dart';
 import 'tr_text.dart';
@@ -70,41 +71,45 @@ class _SatchelPickWindowState extends State<SatchelPickWindow> {
         if (st.itemById(id) != null) st.itemById(id)!,
     ];
     final mq = MediaQuery.of(context);
+    final maxW = (mq.size.width - 16).clamp(0.0, 560.0);
+    // Sizes are written for the window on a 390 px phone (374 wide).
+    final s = PanelScale(maxW, reference: 374);
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: (mq.size.width - 16).clamp(0, 560),
+        maxWidth: maxW,
         maxHeight: mq.size.height - mq.padding.vertical - TopBar.barHeight - 20,
       ),
       child: Material(
         color: HexColors.parchment,
         elevation: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(s.px(16)),
           side: const BorderSide(color: Color(0xFF6B4A2B), width: 2),
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding:
+              EdgeInsets.fromLTRB(s.px(16), s.px(12), s.px(16), s.px(16)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 96,
-                height: 96,
+                width: s.px(96),
+                height: s.px(96),
                 child: Image.asset(kSatchelImage,
                     fit: BoxFit.contain,
                     errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: s.px(6)),
               Text(
                 widget.title,
                 textAlign: TextAlign.center,
                 style: HexColors.inkText(
-                    fontSize: 20, fontWeight: FontWeight.w800),
+                    fontSize: s.px(20), fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: s.px(12)),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: s.px(8),
+                runSpacing: s.px(8),
                 alignment: WrapAlignment.center,
                 children: [
                   for (final item in items)
@@ -115,14 +120,14 @@ class _SatchelPickWindowState extends State<SatchelPickWindow> {
                       onTap: () => _tap(item.id),
                       child: InkWell(
                         key: SatchelPickWindow.itemKey(item.id),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(s.px(10)),
                         onTap: () => _tap(item.id),
                         child: Ink(
-                          width: 100,
-                          padding: const EdgeInsets.all(4),
+                          width: s.px(100),
+                          padding: EdgeInsets.all(s.px(4)),
                           decoration: BoxDecoration(
                             color: Colors.white.withOpacity(0.28),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(s.px(10)),
                             border: Border.all(
                               color: _wrongId == item.id
                                   ? const Color(0xFFB3261E)
@@ -134,21 +139,22 @@ class _SatchelPickWindowState extends State<SatchelPickWindow> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               SizedBox(
-                                width: 64,
-                                height: 64,
+                                width: s.px(64),
+                                height: s.px(64),
                                 child: Image.asset(item.image,
                                     fit: BoxFit.contain,
                                     errorBuilder: (_, __, ___) =>
                                         const SizedBox.shrink()),
                               ),
-                              const SizedBox(height: 2),
+                              SizedBox(height: s.px(2)),
                               Text(
                                 item.label,
                                 textAlign: TextAlign.center,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: HexColors.inkText(
-                                    fontSize: 13, fontWeight: FontWeight.w700),
+                                    fontSize: s.px(13),
+                                    fontWeight: FontWeight.w700),
                               ),
                             ],
                           ),
@@ -158,13 +164,13 @@ class _SatchelPickWindowState extends State<SatchelPickWindow> {
                 ],
               ),
               if (_note != null) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: s.px(10)),
                 Text(
                   _note!,
                   key: SatchelPickWindow.noteKey,
                   textAlign: TextAlign.center,
                   style: HexColors.inkText(
-                      fontSize: 17,
+                      fontSize: s.px(17),
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF8E1B1B)),
                 ),

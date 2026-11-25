@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'panel_scale.dart';
 import 'spell_line_text.dart';
 import 'top_bar.dart';
 
@@ -32,7 +33,8 @@ class SpellScrollButton extends StatelessWidget {
       child: AnimatedBuilder(
         animation: clock,
         builder: (_, child) {
-          final k = pulse ? 0.5 + 0.5 * math.sin(clock.value * math.pi * 2) : 0.0;
+          final k =
+              pulse ? 0.5 + 0.5 * math.sin(clock.value * math.pi * 2) : 0.0;
           return Transform.scale(
             scale: 1 + 0.18 * k,
             child: DecoratedBox(
@@ -40,7 +42,8 @@ class SpellScrollButton extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: HexColors.goldenGlow.withOpacity(pulse ? 0.35 + 0.55 * k : 0.25),
+                    color: HexColors.goldenGlow
+                        .withOpacity(pulse ? 0.35 + 0.55 * k : 0.25),
                     blurRadius: pulse ? 14 + 14 * k : 10,
                     spreadRadius: pulse ? 2 + 4 * k : 1,
                   ),
@@ -96,7 +99,8 @@ Rect scrollPanelArea(Size screen, double topInset) {
 /// Thin frosted-glass strip with the spell lines in small text and a ✕ to
 /// close. It does not stop the candle, and the plaques stay tappable.
 class SpellScrollPanel extends StatelessWidget {
-  const SpellScrollPanel({super.key, required this.lines, required this.onClose});
+  const SpellScrollPanel(
+      {super.key, required this.lines, required this.onClose});
 
   final List<String> lines;
   final VoidCallback onClose;
@@ -106,6 +110,8 @@ class SpellScrollPanel extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final top = mq.padding.top + TopBar.barHeight + 4;
     final area = scrollPanelArea(mq.size, top);
+    // Sizes are written for the strip on a 390 px phone (286 wide).
+    final s = PanelScale(math.min(560.0, area.width), reference: 286);
     return Positioned.fromRect(
       rect: area,
       child: Align(
@@ -114,12 +120,12 @@ class SpellScrollPanel extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: 560, maxHeight: area.height),
           // The strip is as thin as its text; it never grows past the sky.
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(s.px(12)),
             child: BackdropFilter(
               filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(s.px(12)),
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -133,26 +139,28 @@ class SpellScrollPanel extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 48, 8),
+                    SingleChildScrollView(
+                      padding:
+                          EdgeInsets.fromLTRB(s.px(14), s.px(8), 48, s.px(8)),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           for (final line in lines)
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
+                              padding: EdgeInsets.only(bottom: s.px(2)),
                               child: SpellLineText(
                                 english: line,
                                 textAlign: TextAlign.left,
                                 hintColor: HexColors.silverMid,
-                                style: const TextStyle(
-                                  fontSize: 13,
+                                style: TextStyle(
+                                  fontSize: s.px(13),
                                   fontWeight: FontWeight.w700,
                                   height: 1.2,
                                   color: HexColors.silverBright,
-                                  shadows: [
-                                    Shadow(color: Colors.black54, blurRadius: 3),
+                                  shadows: const [
+                                    Shadow(
+                                        color: Colors.black54, blurRadius: 3),
                                   ],
                                 ),
                               ),
