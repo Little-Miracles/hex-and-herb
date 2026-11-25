@@ -12,7 +12,6 @@ import '../data/finale_config.dart';
 import '../data/guest_data.dart';
 import '../data/guest_layout.dart';
 import '../data/play_clear_config.dart';
-import '../data/progress_reset.dart';
 import '../data/recipe_data.dart';
 import '../data/revisit_config.dart';
 import '../data/scene_data.dart';
@@ -57,8 +56,13 @@ import '../widgets/cover_frames.dart';
 import '../widgets/crossroads_props.dart';
 import '../widgets/dialogue_label.dart';
 import '../widgets/finale/brew_layer.dart';
-import '../widgets/finale/dawn_overlay.dart';
 import '../widgets/finale/give_layer.dart';
+import '../widgets/finale/pour_layer.dart';
+import '../game/finale/pour_game.dart';
+import '../widgets/fly_to_book.dart';
+import '../widgets/frame_animation.dart';
+import '../widgets/intro_effects.dart' show DropRipples;
+import '../widgets/apprentice_hands.dart';
 import '../widgets/guest_effects.dart';
 import '../widgets/guest_stage.dart';
 import '../widgets/light_path_painter.dart';
@@ -219,6 +223,33 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   GiveGame? _give;
   bool _finaleBusy = false;
   bool _brewShown = false; // the cauldron stands in front of the stump
+  // The arrival with both halves (25 Nov): the open palms show everything
+  // gathered; the keepers sort it — herbs and starlight now, stones and the
+  // yarn ball for dawn (they fly into the satchel).
+  late final AnimationController _handsSlide;
+  bool _handsOn = false;
+  List<String> _held = const [];
+  Set<String> _heldGlow = const <String>{};
+  final Set<String> _heldFlying = <String>{};
+  static const Map<String, String> _heldPictures = {
+    'herbal_base': 'assets/images/finale/herbal_base.webp',
+    'magician_part': 'assets/images/finale/magician_part.webp',
+    'magician_stones': 'assets/images/finale/stone_pouch.webp',
+    'yarn_ball': 'assets/images/yaga_road/yarn_ball_locked.webp',
+    'rock_crystal': 'assets/images/finale/stone_rock_crystal.webp',
+    'moonstone': 'assets/images/finale/stone_moonstone.webp',
+  };
+  // The farewell (25 Nov): the keepers leave, the palms hold the yarn ball
+  // and two crystals, a drop falls and the Academy opens.
+  bool _waving = false; // the keepers stand up and wave (the party clip)
+  bool _emptied = false; // the empty crossroads stays
+  late final AnimationController _flash; // the sun flash, 0 = none, 1 = full
+  late final AnimationController _ripple;
+  static const String _academyBackdrop =
+      'assets/images/academy/scroll_open_bg.webp';
+  static const List<String> _heldNow = ['herbal_base', 'magician_part'];
+  static const List<String> _heldLater = ['magician_stones', 'yarn_ball'];
+  static const double _handsK = 0.5; // side of the hands, of the screen height
   bool _gaugeShown = false;
   bool _stripShown = false;
   bool _giveShown = false;
@@ -226,11 +257,19 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   bool _elixirTapped = false;
   bool _hintShown = false;
   bool _tooHotShown = false;
+  bool _sosSaid = false;
+  // The Water Spirit's spring water goes in first (25 Nov).
+  bool _waterShown = false;
+  Completer<void>? _waterDone;
+  bool _refuseTalking = false;
+  // Pouring into three glasses and the Dragon's pepper (25 Nov).
+  PourGame? _pour;
+  bool _pourShown = false;
+  bool _pourTalking = false;
+  Completer<void>? _pourDone;
+  int _pourOk = 0;
   // The ending: the finished book closed, the stage is empty, it is dawn.
   bool _dawn = false;
-  bool _playingAgain = false;
-  late final AnimationController _dawnFade; // tint and button, 1.5 s
-  late final Animation<double> _dawnButton; // the button shows in 0.6 s
   int _hintSerial = 0;
 
   // The play rules: the goal line, the sign pulse and the idle hint.
@@ -260,14 +299,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     );
-    _dawnFade = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    );
-    _dawnButton = CurvedAnimation(
-      parent: _dawnFade,
-      curve: const Interval(0.0, 0.4, curve: Curves.easeOut),
-    );
     _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -282,6 +313,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _pulseClock = makePulseClock(this);
     _shake = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 450));
+    _handsSlide = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 700));
+    _ripple = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 3000));
+    _flash = AnimationController(vsync: this);
     _satchel.addListener(_rebuild);
     _loadPlay();
     if (widget.startUnlocked) _paths.unlock();
@@ -531,16 +567,13 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         ? PathChoice.yaga
         : PathChoice.wizard;
     _paths.unlock();
-    await _openRoute(null, id,
-        route: place.route, args: placeArguments(place));
+    await _openRoute(null, id, route: place.route, args: placeArguments(place));
   }
 
   Future<void> _openRoute(PathDef? def, String id,
       {Object? args, String? route}) async {
     evictFrames(_allClipFrames);
-    if (route == null &&
-        id == PathChoice.yaga &&
-        await _hutFinished()) {
+    if (route == null && id == PathChoice.yaga && await _hutFinished()) {
       route = Routes.yagaHut;
       args = null;
     }
@@ -607,7 +640,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         await _sayText(
             helper,
             visits.loaded
-                ? VisitStore.line(lines, visits.count(VisitStore.wrongRopePulls))!
+                ? VisitStore.line(
+                    lines, visits.count(VisitStore.wrongRopePulls))!
                 : pickOne(_random, lines));
       }
     }
@@ -634,7 +668,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     } catch (_) {
       kitchen = null; // no line without the data
     }
-    if (kitchen != null) {
+    // With both halves the arrival speaks instead (25 Nov: "Now the
+    // Wizard!" was said when the Wizard was already done).
+    if (kitchen != null && !await _bothHalvesIn()) {
       final helper = pickOne(_random, const ['dragon_road', 'keeper_road']);
       await _sayText(helper, kitchen.text('back_from_yaga_base'));
     }
@@ -653,7 +689,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _preloadClips();
     await StoryData.instance.load();
     await VoiceService.instance.load();
-    if (exit == LabExit.leftWithEssence && await _ensureFinale()) {
+    if (exit == LabExit.leftWithEssence &&
+        await _ensureFinale() &&
+        !await _bothHalvesIn()) {
       final helper = pickOne(_random, const ['dragon_road', 'keeper_road']);
       await _sayText(helper, _quest!.text('back_with_essence'));
     }
@@ -710,12 +748,19 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _satchel.removeListener(_rebuild);
     _pulseClock.dispose();
     _shake.dispose();
+    _handsSlide.dispose();
+    _ripple.dispose();
+    _flash.dispose();
     _warm?.dispose();
     _brew?.dispose();
     _give?.dispose();
+    _pour?.dispose();
+    final wd = _waterDone;
+    if (wd != null && !wd.isCompleted) wd.complete();
+    final pd = _pourDone;
+    if (pd != null && !pd.isCompleted) pd.complete();
     _zoom.dispose();
     _focus.dispose();
-    _dawnFade.dispose();
     _pulse.dispose();
     _glow.dispose();
     _mistFade.dispose();
@@ -748,6 +793,13 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       debugPrint('[Crossroads] finale data could not be read: $e');
     }
     return _quest != null && _brewCfg != null;
+  }
+
+  /// True when the quest's next step is the brew: both halves are carried.
+  Future<bool> _bothHalvesIn() async {
+    if (!await _ensureFinale()) return false;
+    return QuestPlan(_quest!, _finale, _satchel).next() ==
+        CrossroadsAction.startBrew;
   }
 
   /// Asks the quest what comes next and does it.
@@ -801,8 +853,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _signTimer?.cancel();
     if (!mounted || signs.isEmpty) return;
     setState(() => _pulseSigns = signs);
-    _signTimer =
-        PausableTimer(Duration(milliseconds: _play.signPulseMaxMs), _stopSignPulse);
+    _signTimer = PausableTimer(
+        Duration(milliseconds: _play.signPulseMaxMs), _stopSignPulse);
   }
 
   void _stopSignPulse() {
@@ -818,6 +870,10 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   Future<void> _startBrew({required bool resume}) async {
     final cfg = _brewCfg;
     if (cfg == null || _brewShown) return;
+    if (!resume) {
+      await _arrival(cfg);
+      if (!_go) return;
+    }
     final warm = _warm = WarmthGame(cfg, _journal);
     final brew = _brew = BrewGame(cfg, _journal, _satchel);
     final progress = _finale;
@@ -828,7 +884,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     }
     brew.addListener(_saveBrew);
     brew.addListener(_rebuild);
-    warm.onTooHot = _onTooHot;
+    warm.onMistake = _onRhythmMistake;
+    warm.addListener(_onRhythmRound);
     setState(() {
       _brewShown = true;
       _stripShown = warmed;
@@ -837,28 +894,184 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       progress.advance(FinalePhase.brewStarted);
       // The signs wait while the two lines are said, one after the other.
       _paths.holdForHelpers();
-      await _sayText('keeper_road', cfg.text('start_keeper'));
-      if (!_go) return;
+      if (!warmed) {
+        await _waterStep(cfg);
+        if (!_go) return;
+      }
       await _sayText('dragon_road', cfg.text('start_dragon'));
+      if (!_go) return;
+      if (!warmed) await _sayText('dragon_road', cfg.text('rhythm_intro'));
       if (!_go) return;
       _paths.releaseHelpers();
     }
     if (mounted) setState(() => _gaugeShown = !warmed);
   }
 
+  /// Both halves are in (25 Nov, like a visit to the healer): a keeper greets,
+  /// the open palms rise with everything gathered, the apprentice asks for
+  /// help, the Keeper takes the herbs and the starlight (they glow and stay in
+  /// the palms for the brew), the Dragon sends the stones and the yarn ball
+  /// into the satchel for dawn, the Water Spirit begs, the palms go down.
+  Future<void> _arrival(BrewConfig cfg) async {
+    _paths.holdForHelpers();
+    if (mounted) setState(() {});
+    final greeter = pickOne(_random, const ['dragon_road', 'keeper_road']);
+    await _sayText(greeter, cfg.text('arrive_greet'));
+    if (!_go) return;
+    final held = [
+      for (final id in [..._heldNow, ..._heldLater])
+        if (_satchel.isCollected(id)) id
+    ];
+    setState(() {
+      _held = held;
+      _heldGlow = const <String>{};
+      _heldFlying.clear();
+      _handsOn = true;
+    });
+    try {
+      await _handsSlide.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!_go) return;
+    final size = _stageSize ?? MediaQuery.sizeOf(context);
+    await _sayText('player', cfg.text('arrive_ask'),
+        anchor: _handsAnchor(size));
+    if (!_go) return;
+    setState(() => _heldGlow = {..._heldNow});
+    await _sayText('keeper_road', cfg.text('arrive_take'));
+    if (!_go) return;
+    setState(() => _heldFlying.addAll(_heldLater.where(held.contains)));
+    await _sayText('dragon_road', cfg.text('arrive_later'));
+    if (!_go) return;
+    await _sayText('vodyanoy', cfg.text('arrive_vodyanoy'),
+        anchor: _waitAnchor(size));
+    if (!_go) return;
+    try {
+      await _handsSlide.reverse().orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _handsOn = false;
+        _held = const [];
+        _heldGlow = const <String>{};
+      });
+    }
+  }
+
+  /// The apprentice's bubble: its tail on the top of the open palms.
+  SpeakerAnchor _handsAnchor(Size size) {
+    final base = StoryData.instance.speaker('player');
+    final side = size.height * _handsK;
+    return SpeakerAnchor(
+      onImage: false,
+      x: 0.5,
+      y: (size.height - side * 0.8) / size.height,
+      side: 'above',
+      color: base.color,
+    );
+  }
+
+  /// Where held thing [i] lies on the palms (screen coordinates), before the
+  /// slide moves it.
+  Offset _heldSpot(Size size, int i) {
+    final side = size.height * _handsK;
+    final n = math.max(1, _held.length);
+    final gap = side * 0.2;
+    return Offset(
+        size.width / 2 + (i - (n - 1) / 2) * gap, size.height - side * 0.58);
+  }
+
+  List<Widget> _handsLayer(Size size) {
+    final side = size.height * _handsK;
+    final item = side * 0.19;
+    return [
+      ApprenticeHands(slide: _handsSlide, open: true, height: side),
+      for (var i = 0; i < _held.length; i++)
+        if (!_heldFlying.contains(_held[i]))
+          AnimatedBuilder(
+            key: Key('arrival_held_${_held[i]}'),
+            animation: _handsSlide,
+            builder: (_, child) {
+              final t = Curves.easeOutCubic.transform(_handsSlide.value);
+              final c = _heldSpot(size, i) + Offset(0, (1 - t) * side);
+              return Positioned(
+                left: c.dx - item / 2,
+                top: c.dy - item / 2,
+                width: item,
+                height: item,
+                child: child!,
+              );
+            },
+            child: IgnorePointer(
+              child: Stack(clipBehavior: Clip.none, children: [
+                if (_heldGlow.contains(_held[i]))
+                  Positioned(
+                    left: -item * 0.3,
+                    top: -item * 0.3,
+                    child: PulseGlow(
+                      key: Key('arrival_glow_${_held[i]}'),
+                      clock: _pulseClock,
+                      active: true,
+                      size: Size(item * 1.6, item * 1.6),
+                      config: _play,
+                    ),
+                  ),
+                Positioned.fill(
+                  child: Image.asset(_heldPictures[_held[i]]!,
+                      fit: BoxFit.contain),
+                ),
+              ]),
+            ),
+          ),
+      for (var i = 0; i < _held.length; i++)
+        if (_heldFlying.contains(_held[i]))
+          FlyToBook(
+            key: Key('arrival_fly_${_held[i]}'),
+            from: _heldSpot(size, i),
+            to: _bookButtonCentre(size),
+            size: Size(item, item),
+            onDone: () {},
+            child: Image.asset(_heldPictures[_held[i]]!, fit: BoxFit.contain),
+          ),
+    ];
+  }
+
   void _saveBrew() {
     final brew = _brew;
     if (brew == null) return;
     _finale.saveBrew(stirs: brew.stirs, baseAdded: brew.baseAdded);
+    if (brew.baseAdded) _award('finale_herbs', 'herbs', 5);
   }
 
-  /// The red zone: one "Too hot!" line, never two bubbles of it at once.
-  void _onTooHot() {
+  /// A wrong beat: the Dragon snorts and shows the round again (one bubble
+  /// at a time).
+  void _onRhythmMistake() {
     final cfg = _brewCfg;
-    if (cfg == null || _tooHotShown || !_go) return;
+    if (cfg == null || !_go) return;
+    _miss('A wrong beat');
+    if (_tooHotShown) return;
     _tooHotShown = true;
-    _sayText('keeper_road', cfg.text('too_hot'))
+    _sayText('dragon_road', cfg.text('rhythm_wrong'))
         .whenComplete(() => _tooHotShown = false);
+  }
+
+  /// The last round begins: the Dragon names it (once).
+  void _onRhythmRound() {
+    final warm = _warm;
+    final cfg = _brewCfg;
+    if (warm == null || cfg == null || !_go) return;
+    // Every finished round earns (the last one is the warm water itself).
+    for (var r = 0; r < warm.round && r < warm.rounds - 1; r++) {
+      _award('finale_rhythm_$r', 'rhythm_round', 5);
+    }
+    if (_sosSaid) return;
+    if (warm.rounds > 1 && warm.round == warm.rounds - 1 && !warm.done) {
+      _sosSaid = true;
+      _sayText('dragon_road', cfg.text('rhythm_sos')).ignore();
+    }
   }
 
   /// The water is warm: the Dragon says so and the strip slides in.
@@ -882,7 +1095,121 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     setState(() => _stripShown = false);
     await _sayText('keeper_road', cfg.text('elixir_ready'));
     if (!_go) return;
+    // The pour: three glasses and the Dragon's pepper (pictures 25 Nov).
+    await _runPour(cfg);
+    if (!_go) return;
     await _startGive();
+  }
+
+  /// Three glasses on the stump: the player pours, the Dragon's glass jumps,
+  /// then three shakes of pepper into it. Over when the Dragon is pleased.
+  Future<void> _runPour(BrewConfig cfg) async {
+    final game = _pour = PourGame();
+    final done = _pourDone = Completer<void>();
+    game.onEvent = (e) => _onPourEvent(cfg, e);
+    setState(() {
+      _brewShown = false;
+      _gaugeShown = false;
+      _stripShown = false;
+    });
+    await _sayText('keeper_road', cfg.text('pour_intro'));
+    if (!_go) return;
+    setState(() => _pourShown = true);
+    await done.future;
+    if (!_go) return;
+    setState(() => _pourShown = false);
+  }
+
+  /// The Water Spirit gives his spring water: the bottle waits by the
+  /// cauldron until it is turned over it.
+  Future<void> _waterStep(BrewConfig cfg) async {
+    final size = _stageSize ?? MediaQuery.sizeOf(context);
+    await _sayText('vodyanoy', cfg.text('water_give'),
+        anchor: _waitAnchor(size));
+    if (!_go) return;
+    final done = _waterDone = Completer<void>();
+    setState(() => _waterShown = true);
+    await done.future;
+    if (!_go) return;
+    setState(() => _waterShown = false);
+  }
+
+  /// Points of the brew steps (25 Nov): each step done earns, each
+  /// mistake takes one away. [id] makes every award count once.
+  void _award(String id, String key, int fallback) {
+    final cfg = _brewCfg;
+    if (cfg == null) return;
+    _journal.record(id,
+        text: cfg.text('pt_$key'), points: cfg.pointsFor(key, fallback));
+  }
+
+  void _miss(String reason) {
+    final cfg = _brewCfg;
+    _journal.deduct(cfg?.pointsFor('miss', 1) ?? 1, reason: reason);
+  }
+
+  void _onPouchItem(String id) => _award('finale_pouch_$id', 'pouch_item', 3);
+
+  void _onWaterDone() {
+    _award('finale_water', 'water', 5);
+    final d = _waterDone;
+    if (d != null && !d.isCompleted) d.complete();
+  }
+
+  /// A crystal brought to the cauldron: the Keeper says not now (once at a
+  /// time).
+  void _onRefuseCrystal() {
+    final cfg = _brewCfg;
+    if (cfg == null || _refuseTalking || !_go) return;
+    _miss('A crystal in the cauldron');
+    _refuseTalking = true;
+    _sayText('keeper_road', cfg.text('pouch_crystal'))
+        .whenComplete(() => _refuseTalking = false);
+  }
+
+  /// One line at a time; a line asked for while another is showing is
+  /// dropped, except the ones that move the story ([must]).
+  Future<void> _pourSay(String speaker, String text,
+      {bool must = false}) async {
+    if (!_go) return;
+    if (_pourTalking && !must) return;
+    _pourTalking = true;
+    await _sayText(speaker, text);
+    _pourTalking = false;
+  }
+
+  void _onPourEvent(BrewConfig cfg, PourEvent e) {
+    final game = _pour;
+    if (game == null) return;
+    switch (e) {
+      case PourEvent.filled:
+        _award('finale_glass_${game.lastFilled}', 'glass', 5);
+        final lines = [cfg.text('pour_ok_1'), cfg.text('pour_ok_2')];
+        if (game.stage == PourStage.pepper) {
+          _pourSay('dragon_road', cfg.text('pepper_ask'), must: true);
+        } else if (game.glass == game.dragonGlass) {
+          _pourSay('dragon_road', cfg.text('pour_dragon_glass'), must: true);
+        } else {
+          _pourSay('keeper_road', lines[_pourOk++ % lines.length]);
+        }
+      case PourEvent.spilled:
+        _miss('Spilled the elixir');
+        _pourSay('dragon_road', cfg.text('pour_spill'));
+      case PourEvent.short:
+        _pourSay('keeper_road', cfg.text('pour_more'));
+      case PourEvent.pepperShake:
+        break;
+      case PourEvent.sneeze:
+        _miss('Too much pepper');
+        _pourSay('dragon_road', cfg.text('pepper_sneeze'), must: true);
+      case PourEvent.pepperOk:
+        _award('finale_pepper', 'pepper', 5);
+        _pourSay('dragon_road', cfg.text('pepper_ok'), must: true)
+            .whenComplete(() {
+          final d = _pourDone;
+          if (d != null && !d.isCompleted) d.complete();
+        });
+    }
   }
 
   /// Vodyanoy's window opens again, shivering, with the spoon and the glass.
@@ -969,42 +1296,164 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     (widget.onFinale ?? _openFinaleBook)();
   }
 
-  /// The finished book opens on the Recipes tab by itself; closing it brings
-  /// the dawn.
+  /// The finished book opens and leafs through by itself (three pages,
+  /// 25 Nov); when it closes the keepers say goodbye.
   void _openFinaleBook() {
     if (!mounted) return;
     BookOverlay.open(
       context,
-      initialTab: BookTab.recipes,
+      initialTab: BookTab.tonight,
       finale: true,
-      onClosed: _enterDawn,
+      tour: true,
+      onClosed: _farewell,
     );
   }
 
-  /// The empty stage with a warm tint and the Play again button.
-  void _enterDawn() {
-    if (!mounted || _dawn) return;
+  /// The end of the night (25 Nov): the Dragon and the Leshy tell about the
+  /// yarn ball and the crystals; with the last line the crossroads empties
+  /// (the wake clip backwards); the palms hold the yarn ball, the clear
+  /// crystal and the moonstone; the apprentice says it is time; a drop falls
+  /// and the Academy opens.
+  Future<void> _farewell() async {
+    final cfg = _brewCfg;
+    if (!mounted || _dawn || cfg == null) return;
     for (final b in _bubbles) {
       if (!b.done.isCompleted) b.done.complete();
     }
     setState(() {
       _bubbles.clear();
-      _dawn = true;
+      _dawn = true; // the guest, the brew and the hints are gone
     });
-    _dawnFade.forward();
+    // The wave clip is ready by the last line (no box while it loads).
+    preloadFrames(context, kPartyFrames).ignore();
+    final size = _stageSize ?? MediaQuery.sizeOf(context);
+    await _sayText('dragon_road', cfg.text('farewell_1'),
+        anchor: _faceAnchor(size, 'dragon'));
+    if (!_go) return;
+    await _sayText('keeper_road', cfg.text('farewell_2'),
+        anchor: _faceAnchor(size, 'keeper'));
+    if (!_go) return;
+    await _sayText('dragon_road', cfg.text('farewell_3'),
+        anchor: _faceAnchor(size, 'dragon'));
+    if (!_go) return;
+    // The last line (25 Nov, Nataliia): the keepers stand up and wave
+    // goodbye while it is said; then a string snaps, a sun flash fills the
+    // screen and, under it, the crossroads is empty.
+    setState(() => _waving = true);
+    await _sayText('keeper_road', cfg.text('farewell_4'),
+        anchor: _faceAnchor(size, 'keeper'));
+    if (!_go) return;
+    final snapAudio = _audio;
+    if (snapAudio != null && snapAudio.isSoundOn) {
+      AudioService.instance
+          .playEffect('assets/audio/string_snap.mp3', snapAudio)
+          .ignore();
+    }
+    try {
+      await _flash
+          .animateTo(1, duration: const Duration(milliseconds: 450))
+          .orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!_go) return;
+    setState(() {
+      _waving = false;
+      _emptied = true;
+    });
+    await _wait(700);
+    if (!_go) return;
+    try {
+      await _flash
+          .animateTo(0, duration: const Duration(milliseconds: 1000))
+          .orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!_go) return;
+    setState(() {
+      _held = const ['yarn_ball', 'rock_crystal', 'moonstone'];
+      _heldGlow = const <String>{};
+      _heldFlying.clear();
+      _handsOn = true;
+    });
+    try {
+      await _handsSlide.forward(from: 0).orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!_go) return;
+    await _sayText('player', cfg.text('farewell_go'),
+        anchor: _handsAnchor(size));
+    if (!_go) return;
+    final audio = _audio;
+    if (audio != null && audio.isSoundOn) {
+      AudioService.instance
+          .playEffect('assets/audio/drop_ripple.mp3', audio)
+          .ignore();
+    }
+    final drop = _ripple.forward(from: 0);
+    setState(() {}); // the drop layer shows
+    try {
+      await drop.orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!_go) return;
+    Navigator.pushNamedAndRemoveUntil(context, Routes.academy, (_) => false);
   }
 
-  /// Play again: forget everything, then the title screen. A failure while
-  /// forgetting never stops the player (nothing is shown).
-  Future<void> _playAgain() async {
-    if (_playingAgain) return;
-    _playingAgain = true;
-    try {
-      await resetAll();
-    } catch (_) {/* the title opens anyway */}
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
-  }
+  /// The farewell layers: the keepers waving, the empty crossroads and the
+  /// sun flash between them.
+  List<Widget> _farewellLayers() => [
+        if (_waving)
+          Positioned.fill(
+            key: const ValueKey<String>('farewell_waving'),
+            child: IgnorePointer(
+              child: FrameAnimationWidget(
+                frames: kPartyFrames,
+                fps: kPartyFps,
+                loop: false,
+                fit: BoxFit.cover,
+                // No teal "Animation" box while the frames load (25 Nov).
+                loading: CoverImage(path: kPartyFrames.first),
+              ),
+            ),
+          ),
+        if (_emptied)
+          Positioned.fill(
+            key: const ValueKey<String>('farewell_empty'),
+            child: IgnorePointer(child: CoverImage(path: kWakeFrames.first)),
+          ),
+        if (_flash.value > 0 || _flash.isAnimating)
+          Positioned.fill(
+            key: const ValueKey<String>('farewell_flash'),
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _flash,
+                builder: (_, __) => Opacity(
+                  opacity: _flash.value.clamp(0.0, 1.0),
+                  // The sun rises where the moon was: white at the heart,
+                  // warm gold to the edges.
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(0, -0.55),
+                        radius: 1.4,
+                        colors: [
+                          Color(0xFFFFFFF6),
+                          Color(0xFFFFEDB0),
+                          Color(0xFFFFC560),
+                        ],
+                        stops: [0.0, 0.35, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ];
 
   // ── The story: scene 4 (the rules) and scene 5 (the first guest) ──────────
 
@@ -1036,6 +1485,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       VoidCallback? onStart,
       bool voice = true}) async {
     if (!_go) return;
+    // One bubble per speaker (25 Nov: the Dragon showed two at once): the
+    // old one closes when the same speaker says something new.
+    for (final b in _bubbles.where((b) => b.speaker == speaker).toList()) {
+      _bubbleClosed(b);
+    }
     final done = Completer<void>();
     setState(() => _bubbles.add(_BubbleRequest(
           ++_bubbleId,
@@ -1493,10 +1947,22 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                           showCauldron: _brewShown,
                           showGauge: _gaugeShown,
                           showStrip: _stripShown,
+                          showWater: _waterShown,
+                          onWaterDone: _onWaterDone,
+                          onRefuse: _onRefuseCrystal,
+                          onPouchItem: _onPouchItem,
                           onWarmDone: _onWarmDone,
                           onMixed: _onMixed,
                           pulseClock: _pulseClock,
                         ),
+                      ),
+                    ),
+                  if (!_dawn && _pourShown && _pour != null)
+                    Positioned.fill(
+                      key: const ValueKey<String>('pour_layer_slot'),
+                      child: Offstage(
+                        offstage: _hideOverlays,
+                        child: PourLayer(game: _pour!),
                       ),
                     ),
                   if (!_dawn &&
@@ -1576,6 +2042,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         if (mounted) setState(() => _smokeOrigin = null);
                       },
                     ),
+                  ..._farewellLayers(),
+                  if (_handsOn) ..._handsLayer(size),
                   if (_bubbles.isNotEmpty)
                     BubbleStage(
                       entries: [
@@ -1604,13 +2072,16 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                         if (c != null && !c.isCompleted) c.complete();
                       },
                     ),
-                  if (_dawn)
-                    Positioned.fill(child: DawnOverlay(opacity: _dawnFade)),
-                  if (_dawn)
-                    PlayAgainButton(
-                      label: _brewCfg?.text('play_again') ?? kMissingText,
-                      opacity: _dawnButton,
-                      onTap: _playAgain,
+                  if (_ripple.value > 0 || _ripple.isAnimating)
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _ripple,
+                        builder: (_, __) => DropRipples(
+                          t: _ripple.value,
+                          centre: const Offset(0.5, 0.45),
+                          child: const CoverImage(path: _academyBackdrop),
+                        ),
+                      ),
                     ),
                   // Shared top bar: globe + sound (left), book (right).
                   TopBar(
@@ -1639,6 +2110,13 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final quest = _quest;
     final cfg = _brewCfg;
     if (quest == null || _storyActive || _dawn || _hideOverlays) return null;
+    if (_pourShown && _pour != null && cfg != null) {
+      return _pour!.stage == PourStage.pepper
+          ? cfg.text('goal_pepper')
+          : _pour!.done
+              ? null
+              : cfg.text('goal_pour');
+    }
     if (_giveShown) {
       // The step is over once the elixir is given, before the thanks end.
       return (_give?.elixirGiven ?? false) ? null : cfg?.text('goal_give');
@@ -1648,6 +2126,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       return null;
     }
     if (_brewShown && cfg != null) {
+      if (_waterShown) return cfg.text('goal_water');
       if (_gaugeShown) return cfg.text('goal_warm');
       final brew = _brew;
       if (_stripShown && brew != null) {
@@ -1662,8 +2141,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
             return null;
         }
       }
-      // The Keeper and the Dragon are still speaking: the ticks stay.
-      return quest.text('goal_ticks');
+      // The Keeper and the Dragon are still speaking (25 Nov): the gathered
+      // ticks are done, they must not come back; no line until the next step.
+      return null;
     }
     return quest.text('goal_ticks');
   }
@@ -1672,10 +2152,12 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     final text = _goalText();
     if (text == null) return const [];
     final t = crossroadsTicks(_satchel);
+    // "Task:" before the line, as the task notes of the hut and the lab.
+    final title = _brewCfg?.text('task_title') ?? 'Task';
     return [
       PlayHud(
         key: const Key('crossroads_goal'),
-        stepText: text,
+        stepText: '$title: $text',
         ticks: [t.herbs, t.star],
         config: _play,
       ),
@@ -1718,18 +2200,17 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (!_brewShown || brew == null) return null;
     final rects = BrewRects.of(size, cfg);
     if (_gaugeShown) {
+      // Not while the Dragon shows the pattern: the player watches then.
+      if (_warm?.phase != RhythmPhase.input) return null;
       final dragon = scene.characters['dragon'];
       return dragon == null ? null : GuestGeometry.onBackdrop(size, dragon);
     }
     if (!_stripShown) return null;
     switch (brew.stage) {
+      // The pot and the pouch stand by the cauldron (25 Nov): the hand
+      // points at the cauldron, where they go.
       case BrewStage.needBase:
       case BrewStage.needPart:
-        final id = brew.stage == BrewStage.needBase
-            ? BrewGame.baseId
-            : BrewGame.partId;
-        return BrewLayer.cardRects(
-            size, cfg, _satchel, brew, MediaQuery.of(context).padding)[id];
       case BrewStage.stirring:
         return rects.cauldron;
       case BrewStage.done:
@@ -1738,12 +2219,17 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   }
 
   /// The idle repeat: the Dragon while the water warms, else the Keeper. The
-  /// text is the author's `idle_brew` line (the marker until it is supplied).
+  /// text is the goal line of the step.
   void _idleSpeak() {
     final quest = _quest;
     if (quest == null || !_go) return;
     final helper = _gaugeShown ? 'dragon_road' : 'keeper_road';
-    _sayText(helper, quest.text('idle_brew')).ignore();
+    // The goal of this step said again (25 Nov: `idle_brew` was never
+    // written and showed the marker).
+    final text = _goalText();
+    // No step is waiting (dawn, the farewell): nothing to repeat.
+    if (text == null) return;
+    _sayText(helper, text).ignore();
   }
 
   /// Backdrop + (while arriving) the tablecloth close-up it pulls back from.

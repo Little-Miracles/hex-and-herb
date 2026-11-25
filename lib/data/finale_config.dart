@@ -10,7 +10,8 @@ import 'yaga_kitchen_config.dart' show kMissingText;
 Map<String, dynamic> _m(Object? v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
-double _d(Object? v, double dflt) => v is num && v.isFinite ? v.toDouble() : dflt;
+double _d(Object? v, double dflt) =>
+    v is num && v.isFinite ? v.toDouble() : dflt;
 
 int _i(Object? v, int dflt) => v is num && v.isFinite ? v.toInt() : dflt;
 
@@ -134,7 +135,8 @@ class TelescopeRules {
   factory TelescopeRules.fromJson(Object? v) {
     final j = _m(v);
     final restarts = <List<double>>[
-      for (final e in (j['restarts'] is List ? j['restarts'] as List : const []))
+      for (final e
+          in (j['restarts'] is List ? j['restarts'] as List : const []))
         if (e is List && e.length == 2 && e.every((x) => x is num))
           [(e[0] as num).toDouble(), (e[1] as num).toDouble()],
     ];
@@ -206,7 +208,6 @@ class LabConfig {
     required this.telescopeGlow,
     required this.telescopeStart,
     required this.stars,
-    required this.vialRect,
     required this.doorRect,
     required this.texts,
     this.revisit = const {},
@@ -260,7 +261,7 @@ class LabConfig {
 
   /// Pixel size of the lab picture the rectangles refer to.
   final Size picture;
-  final Rect telescopeRect, telescopeGlow, vialRect, doorRect;
+  final Rect telescopeRect, telescopeGlow, doorRect;
   final List<double> telescopeStart;
   final List<Offset> stars;
   final Map<String, String> texts;
@@ -283,7 +284,10 @@ class LabConfig {
     final pic = _m(j['picture']);
     final tel = _m(j['telescope']);
     final start = tel['start'] is List
-        ? (tel['start'] as List).whereType<num>().map((e) => e.toDouble()).toList()
+        ? (tel['start'] as List)
+            .whereType<num>()
+            .map((e) => e.toDouble())
+            .toList()
         : <double>[];
     final stars = <Offset>[];
     if (tel['stars'] is List) {
@@ -315,7 +319,6 @@ class LabConfig {
       telescopeGlow: _r(tel['glow']),
       telescopeStart: start.length == 2 ? start : const [70.0, -110.0],
       stars: stars,
-      vialRect: _r(_m(j['vial'])['rect']),
       doorRect: _r(_m(j['door'])['rect']),
       texts: _m(j['texts']).map((k, v) => MapEntry(k, _s(v))),
       explosion: _strings(j['explosion']),
@@ -362,11 +365,10 @@ class GaugeCfg {
     required this.risePerSec,
     required this.fallPerSec,
     required this.resetTo,
-    required this.holdSec,
     required this.steamMs,
   });
   final double max, greenLo, greenHi, redLo, redHi;
-  final double risePerSec, fallPerSec, resetTo, holdSec;
+  final double risePerSec, fallPerSec, resetTo;
   final int steamMs;
 
   factory GaugeCfg.fromJson(Map<String, dynamic> j) {
@@ -388,8 +390,35 @@ class GaugeCfg {
       risePerSec: _d(j['rise_per_sec'], 25),
       fallPerSec: _d(j['fall_per_sec'], 10),
       resetTo: _d(j['reset_to'], 50),
-      holdSec: _d(j['hold_sec'], 3.0),
       steamMs: _i(j['steam_ms'], 1000),
+    );
+  }
+}
+
+/// The Dragon's rhythm (25 Nov): the patterns ('.' dot, '-' dash), the
+/// press length from which a beat is a dash, and the demo times.
+class RhythmCfg {
+  const RhythmCfg({
+    this.patterns = const ['...', '---', '...---...'],
+    this.longMs = 300,
+    this.dotMs = 220,
+    this.dashMs = 650,
+    this.gapMs = 260,
+  });
+  final List<String> patterns;
+  final int longMs, dotMs, dashMs, gapMs;
+
+  factory RhythmCfg.fromJson(Map<String, dynamic> j) {
+    final p = j['patterns'];
+    final list = p is List
+        ? [for (final e in p) e.toString()].where((e) => e.isNotEmpty).toList()
+        : const <String>[];
+    return RhythmCfg(
+      patterns: list.isEmpty ? const ['...', '---', '...---...'] : list,
+      longMs: _i(j['long_ms'], 300),
+      dotMs: _i(j['dot_ms'], 220),
+      dashMs: _i(j['dash_ms'], 650),
+      gapMs: _i(j['gap_ms'], 260),
     );
   }
 }
@@ -413,10 +442,12 @@ class BrewLayout {
 class BrewConfig {
   const BrewConfig({
     required this.gauge,
+    this.rhythm = const RhythmCfg(),
     required this.stirsNeeded,
     required this.minStirDegrees,
     required this.centreFraction,
     required this.pointsWarm,
+    this.points = const {},
     required this.pointsElixir,
     required this.liquid,
     required this.gaugeZones,
@@ -429,7 +460,16 @@ class BrewConfig {
   static const String assetPath = 'assets/data/finale_brew.json';
 
   final GaugeCfg gauge;
+  final RhythmCfg rhythm;
   final int stirsNeeded, pointsWarm, pointsElixir;
+
+  /// Every score of the brew by name (`points` in the file), for the steps
+  /// added on 25 Nov: water, herbs, rhythm round, pouch item, glass, pepper,
+  /// and `miss` (taken away for a mistake).
+  final Map<String, int> points;
+
+  /// The points for [key], or [fallback] when the file has none.
+  int pointsFor(String key, int fallback) => points[key] ?? fallback;
   final double minStirDegrees, centreFraction;
 
   /// Fractions of the slot box: x, y, w, h.
@@ -469,13 +509,20 @@ class BrewConfig {
         _m(v).map((k, x) => MapEntry(k, _s(x)));
     return BrewConfig(
       gauge: GaugeCfg.fromJson(_m(j['gauge'])),
+      rhythm: RhythmCfg.fromJson(_m(j['rhythm'])),
       stirsNeeded: _i(stir['needed'], 3),
       minStirDegrees: _d(stir['min_degrees'], 330),
       centreFraction: _d(_m(j['drop'])['centre_fraction'], 0.5),
       pointsWarm: _i(pts['warm'], 10),
+      points: {
+        for (final e in pts.entries)
+          if (e.value is num) e.key: (e.value as num).toInt(),
+      },
       pointsElixir: _i(pts['elixir'], 10),
-      liquid: _box(j['cauldron_liquid'], const Rect.fromLTWH(0.18, 0.26, 0.64, 0.14)),
-      gaugeZones: _box(j['gauge_zones'], const Rect.fromLTWH(0.3, 0.06, 0.4, 0.88)),
+      liquid: _box(
+          j['cauldron_liquid'], const Rect.fromLTWH(0.18, 0.26, 0.64, 0.14)),
+      gaugeZones:
+          _box(j['gauge_zones'], const Rect.fromLTWH(0.3, 0.06, 0.4, 0.88)),
       layouts: layouts,
       texts: strings(j['texts']),
       give: strings(j['give']),

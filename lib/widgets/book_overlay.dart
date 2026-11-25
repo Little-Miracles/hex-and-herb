@@ -64,6 +64,7 @@ class BookOverlay {
     BookTab initialTab = BookTab.tonight,
     bool finale = false,
     bool findThem = false,
+    bool tour = false,
     VoidCallback? onClosed,
   }) async {
     if (isOpen) return; // 9.6 guard
@@ -108,6 +109,7 @@ class BookOverlay {
         return _BookOverlayPage(
           initialTab: initialTab,
           findThem: findThem,
+          tour: tour,
           printLabel: brew?.text('print_button'),
           printUnavailable: brew?.text('print_unavailable'),
         );
@@ -146,9 +148,14 @@ class _BookOverlayPage extends StatefulWidget {
   const _BookOverlayPage({
     this.initialTab = BookTab.tonight,
     this.findThem = false,
+    this.tour = false,
     this.printLabel,
     this.printUnavailable,
   });
+
+  /// The finale (25 Nov): the book leafs through by itself — three pages,
+  /// each scrolled down and back up — and closes.
+  final bool tour;
 
   final BookTab initialTab;
 
@@ -183,6 +190,9 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.tour) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _runTour());
+    }
     if (_herbariumLabel == null) {
       YagaKitchenConfig.load().then((c) {
         if (mounted) {
@@ -197,7 +207,63 @@ class _BookOverlayPageState extends State<_BookOverlayPage> {
   @override
   void dispose() {
     _messageTimer?.cancel();
+    _touring = false;
     super.dispose();
+  }
+
+  // ── The finale tour ───────────────────────────────────────────────────────
+
+  bool _touring = false;
+  static const List<BookTab> _tourTabs = [
+    BookTab.tonight,
+    BookTab.recipes,
+    BookTab.herbarium,
+  ];
+
+  /// The first scrollable under this page (the open tab's page).
+  ScrollableState? _scrollable() {
+    ScrollableState? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is ScrollableState) {
+        found = e.state as ScrollableState;
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    if (mounted) (context as Element).visitChildElements(visit);
+    return found;
+  }
+
+  Future<void> _sleep(int ms) =>
+      Future<void>.delayed(Duration(milliseconds: ms));
+
+  Future<void> _runTour() async {
+    _touring = true;
+    await _sleep(900);
+    for (final tab in _tourTabs) {
+      if (!_touring || !mounted) return;
+      setState(() => _active = tab);
+      await _sleep(600);
+      if (!_touring || !mounted) return;
+      final pos = _scrollable()?.position;
+      if (pos != null && pos.hasContentDimensions && pos.maxScrollExtent > 0) {
+        await pos.animateTo(pos.maxScrollExtent,
+            duration: const Duration(milliseconds: 1400),
+            curve: Curves.easeInOut);
+        if (!_touring || !mounted) return;
+        await _sleep(300);
+        await pos.animateTo(0,
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeInOut);
+      } else {
+        await _sleep(1500);
+      }
+      if (!_touring || !mounted) return;
+      await _sleep(300);
+    }
+    if (_touring && mounted) Navigator.of(context).maybePop();
   }
 
   /// The print button shows once the guest's task is done.
@@ -645,8 +711,8 @@ class _RibbonTab extends StatelessWidget {
             child: ColoredBox(
               color: color,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                    s.px(12), s.px(8), s.px(12), s.px(16)),
+                padding:
+                    EdgeInsets.fromLTRB(s.px(12), s.px(8), s.px(12), s.px(16)),
                 // Single line, grows to fit; a very long label scales its font
                 // down instead of being cut with an ellipsis (Bugfix 2.11).
                 child: FittedBox(

@@ -3,97 +3,113 @@ import 'package:flutter/foundation.dart';
 import '../../data/finale_config.dart';
 import '../yaga_kitchen.dart' show KitchenLedger;
 
-/// The Dragon's warmth, without any UI. The widget feeds it time ([tick]) and
-/// whether the player holds the Dragon; there is no clock inside, so the 3 s
-/// rule is exact in tests.
+/// One beat of the Dragon's rhythm: a short tap (a spark) or a long press
+/// (a flame).
+enum Beat { dot, dash }
+
+/// What the Dragon is doing in the warm step.
+enum RhythmPhase { demo, input, done }
+
+/// The answer to one press.
+enum PressResult { ok, wrong, roundDone, allDone, ignored }
+
+/// The Dragon's warmth as a "repeat after me" rhythm, without any UI (25 Nov:
+/// holding a needle still could not be done; tapping a rhythm is a game).
 ///
-/// Rise and fall speeds, the zones and the hold time come from data. Entering
-/// the red zone never changes the score.
+/// The Dragon shows a pattern of dots and dashes ([RhythmPhase.demo]); the
+/// player repeats it on the Dragon ([RhythmPhase.input]): a press shorter
+/// than [RhythmCfg.longMs] is a dot, a longer one a dash. A wrong beat
+/// starts the round again with a new demo ([onMistake]); every finished round
+/// warms the water ([warmth]). After the last round the water is warm. The
+/// patterns and times come from data. A mistake never changes the score.
 class WarmthGame extends ChangeNotifier {
   WarmthGame(this.cfg, this.ledger);
 
   /// Journal id of the one event this step writes.
   static const String eventId = 'finale_warm';
 
-  /// The longest time step used by [tick] (a slow frame must not skip the
-  /// red zone).
-  static const double maxStep = 0.1;
-
   final BrewConfig cfg;
   final KitchenLedger ledger;
 
-  double _needle = 0;
-  double _green = 0;
-  bool _done = false;
-  bool _burst = false;
-  int _redEntries = 0;
+  int _round = 0;
+  int _pos = 0;
+  RhythmPhase _phase = RhythmPhase.demo;
+  int _mistakes = 0;
 
-  /// Called once per entry into the red zone.
-  VoidCallback? onTooHot;
+  /// Called on a wrong beat (the round starts again with a demo).
+  VoidCallback? onMistake;
 
-  GaugeCfg get gauge => cfg.gauge;
+  RhythmCfg get rhythm => cfg.rhythm;
 
-  /// 0 to [GaugeCfg.max].
-  double get needle => _needle;
+  /// The pattern of round [i] as beats ('.' dot, '-' dash; anything else is
+  /// skipped).
+  List<Beat> pattern(int i) => [
+        for (final c in rhythm.patterns[i].split(''))
+          if (c == '.') Beat.dot else if (c == '-') Beat.dash
+      ];
 
-  /// Continuous seconds in the green zone.
-  double get greenSeconds => _green;
+  int get rounds => rhythm.patterns.length;
+  int get round => _round;
 
-  bool get done => _done;
+  /// The beats of the current round.
+  List<Beat> get current =>
+      _phase == RhythmPhase.done ? const [] : pattern(_round);
 
-  /// A steam burst is playing (set on a red entry, cleared by [endBurst]).
-  bool get burstActive => _burst;
+  /// How many beats of the current round the player has got right.
+  int get pos => _pos;
 
-  /// How many times the red zone was entered.
-  int get redEntries => _redEntries;
+  RhythmPhase get phase => _phase;
+  bool get done => _phase == RhythmPhase.done;
+  int get mistakes => _mistakes;
 
-  bool get inGreen => _needle >= gauge.greenLo && _needle <= gauge.greenHi;
+  /// 0 (cold) to 1 (warm): the finished share of the rounds.
+  double get warmth => rounds == 0 ? 1 : _round / rounds;
 
-  /// Advances by [dt] seconds. [held] is true while the player presses the
-  /// Dragon. After the step is done nothing changes any more.
-  void tick(double dt, {required bool held}) {
-    if (_done) return;
-    final step = dt.isNaN ? 0.0 : dt.clamp(0.0, maxStep).toDouble();
-    final g = gauge;
-    _needle = (_needle + (held ? g.risePerSec : -g.fallPerSec) * step)
-        .clamp(0.0, g.max)
-        .toDouble();
-
-    if (_needle >= g.redLo) {
-      _needle = g.resetTo;
-      _green = 0;
-      _burst = true;
-      _redEntries++;
-      notifyListeners();
-      onTooHot?.call();
-      return;
-    }
-
-    if (inGreen) {
-      _green += step;
-    } else {
-      _green = 0;
-    }
-    if (_green >= g.holdSec) {
-      _done = true;
-      ledger.record(eventId,
-          text: cfg.text('warm_text'), points: cfg.pointsWarm);
-    }
+  /// The demo of the round is over: the player's turn.
+  void demoDone() {
+    if (_phase != RhythmPhase.demo) return;
+    _phase = RhythmPhase.input;
+    _pos = 0;
     notifyListeners();
   }
 
-  /// The steam burst is over.
-  void endBurst() {
-    if (!_burst) return;
-    _burst = false;
+  /// The player let go of the Dragon after [ms] milliseconds.
+  PressResult press(int ms) {
+    if (_phase != RhythmPhase.input) return PressResult.ignored;
+    final beat = ms >= rhythm.longMs ? Beat.dash : Beat.dot;
+    final want = current[_pos];
+    if (beat != want) {
+      _mistakes++;
+      _pos = 0;
+      _phase = RhythmPhase.demo;
+      notifyListeners();
+      onMistake?.call();
+      return PressResult.wrong;
+    }
+    _pos++;
+    if (_pos < current.length) {
+      notifyListeners();
+      return PressResult.ok;
+    }
+    _round++;
+    _pos = 0;
+    if (_round >= rounds) {
+      _phase = RhythmPhase.done;
+      ledger.record(eventId,
+          text: cfg.text('warm_text'), points: cfg.pointsWarm);
+      notifyListeners();
+      return PressResult.allDone;
+    }
+    _phase = RhythmPhase.demo;
     notifyListeners();
+    return PressResult.roundDone;
   }
 
   /// A step that was already finished before a reload.
   void markDone() {
-    if (_done) return;
-    _done = true;
-    _needle = gauge.resetTo;
+    if (done) return;
+    _round = rounds;
+    _phase = RhythmPhase.done;
     notifyListeners();
   }
 }

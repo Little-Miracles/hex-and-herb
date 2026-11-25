@@ -50,6 +50,17 @@ bars, nothing stretched. A scene works like a theatre stage.
   the top bar; on the Academy screen the Continue button sits just left of the
   book button). Nothing of the game UI sits at the bottom of the screen.
 
+## 5a. Panels, pages, cards, dialogs (rubber)
+- Everything inside a panel that opens over the scene (book pages, task
+  cards, tables, dialogs) is **rubber**: picture sizes, font sizes, paddings
+  and gaps are **fractions of the panel width** (the panel itself is a
+  fraction of the screen, with a max width). No fixed pixel sizes for
+  pictures or text.
+- Rows and grids of pictures **reflow**: use `Wrap` / a column count from the
+  width, so a phone shows fewer per line and more lines. Long names wrap to
+  a second line, never overflow.
+- Only tap targets keep a minimum of 44×44 px.
+
 ## 6. Scene files (data, not code)
 - Each scene is described in `assets/data/scenes/<scene>.json`: the
   backdrop file, and for each of the four layouts a list of items:

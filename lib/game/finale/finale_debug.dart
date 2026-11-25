@@ -60,14 +60,22 @@ class FinaleDebug {
     _openTasks();
   }
 
-  /// The crossroads with the herbal base and the Magician's part in the
-  /// satchel: the brew starts by itself.
+  /// The crossroads with both halves in the satchel — the herbal base and
+  /// the yarn ball from Baba Yaga, the Magician's part and his stones: the
+  /// arrival and then the brew start by themselves.
   Future<void> prepareBrew() async {
     await _load();
     await progress.reset();
-    await _freshSatchelIfUsed(const ['herbal_base', 'magician_part']);
+    await _freshSatchelIfUsed(const [
+      'herbal_base',
+      'magician_part',
+      'magician_stones',
+      'yarn_ball',
+    ]);
     satchel.collect('herbal_base');
     satchel.collect('magician_part');
+    satchel.collect('magician_stones');
+    satchel.collect('yarn_ball');
     _tickAll();
     _openTasks();
   }

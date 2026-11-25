@@ -249,7 +249,8 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   int _sootyClip = 0;
   VoidCallback? _afterWave; // what follows his wave instead of going back
   Future<void>? _starlightLine;
-  bool _stonesTalk = false; // he is telling why the stones matter // his line after the vial, the stones wait
+  bool _stonesTalk =
+      false; // he is telling why the stones matter // his line after the vial, the stones wait
   int _explosions = 0;
   LabFindHint? _findHint;
   String? _twinkleId;
@@ -832,61 +833,79 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   }
 
   /// The page of the book: what the Wizard's half needs, and "Find them".
+  /// Rubber (25 Nov): pictures, text and padding are fractions of the page
+  /// width; the pictures wrap to a new line when a name is too long.
   Widget _bookPageView(LabConfig lab) {
+    final pageW = math.min(_screen.width - 32, 420.0);
+    final pad = pageW * 0.05;
+    final inner = pageW - 2 * pad;
+    final cell = inner / _stripIds.length;
+    final icon = inner * 0.23;
+    const ink = Color(0xFF3A2416);
     return Positioned.fill(
       child: ColoredBox(
         color: const Color(0xB3000000),
         child: Center(
-          child: Container(
-            key: const Key('lab_book_page'),
-            width: math.min(_screen.width - 32, 420),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3E3C3),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: HexColors.goldenGlow, width: 2),
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(lab.text('book_title'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 24,
-                      color: Color(0xFF3A2416),
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final id in _stripIds)
-                    Column(mainAxisSize: MainAxisSize.min, children: [
-                      IngredientImage(id, size: 72),
-                      const SizedBox(height: 4),
-                      Text(lab.item(id)?.name ?? id,
-                          style: const TextStyle(
-                              fontSize: 15, color: Color(0xFF3A2416))),
-                    ]),
-                ],
+          child: SingleChildScrollView(
+            child: Container(
+              key: const Key('lab_book_page'),
+              width: pageW,
+              padding: EdgeInsets.symmetric(
+                  horizontal: pad, vertical: pageW * 0.045),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3E3C3),
+                borderRadius: BorderRadius.circular(pageW * 0.04),
+                border: Border.all(color: HexColors.goldenGlow, width: 2),
               ),
-              const SizedBox(height: 12),
-              Text(lab.text('book_body'),
-                  textAlign: TextAlign.center,
-                  style:
-                      const TextStyle(fontSize: 17, color: Color(0xFF3A2416))),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                key: const Key('lab_book_find'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E2550),
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-                  shape: const StadiumBorder(),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(lab.text('book_title'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: inner * 0.075,
+                        color: ink,
+                        fontWeight: FontWeight.w600)),
+                SizedBox(height: pageW * 0.03),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  runSpacing: pageW * 0.02,
+                  children: [
+                    for (final id in _stripIds)
+                      SizedBox(
+                        width: cell,
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          IngredientImage(id, size: icon),
+                          SizedBox(height: pageW * 0.01),
+                          Text(lab.item(id)?.name ?? id,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: TextStyle(
+                                  fontSize: inner * 0.047, color: ink)),
+                        ]),
+                      ),
+                  ],
                 ),
-                onPressed: _bookFind,
-                child: Text(lab.text('book_find'),
-                    style: const TextStyle(fontSize: 18)),
-              ),
-            ]),
+                SizedBox(height: pageW * 0.03),
+                Text(lab.text('book_body'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: inner * 0.053, color: ink)),
+                SizedBox(height: pageW * 0.04),
+                ElevatedButton(
+                  key: const Key('lab_book_find'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1E2550),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(44, 44),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: pageW * 0.07, vertical: pageW * 0.03),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: _bookFind,
+                  child: Text(lab.text('book_find'),
+                      style: TextStyle(fontSize: inner * 0.057)),
+                ),
+              ]),
+            ),
           ),
         ),
       ),
@@ -1051,7 +1070,18 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     unawaited(_wait(LabBlastTiming.flashMs + 450).then((_) {
       if (_go) return _say('', _Key.wizardSpeaker, wizard: true, text: line);
     }));
+    // He coughs after both blasts (25 Nov): once the bang (0.94 s) is over,
+    // so the one player does not cut it off.
+    unawaited(_wait(_coughAfterMs).then((_) {
+      final a = _audio;
+      if (_go && a != null && a.isSoundOn) {
+        AudioService.instance.playOnce(_coughSound, a).ignore();
+      }
+    }));
   }
+
+  static const String _coughSound = 'assets/audio/wizard_cough.mp3';
+  static const int _coughAfterMs = 1000;
 
   // ── The find hint ─────────────────────────────────────────────────────────
 
@@ -1421,40 +1451,40 @@ class _WizardLabScreenState extends State<WizardLabScreen>
                   ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
                   : const ColorFilter.matrix(_greyMatrix),
               child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  PulseGlow(
-                      clock: _pulseClock,
-                      active: t >= 1 && !_askExit && quiet,
-                      size: const Size(side, side),
-                      config: _play),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: quiet ? _leave : null,
-                    child: Container(
-                      width: side,
-                      height: side,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const RadialGradient(colors: [
-                          Color(0xFF34479E),
-                          Color(0xFF141C4A),
-                        ]),
-                        border:
-                            Border.all(color: HexColors.goldenGlow, width: 3),
-                        boxShadow: const [
-                          BoxShadow(
-                              color: Color(0xAA000000),
-                              blurRadius: 10,
-                              offset: Offset(0, 3)),
-                        ],
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    PulseGlow(
+                        clock: _pulseClock,
+                        active: t >= 1 && !_askExit && quiet,
+                        size: const Size(side, side),
+                        config: _play),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: quiet ? _leave : null,
+                      child: Container(
+                        width: side,
+                        height: side,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const RadialGradient(colors: [
+                            Color(0xFF34479E),
+                            Color(0xFF141C4A),
+                          ]),
+                          border:
+                              Border.all(color: HexColors.goldenGlow, width: 3),
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Color(0xAA000000),
+                                blurRadius: 10,
+                                offset: Offset(0, 3)),
+                          ],
+                        ),
+                        child: const Icon(Icons.meeting_room_rounded,
+                            size: 52, color: HexColors.goldenGlow),
                       ),
-                      child: const Icon(Icons.meeting_room_rounded,
-                          size: 52, color: HexColors.goldenGlow),
                     ),
-                  ),
-                ]),
+                  ]),
             ),
           ),
         );
@@ -1951,8 +1981,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     final key = step == LabStepId.telescope && !_lensClean
         ? 'idle_lens'
         : 'idle_${step.name}';
-    unawaited(_say('', _Key.wizardSpeaker,
-        wizard: true, text: lab.text(key)));
+    unawaited(_say('', _Key.wizardSpeaker, wizard: true, text: lab.text(key)));
   }
 
   Widget _scene(WizardRoadConfig cfg, Size size, bool started) {
@@ -1996,9 +2025,6 @@ class _WizardLabScreenState extends State<WizardLabScreen>
             if (_blasting && started) _smoke(cfg, size, pos),
             if (started) _wizard(cfg, size, pos),
             if (started) _pokeSparks(cfg, size, pos),
-            // Full, it is in the satchel, not on the table (24 Nov).
-            if (started && _lab != null && !_vialFull)
-              _vial(_lab!, lab, size, a),
             if (started && _lab != null) _telescopeZone(_lab!, lab, size, a),
             if (started && _lab != null) _doorZone(_lab!, lab, size, a),
           ]);
@@ -2147,23 +2173,6 @@ class _WizardLabScreenState extends State<WizardLabScreen>
         t: _blast,
         at: box.foot - Offset(0, box.height * 0.55),
         size: box.height * 0.6,
-      ),
-    );
-  }
-
-  /// The starlight vial on the table: empty until the telescope is solved.
-  Widget _vial(LabConfig lab, LabCfg cfgLab, Size size, Alignment a) {
-    final r =
-        labRectOnScreen(size, cfgLab.imageAspect, a, lab.vialRect, lab.picture);
-    return Positioned.fromRect(
-      rect: r,
-      child: IgnorePointer(
-        child: StarlightVial(
-          key: const Key('lab_vial'),
-          width: r.width,
-          height: r.height,
-          fill: _vialFull ? 1 : 0,
-        ),
       ),
     );
   }

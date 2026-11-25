@@ -2,23 +2,20 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/scheduler.dart';
 
-import '../../game/pause_controller.dart';
 import '../../data/finale_config.dart';
 import '../../data/guest_layout.dart';
 import '../../data/scene_data.dart';
 import '../../game/artifacts_state.dart';
 import '../../game/finale/brew_game.dart';
 import '../../game/finale/warmth_game.dart';
-import '../../game/tap_carry.dart';
 import '../cover_frames.dart';
+import '../tr_text.dart';
 import '../play/pulse_glow.dart';
+import 'brew_bench.dart';
 import 'brew_effects.dart';
 import 'cauldron.dart';
-import 'satchel_strip.dart';
 import 'stir_pad.dart';
-import 'warmth_gauge.dart';
 
 /// Where the brew objects stand on a screen of [size].
 class BrewRects {
@@ -58,6 +55,10 @@ class BrewLayer extends StatefulWidget {
     this.showCauldron = true,
     this.showGauge = false,
     this.showStrip = false,
+    this.showWater = false,
+    this.onWaterDone,
+    this.onRefuse,
+    this.onPouchItem,
     this.onWarmDone,
     this.onMixed,
     this.pulseClock,
@@ -75,6 +76,16 @@ class BrewLayer extends StatefulWidget {
 
   final bool showCauldron, showGauge, showStrip;
 
+  /// The Water Spirit's bottle waits by the cauldron (before the warmth).
+  final bool showWater;
+  final VoidCallback? onWaterDone;
+
+  /// A crystal from the Wizard's pouch was brought to the cauldron.
+  final VoidCallback? onRefuse;
+
+  /// One of the Wizard's things went into the cauldron.
+  final void Function(String id)? onPouchItem;
+
   /// The warmth step has just ended.
   final VoidCallback? onWarmDone;
 
@@ -85,49 +96,15 @@ class BrewLayer extends StatefulWidget {
   /// it nothing pulses.
   final Animation<double>? pulseClock;
 
-  /// The cards on the strip, in order: the herbal base (until it is in the
-  /// cauldron), then the Magician's part.
-  static List<ArtifactItem> stripCards(
-          ArtifactsState satchel, BrewGame brew) =>
-      [
-        for (final id in const [BrewGame.baseId, BrewGame.partId])
-          for (final i in satchel.carried)
-            if (i.id == id && !(id == BrewGame.baseId && brew.baseAdded)) i,
-      ];
-
-  /// Where each strip card rests, by item id (empty while the strip is not
-  /// shown).
-  static Map<String, Rect> cardRects(Size size, BrewConfig cfg,
-      ArtifactsState satchel, BrewGame brew, EdgeInsets safe) {
-    final layout = cfg.layouts[sceneLayoutFor(size.width / size.height)]!;
-    final cards = stripCards(satchel, brew);
-    final homes = stripHomes(size, layout.stripSide, cards.length, safe: safe);
-    return {
-      for (var i = 0; i < cards.length; i++)
-        cards[i].id: homes[i] &
-            const Size(SatchelCard.width, SatchelCard.height),
-    };
-  }
-
   static const Key cauldronKey = Key('brew_cauldron');
   static const Key gaugeKey = Key('brew_gauge');
+  static const Key patternKey = Key('brew_rhythm_pattern');
+  static const Key rhythmCueKey = Key('brew_rhythm_cue');
   static const Key dragonKey = Key('brew_dragon_press');
   static const Key flameKey = Key('brew_flame');
-  static const Key stripKey = Key('brew_strip');
-  static const Key cauldronTapKey = Key('brew_cauldron_tap');
-  static Key cardKey(String id) => Key('brew_card_$id');
 
   @override
   State<BrewLayer> createState() => _BrewLayerState();
-}
-
-class _Drag {
-  _Drag(this.id, this.pos, this.home) : start = pos;
-  final String id;
-  final Offset start;
-  Offset pos;
-  final Offset home;
-  bool returning = false;
 }
 
 class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
@@ -136,28 +113,16 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
   late final AnimationController _steam;
   late final AnimationController _finish; // glow 2 s, sparks 1.5 s
   late final AnimationController _ladle; // one turn per stir, 0.4 s
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
-
-  bool _held = false;
+  // The Dragon's rhythm (25 Nov): the demo, the player's presses.
+  bool _flame = false; // fire from the snout (the demo or a press)
+  DateTime? _downAt;
+  bool _demoRunning = false;
+  int _demoLit = -1; // the beat the demo is showing
+  int _demoGen = 0;
+  int _seenRound = 0;
   bool _warmReported = false;
   bool _mixedReported = false;
-  int _seenRed = 0;
   int _ladleBase = 0;
-  _Drag? _drag;
-  Timer? _returnTimer;
-
-  // Tap fallback: tap a card, then tap the cauldron. Both paths end in
-  // [_resolveDrop], so a tap gives the same result as a drag.
-  static const String _cauldronTarget = 'cauldron';
-  static const double _tapSlop = 10;
-  late final TapCarry<String, String> _carry = TapCarry<String, String>(
-    _resolveDrop,
-    targetsFor: (_) => const [_cauldronTarget],
-  );
-  Offset _dropPos = Offset.zero;
-  Rect _cauldronRect = Rect.zero;
-
   @override
   void initState() {
     super.initState();
@@ -167,27 +132,27 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     _fill = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1000));
     _steam = AnimationController(
-        vsync: this, duration: Duration(milliseconds: widget.cfg.gauge.steamMs));
+        vsync: this,
+        duration: Duration(milliseconds: widget.cfg.gauge.steamMs));
     _finish = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 2000));
     _ladle = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 400));
-    _ticker = createTicker(_onTick);
     _warmReported = widget.warm.done;
     _mixedReported = widget.brew.stage == BrewStage.done;
-    _seenRed = widget.warm.redEntries;
+    _seenRound = widget.warm.round;
     _ladleBase = widget.brew.stirs;
     if (widget.brew.baseAdded) _fill.value = 1;
     widget.warm.addListener(_warmChanged);
     widget.brew.addListener(_brewChanged);
     widget.satchel.addListener(_rebuild);
-    _syncTicker();
+    _syncDemo();
   }
 
   @override
   void didUpdateWidget(BrewLayer old) {
     super.didUpdateWidget(old);
-    _syncTicker();
+    _syncDemo();
   }
 
   @override
@@ -195,8 +160,7 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     widget.warm.removeListener(_warmChanged);
     widget.brew.removeListener(_brewChanged);
     widget.satchel.removeListener(_rebuild);
-    _returnTimer?.cancel();
-    _ticker.dispose();
+    _demoGen++;
     for (final c in [_clock, _fill, _steam, _finish, _ladle]) {
       c.dispose();
     }
@@ -210,35 +174,84 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
   bool get _warming =>
       widget.showCauldron && widget.showGauge && !widget.warm.done;
 
-  void _syncTicker() {
-    if (_warming && !_ticker.isActive) {
-      _last = Duration.zero;
-      _ticker.start();
-    } else if (!_warming) {
-      if (_ticker.isActive) _ticker.stop();
-      if (_held) _held = false;
+  /// Starts the Dragon's demo when it is his turn and none is running.
+  void _syncDemo() {
+    if (!_warming) {
+      _demoGen++;
+      _demoRunning = false;
+      _flame = false;
+      _demoLit = -1;
+      return;
+    }
+    if (widget.warm.phase == RhythmPhase.demo && !_demoRunning) {
+      _runDemo();
     }
   }
 
-  void _onTick(Duration elapsed) {
-    final dt = (elapsed - _last).inMicroseconds / 1e6;
-    _last = elapsed;
+  Future<void> _sleep(int ms) =>
+      Future<void>.delayed(Duration(milliseconds: ms));
+
+  /// The Dragon breathes the pattern: a short puff for a dot, a long flame
+  /// for a dash; each symbol lights while it is shown. The last round waits
+  /// a little longer (the Dragon names it first).
+  Future<void> _runDemo() async {
     final warm = widget.warm;
-    warm.tick(dt, held: _held);
-    if (warm.done && !_warmReported) {
-      _warmReported = true;
-      _ticker.stop();
-      setState(() => _held = false);
-      widget.onWarmDone?.call();
+    final r = warm.rhythm;
+    final gen = ++_demoGen;
+    _demoRunning = true;
+    bool alive() => mounted && gen == _demoGen && _warming;
+    final last = warm.round == warm.rounds - 1;
+    await _sleep(warm.mistakes > 0 || last ? 1800 : 900);
+    final beats = warm.current;
+    for (var i = 0; i < beats.length; i++) {
+      if (!alive()) return;
+      setState(() {
+        _demoLit = i;
+        _flame = true;
+      });
+      await _sleep(beats[i] == Beat.dot ? r.dotMs : r.dashMs);
+      if (!alive()) return;
+      setState(() => _flame = false);
+      await _sleep(r.gapMs);
     }
+    if (!alive()) return;
+    setState(() {
+      _demoLit = -1;
+      _demoRunning = false;
+    });
+    warm.demoDone();
+  }
+
+  void _pressDown() {
+    if (widget.warm.phase != RhythmPhase.input) return;
+    setState(() {
+      _downAt = DateTime.now();
+      _flame = true;
+    });
+  }
+
+  void _pressUp() {
+    final at = _downAt;
+    if (at == null) return;
+    _downAt = null;
+    setState(() => _flame = false);
+    final ms = DateTime.now().difference(at).inMilliseconds;
+    widget.warm.press(ms);
   }
 
   void _warmChanged() {
     final warm = widget.warm;
-    if (warm.redEntries != _seenRed) {
-      _seenRed = warm.redEntries;
-      _steam.forward(from: 0).whenComplete(warm.endBurst);
+    if (warm.round != _seenRound) {
+      // A round is done: the water warms (a puff of steam).
+      _seenRound = warm.round;
+      _steam.forward(from: 0);
     }
+    if (warm.done && !_warmReported) {
+      _warmReported = true;
+      widget.onWarmDone?.call();
+    }
+    if (mounted) setState(() {});
+    _syncDemo();
   }
 
   void _brewChanged() {
@@ -262,77 +275,70 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     _ladle.forward(from: 0);
   }
 
-  // ── The satchel strip: dragging a card ────────────────────────────────────
-
-  Offset _local(Offset global) {
-    final box = context.findRenderObject();
-    return box is RenderBox ? box.globalToLocal(global) : global;
-  }
-
-  void _down(String id, Offset home, PointerDownEvent e) {
-    if (_drag != null) return;
-    setState(() => _drag = _Drag(id, _local(e.position), home));
-  }
-
-  void _move(PointerMoveEvent e) {
-    final d = _drag;
-    if (d == null || d.returning) return;
-    setState(() => d.pos = _local(e.position));
-  }
-
-  /// The drop rules, shared by a drag and a tap. [_dropPos] is where the card
-  /// was released (or the cauldron was tapped).
-  bool _resolveDrop(String id, String target) {
-    final cauldron = _cauldronRect;
-    final over = cauldron.contains(_dropPos);
-    final DropResult r;
-    if (id == BrewGame.baseId) {
-      r = widget.brew.dropBase(over);
-    } else {
-      r = widget.brew.dropPart(
-        overSwirlCentre: over &&
-            widget.brew.isCentre(_dropPos.dx, cauldron.center.dx, cauldron.width),
-      );
-    }
-    return r == DropResult.accepted;
-  }
-
-  void _up(Rect cauldron, {bool cancelled = false}) {
-    final d = _drag;
-    if (d == null || d.returning) return;
-    _cauldronRect = cauldron;
-    if (!cancelled && (d.pos - d.start).distance < _tapSlop) {
-      // A tap on the card: pick it up (or put it back).
-      setState(() {
-        _drag = null;
-        _carry.tapItem(d.id);
-      });
-      return;
-    }
-    _dropPos = d.pos;
-    if (!cancelled && _carry.drop(d.id, _cauldronTarget)) {
-      setState(() {
-        _drag = null;
-        if (_carry.picked == d.id) _carry.tapItem(d.id);
-      });
-      return;
-    }
-    // The card goes back to the strip in 300 ms.
-    setState(() {
-      d.returning = true;
-      d.pos = d.home + const Offset(SatchelCard.width / 2, SatchelCard.height / 2);
-    });
-    _returnTimer?.cancel();
-    _returnTimer = PausableTimer(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() => _drag = null);
-    });
-  }
-
-  /// A tap on the cauldron while a card is picked.
-  void _tapCauldron(TapUpDetails e, Rect cauldron) {
-    _cauldronRect = cauldron;
-    _dropPos = _local(e.globalPosition);
-    setState(() => _carry.tapTarget(_cauldronTarget));
+  /// The dots and dashes of the round over the Dragon's head. During the
+  /// demo the shown symbol glows; on the player's turn the repeated ones are
+  /// gold and the rest wait in silver. Sizes are fractions of the screen.
+  Widget _patternRow(Size size, Rect dragon) {
+    final warm = widget.warm;
+    final beats = warm.current;
+    final unit = size.shortestSide * 0.06;
+    final input = warm.phase == RhythmPhase.input;
+    const gold = Color(0xFFFFD36B);
+    const silver = Color(0xB3E6E6F0);
+    final w = size.width * 0.6;
+    // Centred over the Dragon, but never off the screen.
+    final left = (dragon.center.dx - w / 2)
+        .clamp(8.0, math.max(8.0, size.width - w - 8))
+        .toDouble();
+    return Positioned(
+      left: left,
+      width: w,
+      top: math.max(8.0, dragon.top - unit * 3.4),
+      child: IgnorePointer(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // "Watch" while he shows it, "Your turn!" when the player taps.
+            Text(
+              widget.cfg.text(input ? 'rhythm_your_turn' : 'rhythm_watch'),
+              key: BrewLayer.rhythmCueKey,
+              style: TextStyle(
+                fontSize: unit * 0.9,
+                fontWeight: FontWeight.w700,
+                color: input ? gold : silver,
+                shadows: const [Shadow(blurRadius: 6, color: Colors.black)],
+              ),
+            ),
+            SizedBox(height: unit * 0.4),
+            Row(
+              key: BrewLayer.patternKey,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < beats.length; i++)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: unit * 0.22),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      width: beats[i] == Beat.dot ? unit * 0.7 : unit * 1.8,
+                      height: unit * 0.7,
+                      decoration: BoxDecoration(
+                        color: (input ? i < warm.pos : i == _demoLit)
+                            ? gold
+                            : silver,
+                        borderRadius: BorderRadius.circular(unit),
+                        boxShadow: [
+                          if (input ? i < warm.pos : i == _demoLit)
+                            BoxShadow(color: gold, blurRadius: unit * 0.6),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -343,13 +349,11 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
       final size = Size(c.maxWidth, c.maxHeight);
       final cfg = widget.cfg;
       final rects = BrewRects.of(size, cfg);
-      final layout = cfg.layouts[sceneLayoutFor(size.width / size.height)]!;
       final mapper = CoverMapper(size);
       final dragon = GuestGeometry.onBackdrop(size, widget.dragonRect);
       final snout = mapper.toScreen(widget.snout.dx, widget.snout.dy);
-      final mouth = rects.cauldron.topCenter +
-          Offset(0, rects.cauldron.height * 0.28);
-      final warm = widget.warm;
+      final mouth =
+          rects.cauldron.topCenter + Offset(0, rects.cauldron.height * 0.28);
       final brew = widget.brew;
       final padSide = math.max(120.0, rects.cauldron.width * 1.4);
 
@@ -386,39 +390,31 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
               ),
             ),
           ),
-          if (widget.showCauldron && widget.showGauge)
-            Positioned.fromRect(
-              rect: rects.gauge,
-              child: IgnorePointer(
-                child: WarmthGauge(
-                  key: BrewLayer.gaugeKey,
-                  width: rects.gauge.width,
-                  height: rects.gauge.height,
-                  game: warm,
-                  zones: cfg.gaugeZones,
-                ),
-              ),
-            ),
-          // Press and hold on the Dragon.
+          // The pattern above the Dragon: lit while shown or once repeated.
+          if (_warming) _patternRow(size, dragon),
+          // Tap the rhythm on the Dragon.
           if (_warming)
             Positioned.fromRect(
               rect: dragon,
               child: Listener(
                 key: BrewLayer.dragonKey,
                 behavior: HitTestBehavior.opaque,
-                onPointerDown: (_) => setState(() => _held = true),
-                onPointerUp: (_) => setState(() => _held = false),
-                onPointerCancel: (_) => setState(() => _held = false),
+                onPointerDown: (_) => _pressDown(),
+                onPointerUp: (_) => _pressUp(),
+                onPointerCancel: (_) {
+                  _downAt = null;
+                  setState(() => _flame = false);
+                },
                 child: const SizedBox.expand(),
               ),
             ),
-          if (_warming && _held)
+          if (_warming && _flame)
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
                   key: BrewLayer.flameKey,
-                  painter: DragonFlamePainter(
-                      from: snout, to: mouth, clock: _clock),
+                  painter:
+                      DragonFlamePainter(from: snout, to: mouth, clock: _clock),
                 ),
               ),
             ),
@@ -445,17 +441,6 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
               ),
             ),
           ),
-          // A picked card: a tap on the cauldron drops it there.
-          if (widget.showCauldron && _carry.picked != null)
-            Positioned.fromRect(
-              rect: rects.cauldron,
-              child: GestureDetector(
-                key: BrewLayer.cauldronTapKey,
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (e) => _tapCauldron(e, rects.cauldron),
-                child: const SizedBox.expand(),
-              ),
-            ),
           // The stir pad, while stirs are needed.
           if (widget.showCauldron && brew.stage == BrewStage.stirring)
             Positioned(
@@ -468,7 +453,19 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
                 clock: _clock,
               ),
             ),
-          ..._strip(size, layout, rects),
+          // The bench by the cauldron (25 Nov): the bottle, the pot, the pouch.
+          if (widget.showCauldron && _benchMode != BenchMode.none)
+            Positioned.fill(
+              child: BrewBench(
+                key: const ValueKey<String>('brew_bench'),
+                mode: _benchMode,
+                brew: brew,
+                cauldron: rects.cauldron,
+                onWaterDone: widget.onWaterDone,
+                onRefuse: widget.onRefuse,
+                onPouchItem: widget.onPouchItem,
+              ),
+            ),
         ],
       );
     });
@@ -488,75 +485,24 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
     final out = <Widget>[];
     if (_warming) {
       out.add(glow(dragon, const Key('brew_pulse_dragon')));
-    } else if (widget.showStrip) {
-      final picked = _carry.picked;
-      final stage = brew.stage;
-      if (picked != null || stage == BrewStage.stirring) {
-        out.add(glow(rects.cauldron, const Key('brew_pulse_cauldron')));
-      } else if (stage == BrewStage.needBase || stage == BrewStage.needPart) {
-        final id = stage == BrewStage.needBase
-            ? BrewGame.baseId
-            : BrewGame.partId;
-        final card = BrewLayer.cardRects(size, widget.cfg, widget.satchel,
-            brew, MediaQuery.of(context).padding)[id];
-        if (card != null) out.add(glow(card, Key('brew_pulse_$id')));
-      }
     } else if (brew.stage == BrewStage.stirring) {
       out.add(glow(rects.cauldron, const Key('brew_pulse_cauldron')));
     }
     return out;
   }
 
-  List<Widget> _strip(Size size, BrewLayout layout, BrewRects rects) {
-    final brew = widget.brew;
-    if (!widget.showStrip || brew.stage == BrewStage.done) return const [];
-    final cards = BrewLayer.stripCards(widget.satchel, brew);
-    if (cards.isEmpty) return const [];
-    final homes = stripHomes(size, layout.stripSide, cards.length,
-        safe: MediaQuery.of(context).padding);
-    final out = <Widget>[];
-    for (var i = 0; i < cards.length; i++) {
-      final item = cards[i];
-      final home = homes[i];
-      final dragging = _drag?.id == item.id;
-      out.add(Positioned(
-        left: home.dx,
-        top: home.dy,
-        child: Listener(
-          key: BrewLayer.cardKey(item.id),
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) => _down(item.id, home, e),
-          onPointerMove: _move,
-          onPointerUp: (_) => _up(rects.cauldron),
-          onPointerCancel: (_) => _up(rects.cauldron, cancelled: true),
-          child: Opacity(
-            opacity: dragging ? 0.0 : 1.0,
-            child: SatchelCard(
-                item: item, lifted: _carry.picked == item.id),
-          ),
-        ),
-      ));
+  /// What the bench offers now.
+  BenchMode get _benchMode {
+    if (widget.showWater) return BenchMode.water;
+    if (!widget.showStrip) return BenchMode.none;
+    switch (widget.brew.stage) {
+      case BrewStage.needBase:
+        return BenchMode.herbs;
+      case BrewStage.needPart:
+        return BenchMode.pouch;
+      case BrewStage.stirring:
+      case BrewStage.done:
+        return BenchMode.none;
     }
-    final d = _drag;
-    if (d != null) {
-      final item = cards.where((c) => c.id == d.id).firstOrNull;
-      if (item != null) {
-        out.add(AnimatedPositioned(
-          duration: d.returning
-              ? const Duration(milliseconds: 300)
-              : Duration.zero,
-          curve: Curves.easeOut,
-          left: d.pos.dx - SatchelCard.width / 2,
-          top: d.pos.dy - SatchelCard.height / 2,
-          child: IgnorePointer(child: SatchelCard(item: item, lifted: true)),
-        ));
-      }
-    }
-    return [
-      Positioned.fill(
-        key: BrewLayer.stripKey,
-        child: Stack(clipBehavior: Clip.none, children: out),
-      ),
-    ];
   }
 }

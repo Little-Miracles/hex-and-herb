@@ -33,6 +33,7 @@ flutter:
     - assets/images/wizard_road/
     - assets/images/ingredients/
     - assets/images/finale/
+    - assets/images/finale/brew/
     - assets/audio/
     - assets/data/
     - assets/data/scenes/
