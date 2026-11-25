@@ -54,13 +54,14 @@ String _line(String key) =>
 
 class _Rig {
   _Rig(this.rig, this.scene, this.journal, this.satchel, this.sounds,
-      this.framesOk);
+      this.framesOk, this.progress);
   final WizardRig rig;
   final SceneDef scene;
   final JournalState journal;
   final ArtifactsState satchel;
   final List<String> sounds;
   final bool framesOk;
+  final FinaleProgress progress;
 
   Widget app() => wizardScopes(
         rig,
@@ -74,7 +75,7 @@ class _Rig {
             brewConfig: _brewCfg(),
             journal: journal,
             satchel: satchel,
-            finaleProgress: FinaleProgress.forTesting(),
+            finaleProgress: progress,
             onSound: sounds.add,
           ),
           onGenerateRoute: (s) => MaterialPageRoute<Object?>(
@@ -84,7 +85,9 @@ class _Rig {
 }
 
 Future<_Rig> _rig(WidgetTester tester, List<String> carried,
-    {required bool framesOk, bool met = false}) async {
+    {required bool framesOk,
+    bool met = false,
+    FinalePhase phase = FinalePhase.none}) async {
   final rig = await makeWizardRig(tester, _laptop);
   final scene = (await tester
       .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
@@ -92,7 +95,8 @@ Future<_Rig> _rig(WidgetTester tester, List<String> carried,
     JournalEntryDef(id: 'guest_vodyanoy', text: 'Vodyanoy', points: [30]),
   ]);
   if (met) journal.open('guest_vodyanoy');
-  return _Rig(rig, scene, journal, _satchel(carried), <String>[], framesOk);
+  return _Rig(rig, scene, journal, _satchel(carried), <String>[], framesOk,
+      FinaleProgress.forTesting()..advance(phase));
 }
 
 Finder _sign(bool wizard) =>
@@ -219,10 +223,11 @@ void main() {
   for (final road in [PathChoice.yaga, PathChoice.wizard]) {
     testQ('both done, $road: chop, the all line, nothing taken away',
         (tester) async {
+      // The brew is already running (a reload after the start): since 25 Nov
+      // a fresh start holds the signs through the arrival and the water step.
       final r = await _rig(tester, ['herbal_base', 'magician_part'],
-          framesOk: false, met: true);
+          framesOk: false, met: true, phase: FinalePhase.brewStarted);
       await tester.pumpWidget(r.app());
-      // Both parts: the brew starts and the two helpers talk first.
       await _settle(tester);
 
       final score = r.journal.score;

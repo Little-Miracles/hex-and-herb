@@ -43,81 +43,150 @@ bool _carried(ArtifactsState s, String id) => s.carried.any((i) => i.id == id);
 
 void main() {
   final cfg = _brew();
-  final g = cfg.gauge;
 
-  propTest('warmth: done only after 3.0 s of continuous green; red never pays',
-      (random) {
-    final gen = Gen(random);
-    final ledger = MemoryKitchenLedger();
-    final game = WarmthGame(cfg, ledger);
-    var green = 0.0; // the model: continuous green seconds
-    var everDone = false;
-    for (var i = 0; i < gen.intInRange(0, 400); i++) {
-      final dt = gen.doubleInRange(0, 0.12);
-      final held = gen.boolean();
-      final wasDone = game.done;
-      final redBefore = game.redEntries;
-      game.tick(dt, held: held);
-      if (wasDone) {
-        expect(green >= g.holdSec, isTrue);
-        continue;
+  group('the Dragon\'s rhythm', () {
+    final long = cfg.rhythm.longMs;
+
+    /// A press that is a dot or a dash by the data.
+    int ms(Beat b) => b == Beat.dot ? long ~/ 3 : long + 200;
+
+    /// Plays one whole round correctly.
+    PressResult playRound(WarmthGame game) {
+      game.demoDone();
+      PressResult last = PressResult.ignored;
+      for (final b in game.current) {
+        last = game.press(ms(b));
       }
-      final step = dt.clamp(0.0, WarmthGame.maxStep);
-      if (game.redEntries > redBefore) {
-        // Red: the needle goes back to 50, green time to 0, no points.
-        expect(game.needle, g.resetTo);
-        expect(ledger.events, isEmpty);
-        green = 0;
-      } else if (game.inGreen) {
-        green += step;
-      } else {
-        green = 0;
-      }
-      expect(game.needle, inInclusiveRange(0, g.max));
-      expect(game.done, green >= g.holdSec,
-          reason: 'done iff 3.0 s continuous green (model $green)');
-      if (game.done) everDone = true;
+      return last;
     }
-    expect(ledger.events.length, everDone ? 1 : 0);
-    if (everDone) {
-      expect(ledger.events.single.points, 10);
+
+    test('the data has three rounds; the last one is S.O.S.', () {
+      final game = WarmthGame(cfg, MemoryKitchenLedger());
+      expect(game.rounds, 3);
+      expect(cfg.rhythm.patterns.last, '...---...');
+      expect(game.pattern(2), [
+        Beat.dot, Beat.dot, Beat.dot, //
+        Beat.dash, Beat.dash, Beat.dash,
+        Beat.dot, Beat.dot, Beat.dot,
+      ]);
+      expect(game.phase, RhythmPhase.demo);
+      expect(game.warmth, 0);
+    });
+
+    test('presses are ignored until the demo is over', () {
+      final ledger = MemoryKitchenLedger();
+      final game = WarmthGame(cfg, ledger);
+      expect(game.press(10), PressResult.ignored);
+      expect(game.mistakes, 0);
+      game.demoDone();
+      expect(game.phase, RhythmPhase.input);
+      expect(ledger.events, isEmpty);
+    });
+
+    test('a short tap is a dot, a press of longMs or more is a dash', () {
+      final game = WarmthGame(cfg, MemoryKitchenLedger());
+      game.demoDone();
+      expect(game.press(long - 1), PressResult.ok); // dot
+      // The second beat of "..." is a dot too: a dash is wrong.
+      expect(game.press(long), PressResult.wrong);
+      expect(game.mistakes, 1);
+    });
+
+    test('a wrong beat shows the same round again and pays nothing', () {
+      final ledger = MemoryKitchenLedger();
+      final game = WarmthGame(cfg, ledger);
+      var mistakes = 0;
+      game.onMistake = () => mistakes++;
+      game.demoDone();
+      expect(game.press(ms(Beat.dot)), PressResult.ok);
+      expect(game.pos, 1);
+      expect(game.press(ms(Beat.dash)), PressResult.wrong);
+      expect(mistakes, 1);
+      expect(game.phase, RhythmPhase.demo);
+      expect(game.pos, 0);
+      expect(game.round, 0, reason: 'the round is not lost, only repeated');
+      expect(ledger.events, isEmpty);
+    });
+
+    test('rounds warm the water; the last round pays once', () {
+      final ledger = MemoryKitchenLedger();
+      final game = WarmthGame(cfg, ledger);
+      expect(playRound(game), PressResult.roundDone);
+      expect(game.round, 1);
+      expect(game.warmth, closeTo(1 / 3, 1e-9));
+      expect(game.phase, RhythmPhase.demo, reason: 'the next demo');
+      expect(playRound(game), PressResult.roundDone);
+      expect(ledger.events, isEmpty);
+      expect(playRound(game), PressResult.allDone);
+      expect(game.done, isTrue);
+      expect(game.warmth, 1);
+      expect(game.current, isEmpty);
+      expect(ledger.events, hasLength(1));
       expect(ledger.events.single.text, 'The water is warm');
-    }
-  });
+      expect(ledger.events.single.points, 10);
+      // Nothing more happens after the end.
+      expect(game.press(10), PressResult.ignored);
+      game.demoDone();
+      expect(ledger.events, hasLength(1));
+    });
 
-  test('warmth: a long press hits the red zone, resets and pays nothing', () {
-    final ledger = MemoryKitchenLedger();
-    final game = WarmthGame(cfg, ledger);
-    var hot = 0;
-    game.onTooHot = () => hot++;
-    for (var i = 0; i < 50; i++) {
-      game.tick(0.1, held: true);
-    }
-    expect(game.redEntries, greaterThan(0));
-    expect(hot, game.redEntries);
-    expect(game.burstActive, isTrue);
-    game.endBurst();
-    expect(game.burstActive, isFalse);
-    expect(ledger.events, isEmpty);
-    expect(game.done, isFalse);
-  });
+    test('markDone (a reload after the warmth) pays nothing', () {
+      final ledger = MemoryKitchenLedger();
+      final game = WarmthGame(cfg, ledger);
+      game.markDone();
+      expect(game.done, isTrue);
+      expect(ledger.events, isEmpty);
+    });
 
-  test('warmth: pulses keep the needle green for 3 s and pay once', () {
-    final ledger = MemoryKitchenLedger();
-    final game = WarmthGame(cfg, ledger);
-    // Rise into the green zone, then hold it by short pulses.
-    while (!game.inGreen) {
-      game.tick(0.05, held: true);
-    }
-    var t = 0;
-    while (!game.done && t < 2000) {
-      game.tick(0.05, held: game.needle < 50);
-      t++;
-    }
-    expect(game.done, isTrue);
-    expect(ledger.events, hasLength(1));
-    game.tick(0.1, held: true);
-    expect(ledger.events, hasLength(1));
+    propTest('random presses: the game follows a plain model', (random) {
+      final gen = Gen(random);
+      final ledger = MemoryKitchenLedger();
+      final game = WarmthGame(cfg, ledger);
+      var round = 0, pos = 0, mistakes = 0;
+      var input = false, done = false;
+      for (var i = 0; i < gen.intInRange(0, 120); i++) {
+        if (gen.intInRange(0, 5) == 0) {
+          game.demoDone();
+          if (!input && !done) {
+            input = true;
+            pos = 0;
+          }
+          continue;
+        }
+        final press = gen.intInRange(0, long * 2);
+        final r = game.press(press);
+        if (!input || done) {
+          expect(r, PressResult.ignored);
+          continue;
+        }
+        final want = cfg.rhythm.patterns[round][pos];
+        final got = press >= long ? '-' : '.';
+        if (got != want) {
+          expect(r, PressResult.wrong);
+          mistakes++;
+          pos = 0;
+          input = false;
+        } else if (pos + 1 < cfg.rhythm.patterns[round].length) {
+          expect(r, PressResult.ok);
+          pos++;
+        } else {
+          round++;
+          pos = 0;
+          if (round >= cfg.rhythm.patterns.length) {
+            expect(r, PressResult.allDone);
+            done = true;
+          } else {
+            expect(r, PressResult.roundDone);
+            input = false;
+          }
+        }
+        expect(game.round, round);
+        expect(game.pos, pos);
+        expect(game.mistakes, mistakes);
+        expect(game.done, done);
+      }
+      expect(ledger.events.length, done ? 1 : 0);
+    });
   });
 
   propTest('brew order: the part is accepted iff the base is in and 3+ stirs',

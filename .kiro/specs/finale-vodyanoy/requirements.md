@@ -348,3 +348,52 @@ Tip: keep rosemary and ginger tiny — they quickly take over the taste.
 ### Requirement 17: The straight exit
 1. WHEN the Starlight_Vial is full, the door in the top bar SHALL leave the laboratory at once, without the question; before that it SHALL still ask.
 2. THE door in the picture SHALL do the same as the door in the top bar.
+
+## Part G: The crossroads finale becomes a game (25 November; by Claude, by hand; tests by Kiro)
+Written from the author's playthrough videos. All texts are in `assets/data/finale_brew.json` and are the author's.
+
+### Requirement 18: Arrival with both halves
+1. WHEN both halves are carried and the brew starts, a keeper (the Dragon or the Keeper, by chance) SHALL greet (`arrive_greet`) and the apprentice's open palms SHALL rise holding everything gathered.
+2. THEN the apprentice SHALL ask for help (`arrive_ask`), the Keeper SHALL take the herbs and the starlight (`arrive_take`; they glow), the Dragon SHALL send the stones and the yarn ball into the satchel (`arrive_later`), Vodyanoy SHALL beg (`arrive_vodyanoy`) and the palms SHALL go down.
+3. THE starlight line `back_with_essence` SHALL NOT be said when both halves are in.
+4. THE goal line SHALL start with `Task: ` (`task_title`); the old ticks line ("Bring ☐ herbs and ☐ starlight") SHALL NOT come back while the keepers talk.
+5. ONE bubble per speaker: a new line from the same speaker closes the old bubble. Two voices never overlap.
+6. THE idle repeat SHALL say the goal line of the current step and SHALL be silent when no step waits (no `TODO: text from author`).
+
+### Requirement 19: Water first
+1. Vodyanoy SHALL give his spring-water bottle (`water_give`); it stands by the cauldron; the player drags it over the cauldron, a ring shows, and the player turns it along the ring until a drop falls in. THEN the Dragon speaks.
+
+### Requirement 20: The Dragon's warmth is a rhythm
+1. THE Dragon SHALL show a pattern of dots and dashes (data: `rhythm.patterns`, default `...`, `---`, `...---...`); the player repeats it on the Dragon: a press shorter than `long_ms` is a spark (dot), a longer one a flame (dash).
+2. A wrong beat SHALL show "Pfft" (`rhythm_wrong`), cost 1 point and show the same round again; it SHALL NOT lose finished rounds.
+3. THE last round SHALL be named by the Dragon (`rhythm_sos`); after it the water is warm (+10 once).
+4. THE old needle, red zone, burst, hold time and "too hot" SHALL be gone (`WarmthGauge` is deleted).
+
+### Requirement 21: The bench by the cauldron
+1. Baba Yaga's pot and the Wizard's pouch SHALL stand on a bench by the cauldron instead of the card strip; the hand points at the cauldron.
+2. THE pot SHALL be poured like the bottle (drag, ring, turn); the six herbs fall in one by one (`BrewGame.dropBase`).
+3. AFTER three stirs the pouch SHALL be tapped open; the lemon, the honey and the starlight SHALL be dragged into the cauldron; a crystal SHALL be refused (`pouch_crystal`, −1) and go back. With all three in, the elixir is ready.
+
+### Requirement 22: Pour and pepper
+1. THREE glasses (Vodyanoy, the Leshy, the Dragon): hold to pour, let go at the golden line; above the band the glass spills (−1) and is emptied; below it the player pours on.
+2. THE Dragon's line SHALL jump (sine around the line).
+3. THEN three shakes of pepper; a fourth is a sneeze (−1) and the count starts again. `PourGame` SHALL be pure Dart (no UI, no clock).
+
+### Requirement 23: Points
+1. POINTS SHALL be given for the water (5), the herbs (5), each rhythm round (5; the last round is the warm water, 10), each pouch item (3), each glass (5) and the pepper (5); each mistake takes 1 away. Every award counts once.
+
+### Requirement 24: The farewell
+1. WHEN the finished book closes (it opened and leafed through by itself, three pages) the keepers SHALL say `farewell_1` to `farewell_4`.
+2. DURING `farewell_4` the Dragon and the Leshy SHALL stand up and wave (`kPartyFrames`).
+3. THEN a string snaps (`string_snap.mp3`), a golden sun flash (0.45 s) covers the screen and, under it, the empty crossroads shows (`kWakeFrames.first`); the flash fades in 1 s.
+4. THE palms SHALL hold the yarn ball, the clear crystal and the moonstone; the apprentice says `farewell_go`; a drop falls and the Academy opens.
+5. `DawnOverlay`, `PlayAgainButton` and the `Play again` button SHALL be gone.
+
+### Requirement 25: Other changes of the day
+1. THE Wizard SHALL cough after both blasts (`wizard_cough.mp3`); a few lab lines are removed from `finale_lab.json`.
+2. THE title screen SHALL keep a debug jump straight to the brew (fire icon) with the tooltip `Crossroads: both halves in, the arrival and the brew`.
+
+### Requirement 26: Tests of Part G
+1. `WarmthGame` SHALL be tested without UI (pattern, dot or dash by `long_ms`, wrong beat, rounds, one payment, random presses against a plain model).
+2. `PourGame` SHALL be tested without UI (fill at the line, short, spill, jumping line, three glasses, three shakes, sneeze).
+3. THE screen tests SHALL cover the arrival order and one voice at a time, the water bottle, the rhythm through the screen, the bench (pot, ring, stirs, pouch, crystal refused, points), the `Task: ` goal lines and the idle repeat.

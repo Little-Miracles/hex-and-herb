@@ -55,11 +55,31 @@ void main() {
     // 25 pictures in three groups (24 Nov): fruit on the middle table, honey
     // jars on the left table, bottles on the mantel.
     expect(lab.items.map((i) => i.name).toList(), [
-      'Grapes', 'Pear', 'Lemon', 'Orange', 'Mandarin', 'Bananas', 'Apple',
-      'Lime', 'Maple syrup', 'Honey?', 'Cherry jam', 'Honey', 'Pollen',
-      'Honey?', 'Maple syrup', 'Purple potion', 'Olive oil', 'Pink potion',
-      'Green potion', 'Brown potion', 'Teal potion', 'Blue potion',
-      'Red potion', 'Flaxseed oil', 'Sky-blue potion',
+      'Grapes',
+      'Pear',
+      'Lemon',
+      'Orange',
+      'Mandarin',
+      'Bananas',
+      'Apple',
+      'Lime',
+      'Maple syrup',
+      'Honey?',
+      'Cherry jam',
+      'Honey',
+      'Pollen',
+      'Honey?',
+      'Maple syrup',
+      'Purple potion',
+      'Olive oil',
+      'Pink potion',
+      'Green potion',
+      'Brown potion',
+      'Teal potion',
+      'Blue potion',
+      'Red potion',
+      'Flaxseed oil',
+      'Sky-blue potion',
     ]);
     // Two skull traps among the honey jars.
     expect(lab.items.where((i) => i.trap).map((i) => i.id).toList(),
@@ -74,8 +94,11 @@ void main() {
   });
 
   test('brew, give and quest texts are the author texts', () {
-    expect(brew.text('start_keeper'),
-        'Back with both hands full! Herbs from the hut and starlight from the tower.');
+    expect(brew.text('arrive_greet'),
+        'Both halves! I can smell the herbs and see the starlight. Show us what you brought.');
+    expect(brew.text('arrive_ask'),
+        'I gathered everything I was given. Please help me brew the elixir for the Water Spirit — and let the recipe go into the book.');
+    expect(brew.text('task_title'), 'Task');
     expect(brew.text('start_dragon'),
         'And the warm water is mine. Warm, not boiling — this is a morning drink, not a soup!');
     expect(brew.text('too_hot'), 'Too hot! Aloe does not like boiling.');
@@ -103,10 +126,14 @@ void main() {
         "Bring ☐ Baba Yaga's herbs and ☐ the Wizard's starlight.");
     expect(quest.text('idle_brew'), 'TODO: text from author');
     expect(brew.text('goal_warm'),
-        'Hold the Dragon to warm the water — warm, not boiling.');
-    expect(brew.text('goal_herbs'), "Put Baba Yaga's herbs into the cauldron.");
+        'Tap the Dragon: a short tap is ·, a long press is —. Repeat his pattern.');
+    expect(brew.text('goal_water'),
+        "Bring the Water Spirit's bottle to the cauldron, then turn it along the ring.");
+    expect(brew.text('goal_herbs'),
+        "Bring Baba Yaga's pot to the cauldron, then turn it along the ring.");
     expect(brew.text('goal_stir'), 'Stir: draw three circles.');
-    expect(brew.text('goal_starlight'), "Add the Wizard's starlight.");
+    expect(brew.text('goal_starlight'),
+        "Tap the Wizard's pouch. Put the lemon, the honey and the starlight into the cauldron.");
     expect(brew.text('goal_give'),
         'Give Vodyanoy the spoon of oil first, then the elixir.');
     expect(quest.text('back_with_essence'),
@@ -117,8 +144,9 @@ void main() {
     final g = brew.gauge;
     expect([g.max, g.greenLo, g.greenHi, g.redLo, g.redHi],
         [100, 40, 60, 85, 100]);
-    expect(
-        [g.risePerSec, g.fallPerSec, g.resetTo, g.holdSec], [25, 10, 50, 3.0]);
+    expect([g.risePerSec, g.fallPerSec, g.resetTo], [25, 10, 50]);
+    expect(brew.rhythm.patterns, ['...', '---', '...---...']);
+    expect(brew.rhythm.longMs, 300);
     expect(brew.stirsNeeded, 3);
     expect(brew.minStirDegrees, 330);
     expect(brew.pointsWarm, 10);
@@ -154,25 +182,19 @@ void main() {
     expect(lab.items.length, 25);
     final all = <String, dynamic>{
       'telescope': lab.telescopeRect,
-      'vial': lab.vialRect,
-      // The hidden things never touch each other or the telescope and vial.
+      // The hidden things never touch each other or the telescope.
       for (final i in lab.items) i.id: i.spot,
     };
     for (final i in lab.items) {
       expect(inside(i.spot), isTrue, reason: i.id);
       expect(i.spot.width, greaterThan(0), reason: i.id);
     }
-    for (final e in [
-      lab.telescopeRect,
-      lab.telescopeGlow,
-      lab.vialRect,
-      lab.doorRect
-    ]) {
+    for (final e in [lab.telescopeRect, lab.telescopeGlow, lab.doorRect]) {
       expect(inside(e), isTrue);
     }
     // Since 24 Nov the things are pictures packed in a bowl or a row: things
-    // of the same group may touch, but never another group, the telescope,
-    // the vial or the door.
+    // of the same group may touch, but never another group, the telescope
+    // or the door.
     String groupOf(String key) {
       for (final i in lab.items) {
         if (i.id == key) return i.group;
@@ -279,7 +301,7 @@ void main() {
     expect(l.items, isEmpty);
     expect(l.text('table_ask'), 'TODO: text from author');
     final b = BrewConfig.fromJson({});
-    expect(b.gauge.holdSec, 3.0);
+    expect(b.rhythm.patterns, ['...', '---', '...---...']);
     expect(b.layouts.length, 4);
   });
 }

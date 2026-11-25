@@ -50,8 +50,8 @@ Future<void> _ready(WidgetTester tester) async {
 
 const _jumps = {
   'debug_jump_lab_gathering': 'Lab: gathering',
-  'debug_jump_brew': 'Crossroads: brew (both parts in the satchel)',
-  'debug_jump_give': 'Vodyanoy: give',
+  'debug_jump_brew': 'Crossroads: both halves in, the arrival and the brew',
+  'debug_jump_give': 'Vodyanoy: give the elixir, then the farewell',
   'debug_jump_final_book': 'Final book',
 };
 

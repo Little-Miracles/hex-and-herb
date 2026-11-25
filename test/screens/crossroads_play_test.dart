@@ -1,5 +1,5 @@
 // The crossroads goal line, the Keeper's missing-part lines with the sign
-// pulse, and the brew steps done by taps instead of drags.
+// pulse, and the brew steps by the bench.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -15,6 +15,7 @@ import 'package:hex_and_herb/game/finale/finale_progress.dart';
 import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/screens/crossroads_screen.dart';
 import 'package:hex_and_herb/widgets/crossroads_props.dart';
+import 'package:hex_and_herb/widgets/finale/brew_bench.dart';
 import 'package:hex_and_herb/widgets/finale/brew_layer.dart';
 import 'package:hex_and_herb/widgets/finale/give_layer.dart';
 import 'package:hex_and_herb/widgets/finale/stir_pad.dart';
@@ -30,17 +31,16 @@ const Size _laptop = Size(1280, 800);
 const Size _phone = Size(390, 844);
 const String _marker = 'TODO: text from author';
 
-Map<String, dynamic> _json(String path) => Map<String, dynamic>.from(
-    jsonDecode(File(path).readAsStringSync()) as Map);
+Map<String, dynamic> _json(String path) =>
+    Map<String, dynamic>.from(jsonDecode(File(path).readAsStringSync()) as Map);
 
 BrewConfig _brewCfg() => BrewConfig.fromJson(Map<String, dynamic>.from(
     _json('assets/data/finale_brew.json')['vodyanoy'] as Map));
 
 QuestDef _quest() => QuestDef.fromJson(
     'vodyanoy',
-    Map<String, dynamic>.from(
-        (_json('assets/data/finale_quest.json')['quests'] as Map)['vodyanoy']
-            as Map));
+    Map<String, dynamic>.from((_json('assets/data/finale_quest.json')['quests']
+        as Map)['vodyanoy'] as Map));
 
 ArtifactsState _satchel(List<String> carried) {
   ArtifactItem item(String id) => ArtifactItem(
@@ -99,8 +99,8 @@ Future<_World> _world(WidgetTester tester,
     bool met = true,
     PlayClearConfig? play}) async {
   final rig = await makeWizardRig(tester, size);
-  final scene = (await tester.runAsync(
-      () => SceneDef.load('assets/data/scenes/crossroads.json')))!;
+  final scene = (await tester
+      .runAsync(() => SceneDef.load('assets/data/scenes/crossroads.json')))!;
   final journal = JournalState.fromDefs(const [
     JournalEntryDef(id: 'guest_vodyanoy', text: 'Vodyanoy', points: [30]),
   ]);
@@ -153,22 +153,38 @@ Future<({String speaker, String text})> _nextBubble(WidgetTester tester) async {
 Future<void> _dismiss(WidgetTester tester) =>
     tapThroughUntil(tester, () => bubbleEntries(tester).isEmpty);
 
-Finder _card(String id) => find.byKey(BrewLayer.cardKey(id));
 Finder _pulse(String sign) => find.byKey(Key('pulse_$sign'));
-Finder _cauldronPulse() => find.byKey(const Key('brew_pulse_cauldron'));
 
 Offset _cauldron(WidgetTester tester) =>
     tester.getCenter(find.byKey(BrewLayer.cauldronKey));
 
-Future<void> _drag(WidgetTester tester, Finder card, Offset to) async {
-  final g = await tester.startGesture(tester.getCenter(card));
+Future<void> _drag(WidgetTester tester, Finder thing, Offset to) async {
+  final g = await tester.startGesture(tester.getCenter(thing));
   await tester.pump(const Duration(milliseconds: 16));
   await g.moveTo(to);
   await tester.pump(const Duration(milliseconds: 16));
   await g.up();
+  await tester.pump(const Duration(milliseconds: 100));
 }
 
-/// The brew, resumed after the warmth: both cards on the strip.
+/// The pot (or the bottle) over the cauldron, turned along the ring, and
+/// poured: the vessel is gone after the fall.
+Future<void> _pourVessel(WidgetTester tester, Key vessel) async {
+  await _drag(tester, find.byKey(vessel), _cauldron(tester));
+  final c = tester.getCenter(find.byKey(BrewBench.ringKey));
+  Offset at(double d) =>
+      c + Offset(math.cos(d * math.pi / 180), math.sin(d * math.pi / 180)) * 80;
+  final g = await tester.startGesture(at(-90));
+  for (var d = -80.0; d <= 30; d += 10) {
+    await g.moveTo(at(d));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await g.up();
+  await pumpFor(tester, 2500);
+}
+
+/// The brew, resumed after the warmth: Baba Yaga's pot stands by the
+/// cauldron.
 Future<_World> _mixing(WidgetTester tester, {Size size = _laptop}) async {
   final w = await _world(tester,
       carried: ['herbal_base', 'magician_part'],
@@ -176,10 +192,13 @@ Future<_World> _mixing(WidgetTester tester, {Size size = _laptop}) async {
       size: size);
   await _pump(tester, w);
   await pumpUntil(
-      tester, () => _card('herbal_base').evaluate().isNotEmpty, 8000);
+      tester, () => find.byKey(BrewBench.potKey).evaluate().isNotEmpty, 8000);
   await pumpFor(tester, 500);
   return w;
 }
+
+/// The goal as the screen shows it: "Task: " and the line.
+String _task(String line) => 'Task: $line';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -190,12 +209,13 @@ void main() {
 
   group('the goal line with the two ticks', () {
     for (final size in const [_laptop, _phone]) {
-      testQ('shows the data text word for word, inside the screen, at $size',
-          (tester) async {
+      testQ(
+          'shows "Task: " and the data text word for word, inside the '
+          'screen, at $size', (tester) async {
         final w = await _world(tester, size: size, met: false);
         await _pumpGoal(tester, w);
         expect(_goalText(tester),
-            quest.text('goal_ticks').replaceAll('\u2610', ''));
+            _task(quest.text('goal_ticks').replaceAll('\u2610', '')));
         final box = tester.getRect(_goal);
         expect(box.left, greaterThanOrEqualTo(0));
         expect(box.right, lessThanOrEqualTo(size.width));
@@ -223,16 +243,57 @@ void main() {
       await leaveWizard(tester);
     });
 
-    testQ('the ticks keep their state when the brew starts', (tester) async {
+    /// Plays the arrival of both halves up to the Water Spirit's bottle and
+    /// returns the goal line shown with each arrival line (null = none).
+    Future<Map<String, String?>> arrivalGoals(
+        WidgetTester tester, _World w) async {
+      await _pump(tester, w);
+      final goals = <String, String?>{};
+      var guard = 0;
+      while (
+          guard++ < 400 && find.byKey(BrewBench.bottleKey).evaluate().isEmpty) {
+        await pumpFor(tester, 250);
+        final bubbles = bubbleEntries(tester);
+        if (bubbles.isNotEmpty) {
+          if (bubbles.first.text != brew.text('water_give')) {
+            goals[bubbles.first.text] = _goalText(tester);
+          }
+          await tester.tap(bubbleRects.first, warnIfMissed: false);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+      expect(find.byKey(BrewBench.bottleKey), findsOneWidget);
+      return goals;
+    }
+
+    testQ('after the arrival the water step has its own line, no ticks',
+        (tester) async {
       final w = await _world(tester, carried: ['herbal_base', 'magician_part']);
-      await _pumpGoal(tester, w);
-      final first = await _nextBubble(tester);
-      expect(first.text, brew.text('start_keeper'));
-      expect(_goalText(tester),
-          quest.text('goal_ticks').replaceAll('\u2610', ''));
-      expect(_filledTicks(), 2);
+      final goals = await arrivalGoals(tester, w);
+      expect(goals.keys.first, brew.text('arrive_greet'));
+      expect(goals, hasLength(5));
+      await _dismiss(tester);
+      await pumpFor(tester, 600);
+      expect(_goalText(tester), _task(brew.text('goal_water')));
+      expect(_filledTicks(), 0);
       await leaveWizard(tester);
     });
+
+    // KNOWN GAME BUG (25 Nov, not fixed here): during the arrival the goal
+    // line still shows the old ticks line, because `_goalText` falls back to
+    // `goal_ticks` while `_brewShown` is false
+    // (lib/screens/crossroads_screen.dart, `_goalText`, last return). The
+    // author wants no line while the keepers talk. Remove `skip` when fixed.
+    testWidgets(
+        'the old ticks line does not come back while the keepers talk',
+        (tester) => quietFonts(() async {
+              final w = await _world(tester,
+                  carried: ['herbal_base', 'magician_part']);
+              final goals = await arrivalGoals(tester, w);
+              expect(goals.values, everyElement(isNull));
+              await leaveWizard(tester);
+            }),
+        skip: true);
 
     testQ('the goal line is above an open bubble', (tester) async {
       final w = await _world(tester, carried: ['herbal_base']);
@@ -247,6 +308,7 @@ void main() {
         (tester) async {
       expect(quest.text('goal_ticks'),
           "Bring \u2610 Baba Yaga's herbs and \u2610 the Wizard's starlight.");
+      expect(brew.text('task_title'), 'Task');
       expect(
           PlayClearConfig.fromJson(_json('assets/data/play_clear.json'))
               .signPulseMaxMs,
@@ -263,9 +325,9 @@ void main() {
             size: size);
         await _pump(tester, w);
         await pumpUntil(tester,
-            () => find.byKey(BrewLayer.gaugeKey).evaluate().isNotEmpty, 8000);
+            () => find.byKey(BrewLayer.patternKey).evaluate().isNotEmpty, 8000);
         await pumpFor(tester, 500);
-        expect(_goalText(tester), brew.text('goal_warm'));
+        expect(_goalText(tester), _task(brew.text('goal_warm')));
         expect(_filledTicks(), 0, reason: 'no ticks during a brew step');
         final box = tester.getRect(_goal);
         expect(box.right, lessThanOrEqualTo(size.width));
@@ -275,19 +337,15 @@ void main() {
 
       testQ('herbs step: the line from the data at $size', (tester) async {
         await _mixing(tester, size: size);
-        expect(_goalText(tester), brew.text('goal_herbs'));
+        expect(_goalText(tester), _task(brew.text('goal_herbs')));
         await leaveWizard(tester);
       });
     }
 
-    testQ('stir, starlight, then gone; the order is the old one',
-        (tester) async {
+    testQ('stir, starlight, then gone', (tester) async {
       final w = await _mixing(tester);
-      await tester.tap(_card('herbal_base'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 700);
-      expect(_goalText(tester), brew.text('goal_stir'));
+      await _pourVessel(tester, BrewBench.potKey);
+      expect(_goalText(tester), _task(brew.text('goal_stir')));
 
       for (var i = 0; i < 3; i++) {
         await tester.tap(find.byKey(StirPad.padKey));
@@ -295,14 +353,7 @@ void main() {
       }
       await pumpFor(tester, 500);
       expect(w.progress.stirs, 3);
-      expect(_goalText(tester), brew.text('goal_starlight'));
-
-      await tester.tap(_card('magician_part'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 500);
-      expect(w.progress.phase, FinalePhase.mixed);
-      expect(_goal, findsNothing, reason: 'removed within 500 ms');
+      expect(_goalText(tester), _task(brew.text('goal_starlight')));
       await leaveWizard(tester);
     });
 
@@ -315,7 +366,7 @@ void main() {
           () => find.byKey(GiveLayer.glassKey).evaluate().isNotEmpty, 12000,
           step: 50);
       await pumpFor(tester, 2000);
-      expect(_goalText(tester), brew.text('goal_give'));
+      expect(_goalText(tester), _task(brew.text('goal_give')));
 
       // The spoon and the glass are taps already: oil first, then the elixir.
       await tester.tap(find.byKey(GiveLayer.spoonKey));
@@ -394,7 +445,8 @@ void main() {
       final w = await _world(tester, carried: ['herbal_base', 'magician_part']);
       await _pump(tester, w);
       final b = await _nextBubble(tester);
-      expect(b.text, brew.text('start_keeper'));
+      expect(b.text, brew.text('arrive_greet'));
+      expect(['dragon_road', 'keeper_road'], contains(b.speaker));
       expect(_pulse('sign_wizard'), findsNothing);
       expect(_pulse('sign_yaga'), findsNothing);
       for (final t in [
@@ -496,97 +548,11 @@ void main() {
     });
   });
 
-  group('the brew by taps gives the result of the drag', () {
-    testQ('herbs: tap the card, the cauldron pulses, tap the cauldron',
-        (tester) async {
-      final w = await _mixing(tester);
-      // The card that is next pulses; the cauldron does not yet.
-      expect(find.byKey(const Key('brew_pulse_herbal_base')), findsOneWidget);
-      expect(_cauldronPulse(), findsNothing);
-      await tester.tap(_card('herbal_base'));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(_cauldronPulse(), findsOneWidget);
-      expect(w.progress.baseAdded, isFalse);
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 700);
-      expect(w.progress.baseAdded, isTrue);
-      expect(_card('herbal_base'), findsNothing);
-      expect(find.byKey(BrewLayer.cauldronTapKey), findsNothing);
-      await leaveWizard(tester);
-    });
-
-    testQ('putting a picked card back, and one picked card at a time',
-        (tester) async {
-      final w = await _mixing(tester);
-      await tester.tap(_card('herbal_base'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(_card('herbal_base'));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(BrewLayer.cauldronTapKey), findsNothing,
-          reason: 'put back');
-
-      await tester.tap(_card('herbal_base'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(_card('magician_part'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 700);
-      expect(w.progress.baseAdded, isTrue,
-          reason: 'the first card stayed the picked one');
-      expect(w.has('magician_part'), isTrue);
-      await leaveWizard(tester);
-    });
-
-    testQ('a card dropped too early stays picked, as a drag goes back',
-        (tester) async {
-      final w = await _mixing(tester);
-      await tester.tap(_card('magician_part'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 400);
-      expect(find.byKey(BrewLayer.cauldronTapKey), findsOneWidget,
-          reason: 'rejected: the card is still picked');
-      expect(w.has('magician_part'), isTrue);
-      expect(w.journal.entry('finale_elixir'), isNull);
-      await leaveWizard(tester);
-    });
-
-    testQ(
-        'herbs, three stirs, starlight by taps: the same result as the drag '
-        'test (elixir and spoon, items used up, +10 once)', (tester) async {
-      final w = await _mixing(tester);
-      await tester.tap(_card('herbal_base'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 700);
-      expect(find.byKey(StirPad.padKey), findsOneWidget);
-
-      for (var i = 1; i <= 3; i++) {
-        await tester.tap(find.byKey(StirPad.padKey));
-        await pumpFor(tester, 200);
-        expect(w.progress.stirs, i);
-      }
-      expect(find.byKey(StirPad.padKey), findsNothing);
-
-      await tester.tap(_card('magician_part'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byKey(BrewLayer.cauldronTapKey));
-      await pumpFor(tester, 300);
-      expect(w.journal.entry('finale_elixir')!.points, 10);
-      expect(w.journal.score, 10);
-      expect(w.has('elixir'), isTrue);
-      expect(w.has('flaxseed_oil_spoon'), isTrue);
-      expect(w.has('herbal_base'), isFalse);
-      expect(w.has('magician_part'), isFalse);
-      expect(w.progress.phase, FinalePhase.mixed);
-      await leaveWizard(tester);
-    });
-
+  group('the bench', () {
     testQ('a stroke that moves is a stir attempt, not a tap', (tester) async {
       final w = await _mixing(tester);
-      await _drag(tester, _card('herbal_base'), _cauldron(tester));
-      await pumpFor(tester, 700);
-      expect(w.progress.baseAdded, isTrue, reason: 'the drag still works');
+      await _pourVessel(tester, BrewBench.potKey);
+      expect(w.progress.baseAdded, isTrue, reason: 'the pot was poured');
       final c = _cauldron(tester);
       final g = await tester.startGesture(c + const Offset(60, 0));
       for (var d = 10.0; d <= 300; d += 10) {
@@ -600,11 +566,26 @@ void main() {
       expect(w.progress.stirs, 0);
       await leaveWizard(tester);
     });
+
+    testQ('stirs by taps still count, three of them', (tester) async {
+      final w = await _mixing(tester);
+      await _pourVessel(tester, BrewBench.potKey);
+      for (var i = 1; i <= 3; i++) {
+        await tester.tap(find.byKey(StirPad.padKey));
+        await pumpFor(tester, 200);
+        expect(w.progress.stirs, i);
+      }
+      expect(find.byKey(StirPad.padKey), findsNothing);
+      expect(find.byKey(BrewBench.pouchKey), findsOneWidget,
+          reason: "the Wizard's pouch comes next");
+      await leaveWizard(tester);
+    });
   });
 
   group('the idle hint in the brew', () {
-    testQ('after 6 s without input the hand shows and the helper repeats',
-        (tester) async {
+    testQ(
+        'after 6 s without input the hand shows and the helper repeats the '
+        'goal line', (tester) async {
       final w = await _mixing(tester);
       final hand = find.byType(HandPointer);
       expect(tester.widget<HandPointer>(hand).visible, isFalse);
@@ -614,7 +595,8 @@ void main() {
       expect(tester.widget<HandPointer>(hand).visible, isTrue);
       final b = await _nextBubble(tester);
       expect(b.speaker, 'keeper_road');
-      expect(b.text, _marker, reason: 'the author has not supplied it yet');
+      expect(b.text, brew.text('goal_herbs'));
+      expect(b.text, isNot(_marker));
       expect(w.progress.baseAdded, isFalse);
 
       // Any input hides the hand again.

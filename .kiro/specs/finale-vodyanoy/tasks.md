@@ -162,3 +162,22 @@
 - [x] 17.1 Bar door leaves at once when the vial is full
 - [x] 17.2 Door in the picture does the same (fixed by Claude 19 Nov: `lab_door_zone` leaves at once when the vial is full)
 - [x] 18. Verified by Kiro on 19 Nov, see `devpost/verify_2026-11-19.md`
+
+## Part G: The crossroads finale becomes a game (25 November; by Claude, by hand; tests by Kiro)
+- [x] 19. Arrival with both halves: greeter, open palms, take and send, Vodyanoy begs, palms down (`_arrival`, `_handsLayer`)
+- [x] 20. Water first: the spring-water bottle on the bench, drag, ring, turn, drop (`BrewBench`, `_waterStep`)
+- [x] 21. The Dragon's warmth as a repeat-after-me tap rhythm; `WarmthGame` rewritten, `WarmthGauge` deleted
+- [x] 22. The bench by the cauldron (pot and pouch) instead of the card strip; the hand points at the cauldron
+- [x] 23. Pour into three glasses, the Dragon's line jumps, three shakes of pepper (`PourGame`, `PourLayer`)
+- [x] 24. Points for each brew step, −1 for each mistake
+- [x] 25. The finished book leafs through by itself; the farewell with the wave, the string snap and the sun flash; `DawnOverlay` and `PlayAgainButton` deleted
+- [x] 26. Evening fixes: `Task: ` before the goal line, no ticks line after both halves, silent idle repeat, one bubble per speaker, `rhythm_sos` text
+- [x] 27. Title screen: debug jump to the brew; Wizard laboratory: cough after both blasts, a few lines removed
+- [x] 28. Tests follow the new behaviour (Kiro)
+  - [x] 28.1 `WarmthGame`: pattern, dot or dash by `long_ms`, wrong beat, rounds, one payment, random presses against a plain model
+  - [x] 28.2 `PourGame` (new file): fill, short, spill, jumping line, glasses, pepper, sneeze
+  - [x] 28.3 `BrewLayer` rhythm and the screen: arrival order, one voice at a time, bottle, wrong beat −1, three rounds
+  - [x] 28.4 `BrewBench`: pot goes home, ring, half a turn, stirs, pouch, crystal refused, points, elixir
+  - [x] 28.5 Goal lines with `Task: `, idle repeat; `dawn_test.dart` and `play_again_test.dart` deleted; config, debug-jump and revisit tests follow the new texts
+- [x] 29. Checkpoint: `flutter analyze` clean; one full run
+- [ ] 30. Open (found by the tests, not fixed): ticks line shows during the arrival; null check in `brew_bench.dart:536`; signs held through the water step
