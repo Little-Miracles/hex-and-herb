@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w;
 
+import '../data/academy_return_config.dart';
 import '../data/dialogue_service.dart';
 import '../data/progress_reset.dart' show DebugKeepProgress;
 import '../data/yaga_kitchen_config.dart';
+import '../game/academy_cards.dart';
 import '../game/artifacts_state.dart';
 import '../game/audio_service.dart';
 import '../game/finale/finale_progress.dart';
@@ -264,6 +266,18 @@ class _TitleScreenState extends State<TitleScreen> {
         FinaleDebug.pourFirst = true;
       }, _openCrossroads);
 
+  /// Debug builds only (26 Nov): the Academy after the quest, with the
+  /// stars set to `debugStars` (300) and no card taken.
+  Future<void> _debugJumpToAcademyReturn() => _debugFinaleJump((d) async {
+        final cfg = await AcademyReturnConfig.load();
+        final journal = JournalState.instance;
+        await journal.load();
+        await AcademyCardsStore.instance.reset();
+        final diff = cfg.debugStars - journal.score;
+        if (diff > 0) journal.award(diff);
+        if (diff < 0) journal.deduct(-diff);
+      }, () => Navigator.pushNamed(context, Routes.academyReturn));
+
   /// Debug builds only: the finished book over the dawn crossroads.
   Future<void> _debugJumpToFinalBook() => _debugFinaleJump(
         (d) => d.prepareFinal(),
@@ -407,6 +421,13 @@ class _TitleScreenState extends State<TitleScreen> {
                     icon: const Icon(Icons.wine_bar,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToPour,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_academy_return'),
+                    tooltip: 'Academy after the quest: the shelf and the cards, 300 stars',
+                    icon: const Icon(Icons.menu_book,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToAcademyReturn,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_give'),

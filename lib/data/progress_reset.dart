@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/academy_cards.dart';
 import '../game/artifacts_state.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/journal_state.dart';
@@ -26,6 +27,7 @@ Future<void> resetSavedProgress() async {
     await prefs.remove(RecipeStore.prefsKey);
     await prefs.remove(KitchenStore.prefsKey);
     await prefs.remove(FinaleProgress.prefsKey);
+    await prefs.remove(AcademyCardsStore.prefsKey);
     await prefs.remove(PlaceStore.prefsKey);
     for (final k in VisitStore.keys) {
       await prefs.remove(k);
@@ -50,6 +52,7 @@ Future<void> resetAll() async {
   await step(ArtifactsState.instance.reset);
   await step(KitchenStore.instance.reset);
   await step(FinaleProgress.instance.reset);
+  await step(AcademyCardsStore.instance.reset);
   await step(StoreroomState.instance.reset);
   await step(PlaceStore.instance.clear);
   await step(VisitStore.instance.reset);

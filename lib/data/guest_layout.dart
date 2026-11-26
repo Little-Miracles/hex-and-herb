@@ -22,11 +22,11 @@ final List<String> kVodyanoyTurnFrames =
     numberedFrames(kVodyanoyDir, 'vodyanoy_turn', kVodyanoyFrameCount);
 
 /// His goodbye (warms up, a mug appears, he waves, turns round):
-/// `vodyanoy_bye_01` ... `vodyanoy_bye_79` in [kVodyanoyDir], 8 fps, cut from
+/// `vodyanoy_bye_01` ... `vodyanoy_bye_79` in [kVodyanoyDir], 12 fps, cut from
 /// two Kling clips (26 Nov). While the count is 0 the still
 /// [kVodyanoyHappyBack] walks away instead.
 const int kVodyanoyByeFrameCount = 79;
-const double kVodyanoyByeFps = 8;
+const double kVodyanoyByeFps = 12;
 final List<String> kVodyanoyByeFrames =
     numberedFrames(kVodyanoyDir, 'vodyanoy_bye', kVodyanoyByeFrameCount);
 

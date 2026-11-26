@@ -11,6 +11,12 @@
   "language.tooltip": "Language",
   "language.not_saved": "Language not saved",
   "voices": {
+    "ghost_librarian": {
+      "start": "voice_mummy"
+    },
+    "ghost_reader": {
+      "start": "voice_vampire"
+    },
     "dragon": {
       "start": "voice_dragon",
       "loop": "voice_dragon_loop"

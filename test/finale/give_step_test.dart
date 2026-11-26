@@ -178,15 +178,15 @@ void main() {
     expect(w.has('elixir'), isFalse);
     expect(w.has('flaxseed_oil_spoon'), isFalse);
 
+    // The window closes first; his thanks come on the crossroads, at his
+    // waiting place (26 Nov), then the goodbye and the Dragon.
     final thanks = await _nextBubble(tester);
     expect(thanks.speaker, 'vodyanoy');
     expect(thanks.text, _thanks);
-    expect(_phase(tester), GuestPhase.window, reason: 'open during the thanks');
+    expect(_phase(tester), GuestPhase.waiting, reason: 'back at his place');
     expect(w.progress.phase, FinalePhase.given);
     await _dismiss(tester);
 
-    // The window closes, he says goodbye on the crossroads (about 15 s with
-    // the 79 goodbye frames), then the Dragon speaks.
     final dawn = await _nextBubble(tester, maxMs: 40000);
     expect(dawn.speaker, 'dragon_road');
     expect(dawn.text, _dawn);
@@ -212,10 +212,6 @@ void main() {
     await pumpFor(tester, 700);
     await tester.tap(_glass);
     await pumpUntil(tester, () => w.journal.score == 30, 6000, step: 50);
-    final thanks = await _nextBubble(tester);
-    expect(thanks.text, _thanks);
-    expect(find.byKey(GuestStage.cardKey), findsOneWidget);
-    await _dismiss(tester);
 
     Finder card() => find.byKey(GuestStage.cardKey);
     Finder bye() => find.byKey(GuestStage.goodbyeKey);
@@ -231,13 +227,18 @@ void main() {
     expect(_spoon, findsNothing);
     expect(_glass, findsNothing);
 
-    // He says goodbye at his waiting place with the goodbye frames.
+    // He says goodbye at his waiting place with the goodbye frames; his
+    // thanks come there (26 Nov), not in the window.
     await pumpUntil(tester, () => bye().evaluate().isNotEmpty, 9000, step: 20);
     expect(_phase(tester), GuestPhase.waiting);
     expect(bye(), findsOneWidget);
     expect(waiting(), findsOneWidget);
     expect(drop(), findsNothing);
     final standing = tester.getRect(bye());
+    final thanks = await _nextBubble(tester);
+    expect(thanks.speaker, 'vodyanoy');
+    expect(thanks.text, _thanks);
+    await _dismiss(tester);
 
     // The frames play (about 10 s), then he walks away: smaller, and further
     // up the road.
@@ -267,8 +268,9 @@ void main() {
     await leaveWizard(tester);
   });
 
-  testWidgets('the sunrise shows during the farewell and is gone at the palms',
-      (tester) async {
+  testWidgets(
+      'the dawn clip plays after the keepers and its last frame stays under '
+      'the palms (the code sunrise is switched off, 26 Nov)', (tester) async {
     // The dawn line loads the finale config; the book's close starts the
     // farewell (here called directly).
     final w = await _pump(tester, phase: FinalePhase.given, carried: const []);
@@ -276,24 +278,24 @@ void main() {
     await _dismiss(tester);
     await pumpUntil(tester, () => w.finaleCalls == 1, 3000, step: 50);
     final state = tester.state(find.byType(CrossroadsScreen)) as dynamic;
+    Finder dawnClip() => find.byKey(const ValueKey<String>('farewell_dawn'));
     Finder sunrise() => find.byKey(const ValueKey<String>('farewell_sunrise'));
     Finder empty() => find.byKey(const ValueKey<String>('farewell_empty'));
     // ignore: unawaited_futures
     state.farewellForTest();
-    expect(sunrise(), findsNothing);
-    // The keepers talk; tap through until the sun starts to rise.
-    await tapThroughUntil(tester, () => sunrise().evaluate().isNotEmpty,
+    expect(dawnClip(), findsNothing);
+    // The keepers talk; tap through until the dawn clip starts.
+    await tapThroughUntil(tester, () => dawnClip().evaluate().isNotEmpty,
         maxSteps: 400);
-    expect(sunrise(), findsOneWidget);
-    expect(empty(), findsNothing, reason: 'the swap waits for the peak');
-    // At the peak (1.5 s) the empty crossroads is under the light.
-    await pumpFor(tester, 1700, step: 50);
+    expect(dawnClip(), findsOneWidget);
+    expect(sunrise(), findsNothing, reason: 'the code sunrise is off');
+    expect(empty(), findsNothing);
+    // 60 frames at 12 fps: about 5 s (8 s at most), then the last frame stays.
+    await pumpUntil(tester, () => empty().evaluate().isNotEmpty, 12000,
+        step: 50);
     expect(empty(), findsOneWidget);
-    expect(sunrise(), findsOneWidget);
-    // Hold 0.7 s and fade 1 s: the layer is gone after 3.2 s in all.
-    await pumpFor(tester, 1900, step: 50);
+    expect(dawnClip(), findsNothing);
     expect(sunrise(), findsNothing);
-    expect(empty(), findsOneWidget);
     await leaveWizard(tester);
   });
 

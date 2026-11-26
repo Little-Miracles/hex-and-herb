@@ -53,6 +53,8 @@ const _jumps = {
   'debug_jump_brew': 'Crossroads: both halves in, the arrival and the brew',
   'debug_jump_give': 'Vodyanoy: give the elixir, then the farewell',
   'debug_jump_final_book': 'Final book',
+  'debug_jump_academy_return':
+      'Academy after the quest: the shelf and the cards, 300 stars',
 };
 
 const _existing = [
@@ -142,6 +144,8 @@ void main() {
       await tapAndWait('debug_jump_brew', Routes.crossroads);
       await tapAndWait('debug_jump_give', Routes.crossroads);
       await tapAndWait('debug_jump_final_book', Routes.crossroads);
+      await tapAndWait('debug_jump_academy_return', Routes.academyReturn);
+      expect(JournalState.instance.score, 300);
     });
   });
 

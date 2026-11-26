@@ -249,9 +249,14 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   bool _emptied = false; // the empty crossroads stays
   late final AnimationController _flash; // the sunrise, 0..1 over 3.2 s
   bool _sunriseOn = false; // the sunrise layer shows
+  /// 26 Nov (Nataliia): the Kling dawn clip replaces the code sunrise and its
+  /// yellow bloom. Switched off, not deleted: true brings the sunrise back.
+  static const bool kUseSunriseEffect = false;
+  bool _dawnPlaying = false; // the dawn clip plays
+  Completer<void>? _dawnDone;
   late final AnimationController _ripple;
   static const String _academyBackdrop =
-      'assets/images/academy/scroll_open_bg.webp';
+      'assets/images/academy/academy_alive_01.webp';
   static const List<String> _heldNow = ['herbal_base', 'magician_part'];
   static const List<String> _heldLater = ['magician_stones', 'yarn_ball'];
   static const double _handsK = 0.5; // side of the hands, of the screen height
@@ -1205,7 +1210,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       return _viewPoint(GuestGeometry.onBackdrop(size, f).center, size);
     }
 
-    final lines = <Future<void>>[];
     final unit = size.height * 0.1;
 
     Future<void> send(String owner, Offset to, double endHeight,
@@ -1236,15 +1240,19 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       if (effect != null && effectAt != null) {
         final done = Completer<void>();
         effectDone = done.future;
-        setState(() =>
-            _ownerEffects.add(_OwnerEffectRequest(owner, effect, effectAt, done)));
+        setState(() => _ownerEffects
+            .add(_OwnerEffectRequest(owner, effect, effectAt, done)));
       }
+      // The line comes once the glass has dissolved, so the bubble never
+      // covers it; the next glass waits until the line is over (26 Nov:
+      // the Dragon's and the Leshy's bubbles overlapped).
+      await gone.future;
+      if (!_go) return;
       if (line != null) {
-        lines.add(_sayText(
-            owner == 'dragon' ? 'dragon_road' : 'keeper_road', line,
-            anchor: _faceAnchor(size, owner == 'dragon' ? 'dragon' : 'keeper')));
+        await _sayText(owner == 'dragon' ? 'dragon_road' : 'keeper_road', line,
+            anchor: _faceAnchor(size, owner == 'dragon' ? 'dragon' : 'keeper'));
       }
-      await Future.wait<void>([gone.future, if (effectDone != null) effectDone]);
+      if (effectDone != null) await effectDone;
     }
 
     final dragonFace = scene.faces['dragon'];
@@ -1266,9 +1274,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         effectAt: faceCentre('keeper'),
         line: cfg.text('glass_leshy'));
     if (!_go) return;
-    // Both owners have spoken before the third glass sets off.
-    await Future.wait<void>(lines);
-    if (!_go) return;
     final wait = scene.item(layout, 'guest_wait');
     if (wait != null) {
       final r = _viewRect(GuestGeometry.waiting(size, wait), size);
@@ -1277,8 +1282,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   }
 
   /// [r] (a rectangle of the whole crossroads) as it is seen at the camera.
-  Rect _viewRect(Rect r, Size size) =>
-      Rect.fromPoints(_viewPoint(r.topLeft, size), _viewPoint(r.bottomRight, size));
+  Rect _viewRect(Rect r, Size size) => Rect.fromPoints(
+      _viewPoint(r.topLeft, size), _viewPoint(r.bottomRight, size));
 
   /// The Water Spirit gives his spring water: the bottle waits by the
   /// cauldron until it is turned over it.
@@ -1431,17 +1436,23 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (!_go) return;
     give.tapElixir();
     _finale.advance(FinalePhase.given);
-    await _sayText('vodyanoy', cfg.giveText('thanks'), anchor: anchor);
-    if (!_go) return;
     // The card goes first, then the window closes and he says goodbye on
-    // the crossroads itself, where he stood shivering (26 Nov).
+    // the crossroads itself, where he stood shivering (26 Nov). His thanks
+    // come there, once he is back at his place, not in the window.
     await _guestKey.currentState?.hideCard();
     if (!_go) return;
     setState(() {
       _avoidCard = false;
       _giveShown = false;
     });
-    await _guestKey.currentState?.sayGoodbyeOnRoad();
+    Future<void>? thanks;
+    await _guestKey.currentState?.sayGoodbyeOnRoad(onAtPlace: () {
+      if (!_go) return;
+      thanks = _sayText('vodyanoy', cfg.giveText('thanks'),
+          anchor: _waitAnchor(size));
+    });
+    if (!_go) return;
+    if (thanks != null) await thanks;
     if (!_go) return;
     await _dawnLine();
   }
@@ -1517,6 +1528,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     // goodbye while it is said; then a string snaps, a sun flash fills the
     // screen and, under it, the crossroads is empty.
     setState(() => _waving = true);
+    if (!kUseSunriseEffect) preloadFrames(context, kDawnFrames).ignore();
     await _sayText('keeper_road', cfg.text('farewell_4'),
         anchor: _faceAnchor(size, 'keeper'));
     if (!_go) return;
@@ -1526,38 +1538,58 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           .playEffect('assets/audio/string_snap.mp3', snapAudio)
           .ignore();
     }
-    // The sun rises (1.5 s); at its peak the bloom hides the swap to the empty
-    // crossroads; it holds (0.7 s) and fades (1 s), the disc last. Tickers
-    // stop with the pause, so it does too.
-    setState(() => _sunriseOn = true);
-    try {
-      _flash.value = 0;
-      await _flash
-          .animateTo(Sunrise.peak,
-              duration: const Duration(milliseconds: Sunrise.upMs),
-              curve: Curves.linear)
-          .orCancel;
-      if (!_go) return;
+    if (!kUseSunriseEffect) {
+      // The string snaps: the keepers are gone, the empty crossroads at
+      // night turns into morning (the clip, 5 s); its last frame stays.
+      final done = _dawnDone = Completer<void>();
       setState(() {
         _waving = false;
-        _emptied = true;
+        _dawnPlaying = true;
       });
-      await _flash
-          .animateTo(Sunrise.holdEnd,
-              duration: const Duration(milliseconds: Sunrise.holdMs),
-              curve: Curves.linear)
-          .orCancel;
+      // A safety net: if the frames never finish (not loaded), go on anyway
+      // 3 s after the clip's length.
+      final clipMs = (kDawnFrames.length * 1000 / kDawnFps).round();
+      await done.future
+          .timeout(Duration(milliseconds: clipMs + 3000), onTimeout: () {});
       if (!_go) return;
-      await _flash
-          .animateTo(1,
-              duration: const Duration(milliseconds: Sunrise.downMs),
-              curve: Curves.linear)
-          .orCancel;
-    } on TickerCanceled {
-      return;
+      setState(() {
+        _emptied = true;
+        _dawnPlaying = false;
+      });
+    } else {
+      // The sun rises (1.5 s); at its peak the bloom hides the swap to the empty
+      // crossroads; it holds (0.7 s) and fades (1 s), the disc last. Tickers
+      // stop with the pause, so it does too.
+      setState(() => _sunriseOn = true);
+      try {
+        _flash.value = 0;
+        await _flash
+            .animateTo(Sunrise.peak,
+                duration: const Duration(milliseconds: Sunrise.upMs),
+                curve: Curves.linear)
+            .orCancel;
+        if (!_go) return;
+        setState(() {
+          _waving = false;
+          _emptied = true;
+        });
+        await _flash
+            .animateTo(Sunrise.holdEnd,
+                duration: const Duration(milliseconds: Sunrise.holdMs),
+                curve: Curves.linear)
+            .orCancel;
+        if (!_go) return;
+        await _flash
+            .animateTo(1,
+                duration: const Duration(milliseconds: Sunrise.downMs),
+                curve: Curves.linear)
+            .orCancel;
+      } on TickerCanceled {
+        return;
+      }
+      if (!_go) return;
+      setState(() => _sunriseOn = false);
     }
-    if (!_go) return;
-    setState(() => _sunriseOn = false);
     setState(() {
       _held = const ['yarn_ball', 'rock_crystal', 'moonstone'];
       _heldGlow = const <String>{};
@@ -1587,7 +1619,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       return;
     }
     if (!_go) return;
-    Navigator.pushNamedAndRemoveUntil(context, Routes.academy, (_) => false);
+    Navigator.pushNamedAndRemoveUntil(
+        context, Routes.academyReturn, (_) => false);
   }
 
   /// The farewell layers: the keepers waving, the empty crossroads and the
@@ -1607,10 +1640,31 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
               ),
             ),
           ),
+        if (_dawnPlaying)
+          Positioned.fill(
+            key: const ValueKey<String>('farewell_dawn'),
+            child: IgnorePointer(
+              child: FrameAnimationWidget(
+                frames: kDawnFrames,
+                fps: kDawnFps,
+                loop: false,
+                fit: BoxFit.cover,
+                loading: CoverImage(path: kDawnFrames.first),
+                onComplete: () {
+                  final d = _dawnDone;
+                  if (d != null && !d.isCompleted) d.complete();
+                },
+              ),
+            ),
+          ),
         if (_emptied)
           Positioned.fill(
             key: const ValueKey<String>('farewell_empty'),
-            child: IgnorePointer(child: CoverImage(path: kWakeFrames.first)),
+            child: IgnorePointer(
+                child: CoverImage(
+                    path: kUseSunriseEffect
+                        ? kWakeFrames.first
+                        : kDawnFrames.last)),
           ),
         if (_sunriseOn)
           Positioned.fill(
@@ -2374,6 +2428,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (_giveShown && _give != null) {
       final win = scene.windows[layout];
       if (win == null) return null;
+      // Once the glass is given there is nothing left to tap (26 Nov: the
+      // hand kept pointing at the empty place).
+      if (_giving || _give!.elixirGiven) return null;
       final r = GiveLayer.targetRects(size, win, cfg);
       return _give!.oilGiven ? r.glass : r.spoon;
     }

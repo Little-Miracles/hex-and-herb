@@ -336,7 +336,9 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
   /// close, he flies back to his waiting place, says goodbye there with the
   /// goodbye frames, walks away into the picture and vanishes in the small
   /// drop. Completes when he is gone.
-  Future<void> sayGoodbyeOnRoad() async {
+  /// [onAtPlace] is called when he is back at his waiting place, just
+  /// before the goodbye frames (the screen starts his thanks there).
+  Future<void> sayGoodbyeOnRoad({VoidCallback? onAtPlace}) async {
     if (!mounted || _phase != GuestPhase.window) return;
     setState(() => _warm = true); // he stays warm on the way
     // The frames load while he flies.
@@ -345,6 +347,7 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
     }
     await closeAndWait();
     if (!mounted) return;
+    onAtPlace?.call();
     await sayGoodbye(walkAway: true);
     if (!mounted) return;
     _flicker.stop();

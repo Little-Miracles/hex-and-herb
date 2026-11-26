@@ -11,6 +11,12 @@ const String kIntroDir = 'assets/images/intro';
 
 final List<String> kWakeFrames =
     numberedFrames(kCrossroadsDir, 'crossroads_wake', 40);
+
+/// The farewell dawn (Kling, 26 Nov): the empty crossroads at night, the
+/// ghosts fly into the moon, the pumpkins roll away, morning comes. 12 fps.
+final List<String> kDawnFrames =
+    numberedFrames(kCrossroadsDir, 'crossroads_dawn', 60);
+const double kDawnFps = 12;
 final List<String> kPlayersFrames =
     numberedFrames(kCrossroadsDir, 'players_cards', 30);
 final List<String> kTableclothFrames =

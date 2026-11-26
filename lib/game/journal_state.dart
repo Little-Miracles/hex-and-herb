@@ -223,6 +223,28 @@ class JournalState extends ChangeNotifier
     return taken;
   }
 
+  /// Adds [amount] stars without a journal line (a prize in a small game).
+  /// Shows a floating "+N". Returns the stars added.
+  int award(int amount, {String reason = ''}) {
+    if (amount <= 0) return 0;
+    _score += amount;
+    _changed();
+    lastAward.value = PointsAward(++_serial, amount, text: reason);
+    return amount;
+  }
+
+  /// Pays [amount] stars for something the player chose (a card): a spend,
+  /// not a mistake. The score never goes below 0; returns the stars paid.
+  int spend(int amount, {String reason = ''}) {
+    if (amount <= 0) return 0;
+    final paid = amount > _score ? (_score < 0 ? 0 : _score) : amount;
+    if (paid == 0) return 0;
+    _score -= paid;
+    _changed();
+    lastAward.value = PointsAward(++_serial, -paid, text: reason);
+    return paid;
+  }
+
   /// Forgets everything (Play again): entries, score and notifiers. A saved
   /// journal is removed and the data file is read again.
   Future<void> reset() async {

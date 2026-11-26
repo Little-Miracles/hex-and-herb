@@ -9,6 +9,7 @@ import 'game/journal_state.dart';
 import 'game/language_state.dart';
 import 'game/place_store.dart';
 import 'game/visit_store.dart';
+import 'screens/academy_return_screen.dart';
 import 'screens/academy_screen.dart';
 import 'screens/crossroads_screen.dart';
 import 'screens/intro_screen.dart';
@@ -24,6 +25,7 @@ import 'widgets/pause_host.dart';
 abstract class Routes {
   static const String title      = '/';
   static const String academy    = '/academy';
+  static const String academyReturn = '/academy-return';
   static const String intro      = '/intro';
   static const String crossroads = '/crossroads';
   static const String wizard     = '/wizard';
@@ -90,6 +92,7 @@ class HexAndHerbApp extends StatelessWidget {
       routes: {
         Routes.title:      (_) => const TitleScreen(),
         Routes.academy:    (_) => const AcademyScreen(),
+        Routes.academyReturn: (_) => const AcademyReturnScreen(),
         Routes.intro:      (_) => const IntroScreen(),
         Routes.crossroads: (_) => const CrossroadsScreen(),
       },

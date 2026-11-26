@@ -1,0 +1,51 @@
+{
+  "texts": {
+    "welcome": "Welcome back, apprentice. Your book belongs to the Academy library now — find its place on the shelf.",
+    "right_place": "There. It will wait for you here.",
+    "wrong_place": "Shh! Not there — look at the sign on the spine.",
+    "count": "You earned {n} stars tonight. The Academy pays in cards — choose.",
+    "take": "Take it — {n} ★",
+    "taken": "Taken ✓",
+    "print": "Print my cards",
+    "farewell": "Thank you, apprentice. The crossroads will call you again.",
+    "play_again": "Play again",
+    "recipe_label": "Vodyanoy's Morning Elixir",
+    "print_unavailable": "Printing is not available here. Open the game in a web browser to save your book."
+  },
+  "clip": { "frames": 60, "fps": 12 },
+  "ghosts": {
+    "librarian": { "x": 0.35, "y": 0.317, "side": "right", "color": "0xFF7FE9E0", "faceW": 0.07, "faceH": 0.09 },
+    "reader": { "x": 0.65, "y": 0.337, "side": "right", "color": "0xFFB9A7FF", "faceW": 0.07, "faceH": 0.09 }
+  },
+  "shelf": {
+    "places": [
+      { "x": 0.200, "y": 0.250, "w": 0.036, "h": 0.070, "bobSeconds": 6, "phase": 0.00 },
+      { "x": 0.270, "y": 0.490, "w": 0.036, "h": 0.070, "bobSeconds": 5, "phase": 0.20 },
+      { "x": 0.270, "y": 0.600, "w": 0.036, "h": 0.070, "bobSeconds": 6, "phase": 0.45 },
+      { "x": 0.270, "y": 0.700, "w": 0.036, "h": 0.070, "bobSeconds": 5, "phase": 0.70 }
+    ],
+    "plate": { "w": 0.052, "h": 0.024, "gap": 0.004 },
+    "bobAmp": 0.015,
+    "hitSlop": 0.012,
+    "leafPoints": 10,
+    "wrongPenalty": 1,
+    "book": { "x": 0.5, "y": 0.62, "height": 0.30 },
+    "returnMs": 450,
+    "settleMs": 260
+  },
+  "cards": {
+    "deck": { "x": 0.5, "y": 0.80 },
+    "cardHeight": 0.30,
+    "list": [
+      { "id": "recipe", "image": "assets/images/academy/cards/card_back.webp", "price": 100, "recipe": true },
+      { "id": "crossroads", "image": "assets/images/academy/cards/card_crossroads.webp", "price": 100 },
+      { "id": "vodyanoy", "image": "assets/images/academy/cards/card_vodyanoy.webp", "price": 100 },
+      { "id": "leshy", "image": "assets/images/academy/cards/card_leshy.webp", "price": 100 },
+      { "id": "dragon", "image": "assets/images/academy/cards/card_dragon.webp", "price": 100 },
+      { "id": "mage", "image": "assets/images/academy/cards/card_mage.webp", "price": 100 },
+      { "id": "yaga", "image": "assets/images/academy/cards/card_yaga.webp", "price": 100 }
+    ],
+    "back": "assets/images/academy/cards/card_back.webp"
+  },
+  "debugStars": 300
+}

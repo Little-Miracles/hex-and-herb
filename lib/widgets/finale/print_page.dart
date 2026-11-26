@@ -75,3 +75,49 @@ String buildPrintHtml({
     ..writeln('</html>');
   return b.toString();
 }
+
+/// One printed page of a card: its picture (a full web address, so the page
+/// needs no other file) and/or the recipe paragraphs.
+class CardPrintPage {
+  const CardPrintPage({this.imageUrl, this.paragraphs = const []});
+
+  final String? imageUrl;
+  final List<String> paragraphs;
+}
+
+/// The page with the taken cards, one printed page per card. The recipe card
+/// carries the recipe paragraphs (the same text as the book's recipe card).
+String buildCardsPrintHtml(List<CardPrintPage> pages) {
+  final b = StringBuffer()
+    ..writeln('<!DOCTYPE html>')
+    ..writeln('<html lang="en">')
+    ..writeln('<head>')
+    ..writeln('<meta charset="utf-8">')
+    ..writeln('<style>')
+    ..writeln('body{background:#ffffff;color:#1b1b1b;'
+        'font-family:Georgia,"Times New Roman",serif;line-height:1.45;margin:0;}')
+    ..writeln('.page{page-break-after:always;text-align:center;'
+        'padding:14mm 18mm;}')
+    ..writeln('.page:last-child{page-break-after:auto;}')
+    ..writeln('img{max-width:100%;max-height:240mm;}')
+    ..writeln('h1{font-size:24pt;margin:0 0 12pt;text-align:left;}')
+    ..writeln('p{font-size:12pt;margin:0 0 9pt;text-align:left;}')
+    ..writeln('</style>')
+    ..writeln('</head>')
+    ..writeln('<body>');
+  for (final page in pages) {
+    b.writeln('<div class="page">');
+    if (page.imageUrl != null) {
+      b.writeln('<img src="${escapeHtml(page.imageUrl!)}" alt="">');
+    }
+    for (var i = 0; i < page.paragraphs.length; i++) {
+      final text = escapeHtml(page.paragraphs[i]);
+      b.writeln(i == 0 ? '<h1>$text</h1>' : '<p>$text</p>');
+    }
+    b.writeln('</div>');
+  }
+  b
+    ..writeln('</body>')
+    ..writeln('</html>');
+  return b.toString();
+}

@@ -35,7 +35,7 @@ QuestDef _quest() => QuestDef.fromJson(
 
 const String _dragonLine =
     'Ahh — now THAT is a drink. Warm right down to my tail!';
-const String _leshyLine = 'Mm… my old roots feel young again.';
+const String _leshyLine = 'Mm… my old roots are humming again.';
 const String _hint =
     'Brrr… the old book says — a spoon of oil first. Turmeric loves a little fat.';
 
