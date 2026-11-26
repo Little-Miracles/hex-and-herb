@@ -60,7 +60,7 @@ class GiveLayer extends StatefulWidget {
       return Rect.fromLTWH(a.dx - w / 2, a.dy - bh, w, bh);
     }
 
-    return (spoon: box(spoonSpot, 1.6), glass: box(glassSpot, 0.75));
+    return (spoon: box(spoonSpot, 1.6), glass: box(glassSpot, ElixirGlassArt.aspect));
   }
 
   static const Key spoonKey = Key('give_spoon');
@@ -137,7 +137,7 @@ class _GiveLayerState extends State<GiveLayer> with TickerProviderStateMixin {
     final spoonH = win.height * spoonSpot.size;
     final spoonW = spoonH * 1.6;
     final glassH = win.height * glassSpot.size;
-    final glassW = glassH * 0.75;
+    final glassW = glassH * ElixirGlassArt.aspect;
     final sa = anchor(spoonSpot), ga = anchor(glassSpot);
     final tw = math.max(spoonW, 44.0), th = math.max(spoonH, 44.0);
     final gw = math.max(glassW, 44.0), gh = math.max(glassH, 44.0);

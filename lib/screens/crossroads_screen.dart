@@ -27,6 +27,7 @@ import '../game/audio_state.dart';
 import '../game/exit_relay.dart';
 import '../game/finale/brew_game.dart';
 import '../game/finale/crossroads_ticks.dart';
+import '../game/finale/finale_debug.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/finale/give_game.dart';
 import '../game/finale/lab_exit.dart';
@@ -57,6 +58,8 @@ import '../widgets/crossroads_props.dart';
 import '../widgets/dialogue_label.dart';
 import '../widgets/finale/brew_layer.dart';
 import '../widgets/finale/give_layer.dart';
+import '../widgets/finale/glass_flight.dart';
+import '../widgets/finale/owner_effects.dart';
 import '../widgets/finale/pour_layer.dart';
 import '../game/finale/pour_game.dart';
 import '../widgets/fly_to_book.dart';
@@ -270,6 +273,11 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   bool _pourTalking = false;
   Completer<void>? _pourDone;
   int _pourOk = 0;
+  // After the pepper each glass flies to its owner (26 Nov).
+  final Set<int> _pourGone = <int>{};
+  final List<_GlassFlightRequest> _flights = [];
+  final List<_OwnerEffectRequest> _ownerEffects = [];
+  int _flightId = 0;
   // The ending: the finished book closed, the stage is empty, it is dawn.
   bool _dawn = false;
   int _hintSerial = 0;
@@ -835,6 +843,12 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         case CrossroadsAction.resumeBrew:
           await _startBrew(resume: true);
         case CrossroadsAction.startGive:
+          final cfg = _brewCfg;
+          if (FinaleDebug.pourFirst && cfg != null) {
+            FinaleDebug.pourFirst = false; // debug jump: the pour first
+            await _runPour(cfg);
+            if (!_go) return;
+          }
           await _startGive();
         case CrossroadsAction.finale:
           await _dawnLine();
@@ -1042,6 +1056,41 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     ];
   }
 
+  /// The flying glasses and the effects around their owners.
+  List<Widget> _glassLayers(Size size) {
+    return [
+      for (final f in _flights)
+        GlassFlight(
+          key: ValueKey<String>('glass_flight_${f.owner}'),
+          asset: f.asset,
+          from: f.from,
+          to: f.to,
+          size: f.size,
+          endScale: f.endScale,
+          flight: _glassFlight,
+          dissolve: _glassDissolve,
+          onArrive: () {
+            if (!f.arrived.isCompleted) f.arrived.complete();
+          },
+          onDone: () {
+            if (!f.gone.isCompleted) f.gone.complete();
+            if (mounted) setState(() => _flights.remove(f));
+          },
+        ),
+      for (final e in _ownerEffects)
+        OwnerEffect(
+          key: ValueKey<String>('glass_effect_${e.owner}'),
+          kind: e.kind,
+          origin: e.origin,
+          unit: size.height * 0.1,
+          onDone: () {
+            if (!e.done.isCompleted) e.done.complete();
+            if (mounted) setState(() => _ownerEffects.remove(e));
+          },
+        ),
+    ];
+  }
+
   void _saveBrew() {
     final brew = _brew;
     if (brew == null) return;
@@ -1120,8 +1169,116 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     setState(() => _pourShown = true);
     await done.future;
     if (!_go) return;
-    setState(() => _pourShown = false);
+    await _sendGlasses(cfg);
+    if (!_go) return;
+    setState(() {
+      _pourShown = false;
+      _pourGone.clear();
+    });
   }
+
+  /// The pour game of the running pour step (tests drive it).
+  @visibleForTesting
+  PourGame? get pourGameForTest => _pour;
+
+  /// Time of one glass's flight and of its dissolve (26 Nov): slow enough to
+  /// follow with the eye, clearly slower than the book's jump to the top.
+  static const Duration _glassFlight = Duration(milliseconds: 1400);
+  static const Duration _glassDissolve = Duration(milliseconds: 400);
+
+  /// After the pepper the glasses leave one by one: the Dragon's and the
+  /// Leshy's fly to them and dissolve (smoke and embers around the Dragon,
+  /// leaves and blossoms around the Leshy, each with a line), then the Water
+  /// Spirit's flies to where he shivers; his window opens after it.
+  Future<void> _sendGlasses(BrewConfig cfg) async {
+    final game = _pour;
+    final scene = _scene;
+    if (game == null || scene == null || !_go) return;
+    final size = _stageSize ?? MediaQuery.sizeOf(context);
+    final layout = sceneLayoutFor(size.width / size.height);
+    final n = game.glasses;
+    int indexOf(String id) => PourLayer.goblets.indexOf(id);
+
+    Offset faceCentre(String who) {
+      final f = scene.faces[who];
+      if (f == null) return size.center(Offset.zero);
+      return _viewPoint(GuestGeometry.onBackdrop(size, f).center, size);
+    }
+
+    final lines = <Future<void>>[];
+    final unit = size.height * 0.1;
+
+    Future<void> send(String owner, Offset to, double endHeight,
+        {OwnerEffectKind? effect, Offset? effectAt, String? line}) async {
+      final i = indexOf(owner);
+      if (i < 0 || i >= n || !_go) return;
+      final box = PourLayer.glassBox(size, i, n);
+      final from = Offset(box.foot.dx, box.foot.dy - box.size.height / 2);
+      final arrived = Completer<void>();
+      final gone = Completer<void>();
+      setState(() {
+        _pourGone.add(i);
+        _flights.add(_GlassFlightRequest(
+          ++_flightId,
+          owner,
+          'assets/images/finale/brew/goblet_${owner}_full.webp',
+          from,
+          to,
+          box.size,
+          (endHeight / box.size.height).clamp(0.15, 1.0),
+          arrived,
+          gone,
+        ));
+      });
+      await arrived.future;
+      if (!_go) return;
+      Future<void>? effectDone;
+      if (effect != null && effectAt != null) {
+        final done = Completer<void>();
+        effectDone = done.future;
+        setState(() =>
+            _ownerEffects.add(_OwnerEffectRequest(owner, effect, effectAt, done)));
+      }
+      if (line != null) {
+        lines.add(_sayText(
+            owner == 'dragon' ? 'dragon_road' : 'keeper_road', line,
+            anchor: _faceAnchor(size, owner == 'dragon' ? 'dragon' : 'keeper')));
+      }
+      await Future.wait<void>([gone.future, if (effectDone != null) effectDone]);
+    }
+
+    final dragonFace = scene.faces['dragon'];
+    final keeperFace = scene.faces['keeper'];
+    final snout = scene.snouts['dragon'];
+    double faceH(List<double>? f) => f == null
+        ? unit
+        : GuestGeometry.onBackdrop(size, f).height * _focusScale * 1.6;
+
+    final snoutAt = snout == null
+        ? faceCentre('dragon')
+        : _viewPoint(CoverMapper(size).toScreen(snout.dx, snout.dy), size);
+    await send('dragon', faceCentre('dragon'), faceH(dragonFace),
+        effect: OwnerEffectKind.smoke,
+        effectAt: snoutAt,
+        line: cfg.text('glass_dragon'));
+    await send('leshy', faceCentre('keeper'), faceH(keeperFace),
+        effect: OwnerEffectKind.leaves,
+        effectAt: faceCentre('keeper'),
+        line: cfg.text('glass_leshy'));
+    if (!_go) return;
+    // Both owners have spoken before the third glass sets off.
+    await Future.wait<void>(lines);
+    if (!_go) return;
+    final wait = scene.item(layout, 'guest_wait');
+    if (wait != null) {
+      final r = _viewRect(GuestGeometry.waiting(size, wait), size);
+      await send('vodyanoy', r.center, r.height * 0.4);
+    }
+  }
+
+  /// [r] (a rectangle of the whole crossroads) as it is seen at the camera.
+  Rect _viewRect(Rect r, Size size) =>
+      Rect.fromPoints(_viewPoint(r.topLeft, size), _viewPoint(r.bottomRight, size));
 
   /// The Water Spirit gives his spring water: the bottle waits by the
   /// cauldron until it is turned over it.
@@ -1276,16 +1433,16 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _finale.advance(FinalePhase.given);
     await _sayText('vodyanoy', cfg.giveText('thanks'), anchor: anchor);
     if (!_go) return;
-    // The card goes first; he stays and says goodbye where he stands, then
-    // the window closes (26 Nov).
+    // The card goes first, then the window closes and he says goodbye on
+    // the crossroads itself, where he stood shivering (26 Nov).
     await _guestKey.currentState?.hideCard();
     if (!_go) return;
-    setState(() => _avoidCard = false);
-    await _guestKey.currentState?.sayGoodbye();
+    setState(() {
+      _avoidCard = false;
+      _giveShown = false;
+    });
+    await _guestKey.currentState?.sayGoodbyeOnRoad();
     if (!_go) return;
-    await _guestKey.currentState?.closeWindow();
-    if (!_go) return;
-    setState(() => _giveShown = false);
     await _dawnLine();
   }
 
@@ -1914,6 +2071,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                                 info: GuestData.instance.guest('vodyanoy'),
                                 labels: GuestData.instance.labels,
                                 onGoodbyeDrop: _playDropSound,
+                                farItem: scene.item(layout, 'mist'),
                                 stumpProps:
                                     scene.stumpProps[layout] ?? const {},
                                 startWaiting: !widget.playStory &&
@@ -1980,9 +2138,10 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                       key: const ValueKey<String>('pour_layer_slot'),
                       child: Offstage(
                         offstage: _hideOverlays,
-                        child: PourLayer(game: _pour!),
+                        child: PourLayer(game: _pour!, gone: _pourGone),
                       ),
                     ),
+                  ..._glassLayers(size),
                   if (!_dawn &&
                       _giveShown &&
                       _give != null &&
@@ -2360,6 +2519,26 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     }
     return const SizedBox.shrink();
   }
+}
+
+class _GlassFlightRequest {
+  _GlassFlightRequest(this.id, this.owner, this.asset, this.from, this.to,
+      this.size, this.endScale, this.arrived, this.gone);
+  final int id;
+  final String owner;
+  final String asset;
+  final Offset from, to;
+  final Size size;
+  final double endScale;
+  final Completer<void> arrived, gone;
+}
+
+class _OwnerEffectRequest {
+  _OwnerEffectRequest(this.owner, this.kind, this.origin, this.done);
+  final String owner;
+  final OwnerEffectKind kind;
+  final Offset origin;
+  final Completer<void> done;
 }
 
 class _FlyRequest {

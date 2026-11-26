@@ -412,3 +412,19 @@ Written from the author's playthrough videos. All texts are in `assets/data/fina
 5. AT the peak a bloom SHALL be bright enough to hide the swap to the empty crossroads; then everything fades, the disc last. 1.5 s up, 0.7 s hold, 1 s down. Code only, sizes relative to the screen height.
 ### Requirement 29: Translation retry
 1. A FAILED translation SHALL be retried after 2 s, 5 s and 10 s; a success bumps `revision`, so the waiting text swaps by itself. The cache stays in memory only.
+## Part I: The glasses go to their owners (26 November, evening)
+### Requirement 30: After the pepper each glass flies to its owner
+1. WHEN the Dragon's `pepper_ok` line is over, the three glasses SHALL leave ONE BY ONE: the Dragon's first, then the Leshy's, then the Water Spirit's. A glass SHALL NOT start before the one before it is gone.
+2. EACH flight SHALL take 1.4 s on a soft arc with `easeInOut`, then the glass SHALL shrink a little more and dissolve (0.4 s). It is clearly slower than the book's jump to the top. A tap SHALL NOT skip it; a pause stops it (controllers).
+3. THE Dragon's glass (`goblet_dragon_full.webp`) SHALL fly to his face rectangle (`faces.dragon`, the anchor of his bubbles); the Leshy's (`goblet_leshy_full.webp`) to `faces.keeper`; the Water Spirit's (`goblet_vodyanoy_full.webp`) to where the shivering Vodyanoy stands (`guest_wait`), and then his window opens as before.
+4. ON arrival the Dragon gets a short puff of warm smoke rings and a few embers rising from his snout (1.4 s). The Leshy gets a few small green leaves and tiny blossoms that swirl up around him and fall away (1.4 s). THERE SHALL BE no glow, halo or pulse: in this game a pulsing glow means "tap me".
+5. WITH the effect the Dragon says `glass_dragon` and the Leshy `glass_leshy` (in `finale_brew.json`, words of the author's task). The third glass waits until both lines are over.
+6. EVERY size and position SHALL be a fraction of the screen, of the glass or of the face rectangle.
+### Requirement 31: The same glass in Vodyanoy's window
+1. THE glass of elixir in the give step SHALL be `assets/images/finale/brew/goblet_vodyanoy_full.webp` (the one the player filled), with the aspect of the goblet pictures. While the picture is missing the old drawing in the `elixir_glass` slot stands in.
+2. THE spoon, the "oil first" rule, the tilt to him and the points SHALL stay as they were.
+### Requirement 32: His goodbye on the crossroads
+1. AFTER `thanks` the card SHALL slide away (0.4 s); then the window and the card close and he SHALL fly back to his waiting place (`closeAndWait`, 1 s), staying on the warm frame. He is not part of the background pictures, so he can be hidden there.
+2. THERE the goodbye frames SHALL play once (79 frames at 8 fps), their last frame held.
+3. THEN he SHALL walk away into the picture for 1.5 s (`easeInOut`): his feet go to the far end of the road (the `mist` item) and his size to 0.22 of the waiting size.
+4. THEN the small drop falls where he vanished (as in part H) and he fades out in its rings; then the Dragon says the dawn line.

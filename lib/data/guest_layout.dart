@@ -21,15 +21,21 @@ const double kVodyanoyFps = 8;
 final List<String> kVodyanoyTurnFrames =
     numberedFrames(kVodyanoyDir, 'vodyanoy_turn', kVodyanoyFrameCount);
 
-/// His goodbye (holds the mug, raises it, waves, turns, walks away):
-/// `vodyanoy_bye_01` ... `vodyanoy_bye_NN` in [kVodyanoyDir], the same frame
-/// size and anchor as the turn frames. Drop the frames in the folder, then
-/// set [kVodyanoyByeFrameCount] to NN. While it is 0 the still
+/// His goodbye (warms up, a mug appears, he waves, turns round):
+/// `vodyanoy_bye_01` ... `vodyanoy_bye_79` in [kVodyanoyDir], 8 fps, cut from
+/// two Kling clips (26 Nov). While the count is 0 the still
 /// [kVodyanoyHappyBack] walks away instead.
-const int kVodyanoyByeFrameCount = 0;
+const int kVodyanoyByeFrameCount = 79;
 const double kVodyanoyByeFps = 8;
 final List<String> kVodyanoyByeFrames =
     numberedFrames(kVodyanoyDir, 'vodyanoy_bye', kVodyanoyByeFrameCount);
+
+/// The goodbye frames are larger than the turn frames (631 x 941 against
+/// 562 x 640) at the same scale, so the waving hand, the steam and the tail
+/// fit. This is where the turn-frame box sits inside a goodbye frame, in
+/// fractions of the goodbye frame: left, top, width, height.
+const Rect kVodyanoyByeTurnBox =
+    Rect.fromLTWH(52.6 / 631, 174.1 / 941, 562 / 631, 640 / 941);
 
 /// Fallback goodbye: he is seen from the back with a steaming mug.
 const String kVodyanoyHappyBack = '$kVodyanoyDir/vodyanoy_happy_back.webp';
@@ -80,6 +86,17 @@ class GuestGeometry {
     final h = item.size * mapper.side;
     final w = h * kVodyanoyAspect;
     return Rect.fromLTWH(p.dx - w * item.pivotX, p.dy - h * item.pivotY, w, h);
+  }
+
+  /// His rectangle when he has walked to the far end of the road: feet on
+  /// [far], [k] times his waiting size (he gets smaller with the distance).
+  static Rect farAway(Size size, SceneItem wait, SceneItem far,
+      {double k = 0.22}) {
+    final mapper = CoverMapper(size);
+    final p = mapper.toScreen(far.x, far.y);
+    final h = wait.size * mapper.side * k;
+    final w = h * kVodyanoyAspect;
+    return Rect.fromLTWH(p.dx - w * wait.pivotX, p.dy - h * wait.pivotY, w, h);
   }
 
   /// The part of the frame rectangle [frame] his body really fills

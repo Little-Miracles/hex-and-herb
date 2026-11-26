@@ -103,8 +103,9 @@ Future<void> _openWindow(WidgetTester tester) async {
   await pumpFor(tester, 2000);
 }
 
-Future<({String speaker, String text})> _nextBubble(WidgetTester tester) async {
-  await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, 12000,
+Future<({String speaker, String text})> _nextBubble(WidgetTester tester,
+    {int maxMs = 12000}) async {
+  await pumpUntil(tester, () => bubbleEntries(tester).isNotEmpty, maxMs,
       step: 50);
   expect(bubbleEntries(tester), isNotEmpty, reason: 'a bubble was expected');
   final e = bubbleEntries(tester).first;
@@ -184,8 +185,9 @@ void main() {
     expect(w.progress.phase, FinalePhase.given);
     await _dismiss(tester);
 
-    // The window closes, then the Dragon speaks.
-    final dawn = await _nextBubble(tester);
+    // The window closes, he says goodbye on the crossroads (about 15 s with
+    // the 79 goodbye frames), then the Dragon speaks.
+    final dawn = await _nextBubble(tester, maxMs: 40000);
     expect(dawn.speaker, 'dragon_road');
     expect(dawn.text, _dawn);
     expect(_phase(tester), GuestPhase.hidden);
@@ -201,7 +203,8 @@ void main() {
   });
 
   testWidgets(
-      'the goodbye: the card goes first, then a small drop, he fades, then the Dragon',
+      'the goodbye on the crossroads: the card goes, the window closes, he '
+      'says goodbye at his waiting place, walks away, a small drop, the Dragon',
       (tester) async {
     final w = await _pump(tester);
     await _openWindow(tester);
@@ -217,30 +220,43 @@ void main() {
     Finder card() => find.byKey(GuestStage.cardKey);
     Finder bye() => find.byKey(GuestStage.goodbyeKey);
     Finder drop() => find.byKey(GuestStage.goodbyeDropKey);
+    Finder waiting() => find.byKey(GuestStage.waitingKey);
 
-    // The card leaves first (0.4 s); he is still there, no goodbye yet.
+    // The card leaves first; the window closes and he goes back to where he
+    // stood shivering. No goodbye and no drop yet.
     await pumpUntil(tester, () => card().evaluate().isEmpty, 3000, step: 20);
     expect(card(), findsNothing);
-    expect(_phase(tester), GuestPhase.window);
     expect(drop(), findsNothing);
     expect(bubbleEntries(tester), isEmpty, reason: 'the Dragon waits');
+    expect(_spoon, findsNothing);
+    expect(_glass, findsNothing);
 
-    // He says goodbye where he stands (the fallback walk), no drop yet.
-    await pumpUntil(tester, () => bye().evaluate().isNotEmpty, 3000, step: 20);
+    // He says goodbye at his waiting place with the goodbye frames.
+    await pumpUntil(tester, () => bye().evaluate().isNotEmpty, 9000, step: 20);
+    expect(_phase(tester), GuestPhase.waiting);
     expect(bye(), findsOneWidget);
+    expect(waiting(), findsOneWidget);
     expect(drop(), findsNothing);
-    expect(card(), findsNothing);
+    final standing = tester.getRect(bye());
 
-    // The small drop falls at his feet; he is still there at first.
+    // The frames play (about 10 s), then he walks away: smaller, and further
+    // up the road.
+    await pumpUntil(tester,
+        () => tester.getRect(bye()).height < standing.height * 0.8, 20000,
+        step: 50);
+    final walked = tester.getRect(bye());
+    expect(walked.height, lessThan(standing.height * 0.8));
+    expect(walked.bottom, lessThan(standing.bottom),
+        reason: 'into the picture');
+
+    // The small drop falls where he vanished; he is still there at first.
     await pumpUntil(tester, () => drop().evaluate().isNotEmpty, 4000, step: 20);
     expect(drop(), findsOneWidget);
-    expect(bye(), findsOneWidget);
-    // The drop is local: it paints the stage, not a darkened screen.
     expect(find.byType(DropRipples), findsNothing);
     expect(bubbleEntries(tester), isEmpty);
 
-    // He is gone (window closed), then the Dragon's dawn line.
-    final dawn = await _nextBubble(tester);
+    // He is gone, then the Dragon's dawn line.
+    final dawn = await _nextBubble(tester, maxMs: 10000);
     expect(dawn.speaker, 'dragon_road');
     expect(dawn.text, _dawn);
     expect(bye(), findsNothing);

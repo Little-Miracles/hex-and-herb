@@ -18,18 +18,33 @@ class SpoonArt extends StatelessWidget {
       );
 }
 
-/// The glass of elixir, in the `elixir_glass` picture slot (aspect 0.75).
+/// The glass of elixir in Vodyanoy's window (26 Nov): the same goblet the
+/// player filled at the pour. While the picture is missing, the old drawing
+/// in the `elixir_glass` slot stands in. Its box is [aspect] wide to high.
 class ElixirGlassArt extends StatelessWidget {
   const ElixirGlassArt({super.key, required this.width, required this.height});
 
   final double width, height;
 
+  /// Width / height of the goblet pictures.
+  static const double aspect = 294 / 640;
+
+  static const String asset = 'assets/images/finale/brew/goblet_vodyanoy_full.webp';
+  static const Key pictureKey = Key('give_glass_picture');
+
   @override
-  Widget build(BuildContext context) => SlotArt(
-        slot: 'elixir_glass',
+  Widget build(BuildContext context) => Image.asset(
+        asset,
+        key: pictureKey,
         width: width,
         height: height,
-        fallback: const CustomPaint(painter: ElixirGlassPainter()),
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => SlotArt(
+          slot: 'elixir_glass',
+          width: width,
+          height: height,
+          fallback: const CustomPaint(painter: ElixirGlassPainter()),
+        ),
       );
 }
 

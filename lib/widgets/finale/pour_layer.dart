@@ -13,13 +13,23 @@ import '../../game/finale/pour_game.dart';
 /// author's pictures (Canva, 25 Nov); everything is sized from the screen
 /// (rubber). The rules live in [PourGame]; lines are the screen's.
 class PourLayer extends StatefulWidget {
-  const PourLayer({super.key, required this.game});
+  const PourLayer({super.key, required this.game, this.gone = const <int>{}});
 
   final PourGame game;
+
+  /// Glasses that already flew to their owners (26 Nov): not drawn here.
+  final Set<int> gone;
 
   static const Key holdKey = Key('pour_hold');
   static const Key pepperKey = Key('pour_pepper');
   static Key glassKey(int i) => Key('pour_glass_$i');
+
+  /// The glasses, left to right (the owners of the three goblets).
+  static const List<String> goblets = _PourLayerState.goblets;
+
+  /// Where glass [i] of [n] stands on a screen of [s]: bottom centre and size.
+  static ({Offset foot, Size size}) glassBox(Size s, int i, int n) =>
+      _PourLayerState.glassBox(s, i, n);
 
   @override
   State<PourLayer> createState() => _PourLayerState();
@@ -133,7 +143,8 @@ class _PourLayerState extends State<PourLayer> with TickerProviderStateMixin {
               child: const SizedBox.expand(),
             ),
           ),
-        for (var i = 0; i < n; i++) _goblet(boxes[i], i),
+        for (var i = 0; i < n; i++)
+          if (!widget.gone.contains(i)) _goblet(boxes[i], i),
         // The golden lines and the stream.
         Positioned.fill(
           child: IgnorePointer(

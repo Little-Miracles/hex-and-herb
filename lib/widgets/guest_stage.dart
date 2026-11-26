@@ -32,7 +32,12 @@ class GuestStage extends StatefulWidget {
     this.stumpProps = const {},
     this.startWaiting = false,
     this.onGoodbyeDrop,
+    this.farItem,
   });
+
+  /// The far end of the road (the mist spot): he walks away towards it,
+  /// getting smaller, when he says goodbye at his waiting place.
+  final SceneItem? farItem;
 
   /// Called when the small goodbye drop falls (the parent plays its sound).
   final VoidCallback? onGoodbyeDrop;
@@ -77,6 +82,7 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
   late final AnimationController _flicker; // candle flame and pumpkin glow
   late final AnimationController _bye; // the goodbye: frames or the walk away
   late final AnimationController _drop; // the small drop and rings, 1.4 s
+  late final AnimationController _walk; // walking away into the picture, 1.5 s
 
   GuestPhase _phase = GuestPhase.hidden;
   bool _turning = false;
@@ -85,6 +91,7 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
   bool _cardLeaving = false; // the card slides down and fades
   bool _byeOn = false; // the goodbye picture replaces the warm frame
   bool _dropOn = false; // the small drop layer shows
+  bool _walkOn = false; // he walks away from his waiting place
   bool _warm = false; // the warm frame is held (the elixir was given)
   bool _precached = false;
   Future<void> _preload = Future<void>.value();
@@ -113,6 +120,7 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
         vsync: this, duration: ms(450), reverseDuration: ms(400));
     _bye = AnimationController(vsync: this, duration: ms(1500));
     _drop = AnimationController(vsync: this, duration: ms(1400));
+    _walk = AnimationController(vsync: this, duration: ms(1500));
     _flicker = AnimationController(vsync: this, duration: ms(1600));
     if (widget.startWaiting) {
       _phase = GuestPhase.waiting;
@@ -143,7 +151,8 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
       _card,
       _flicker,
       _bye,
-      _drop
+      _drop,
+      _walk
     ]) {
       c.dispose();
     }
@@ -282,9 +291,13 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
   /// held), or while there are none the warm frame cross-fades into the
   /// still seen from the back, which walks away. Then a small drop falls at
   /// his feet and he fades out while its rings grow. Completes when he is
-  /// gone; the window stays open.
-  Future<void> sayGoodbye() async {
-    if (!mounted || _phase != GuestPhase.window) return;
+  /// gone; the window stays open. With [walkAway] he first walks into the
+  /// picture (smaller, towards [GuestStage.farItem]).
+  Future<void> sayGoodbye({bool walkAway = false}) async {
+    if (!mounted ||
+        (_phase != GuestPhase.window && _phase != GuestPhase.waiting)) {
+      return;
+    }
     _shiver.stop();
     if (kVodyanoyByeFrames.isNotEmpty) {
       await preloadFrames(context, kVodyanoyByeFrames)
@@ -302,15 +315,48 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
     }
     _bye.value = 0;
     _drop.value = 0;
+    _walk.value = 0;
     setState(() {
       _warm = true;
       _byeOn = true;
     });
     await _run(_bye);
     if (!mounted) return;
+    if (walkAway && widget.farItem != null) {
+      setState(() => _walkOn = true);
+      await _run(_walk);
+      if (!mounted) return;
+    }
     setState(() => _dropOn = true);
     widget.onGoodbyeDrop?.call();
     await _run(_drop);
+  }
+
+  /// His goodbye on the crossroads itself (26 Nov): the window and the card
+  /// close, he flies back to his waiting place, says goodbye there with the
+  /// goodbye frames, walks away into the picture and vanishes in the small
+  /// drop. Completes when he is gone.
+  Future<void> sayGoodbyeOnRoad() async {
+    if (!mounted || _phase != GuestPhase.window) return;
+    setState(() => _warm = true); // he stays warm on the way
+    // The frames load while he flies.
+    if (kVodyanoyByeFrames.isNotEmpty) {
+      preloadFrames(context, kVodyanoyByeFrames).ignore();
+    }
+    await closeAndWait();
+    if (!mounted) return;
+    await sayGoodbye(walkAway: true);
+    if (!mounted) return;
+    _flicker.stop();
+    setState(() {
+      _phase = GuestPhase.hidden;
+      _cardShown = false;
+      _cardLeaving = false;
+      _forGive = false;
+      _byeOn = false;
+      _dropOn = false;
+      _walkOn = false;
+    });
   }
 
   /// Fades the window, the guest and the card out. He does not fly away.
@@ -362,7 +408,8 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
             _card,
             _flicker,
             _bye,
-            _drop
+            _drop,
+            _walk
           ]),
           builder: (context, _) => _content(size, win, inWin, wait),
         );
@@ -412,7 +459,11 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
     final Rect rect;
     double opacity = 1;
     if (waiting) {
-      rect = wait;
+      final far = widget.farItem;
+      rect = _walkOn && far != null
+          ? Rect.lerp(wait, GuestGeometry.farAway(size, widget.waitItem, far),
+              Curves.easeInOut.transform(_walk.value))!
+          : wait;
     } else if (flying) {
       final t = Curves.easeInOut.transform(_fly.value);
       final lerp = Rect.lerp(inWin, wait, t)!;
@@ -447,6 +498,13 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
     if (_byeOn && kVodyanoyByeFrames.isNotEmpty) {
       final n = kVodyanoyByeFrames.length;
       final i = (_bye.value * n).floor().clamp(0, n - 1);
+      // The goodbye frame is larger than the turn box: grow the rect so his
+      // body keeps the size and place of the warm frame.
+      const box = kVodyanoyByeTurnBox;
+      final w = rect.width / box.width;
+      final h = rect.height / box.height;
+      figureRect = Rect.fromLTWH(
+          rect.left - box.left * w, rect.top - box.top * h, w, h);
       goodbye = Image.asset(
         kVodyanoyByeFrames[i],
         fit: BoxFit.contain,
@@ -527,7 +585,7 @@ class GuestStageState extends State<GuestStage> with TickerProviderStateMixin {
     }
 
     // His goodbye drop: small, at his feet, rings up to about his width.
-    if (_dropOn && _phase == GuestPhase.window) {
+    if (_dropOn) {
       final feet = Offset(figureRect.center.dx, figureRect.bottom);
       children.add(Positioned.fill(
         child: CustomPaint(

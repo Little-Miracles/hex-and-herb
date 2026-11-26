@@ -80,6 +80,10 @@ class FinaleDebug {
     _openTasks();
   }
 
+  /// Debug jump only (26 Nov): the next crossroads visit pours the three
+  /// glasses before Vodyanoy's give step. Read once, then cleared.
+  static bool pourFirst = false;
+
   /// The crossroads with the elixir and the oil spoon in the satchel.
   Future<void> prepareGive() async {
     await _load();

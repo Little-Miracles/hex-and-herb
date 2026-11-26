@@ -191,3 +191,10 @@
 - [x] 33. The sunrise (`sunrise_effect.dart`, `_farewell`): disc, turning rays, warm sky, bloom at the peak; 1.5 s up, 0.7 s hold, 1 s down; key `farewell_sunrise`
 - [x] 34. Tests: goodbye order and sunrise layer in `give_step_test.dart`; `sunrise_effect_test.dart`
 - [x] 35. Spec part H and the build log of 26 Nov
+## Part I: The glasses go to their owners (26 November, evening)
+- [x] 36. `GlassFlight` and `OwnerEffect` (`glass_flight.dart`, `owner_effects.dart`): arc, dissolve, smoke and embers, leaves and blossoms, no glow
+- [x] 37. `_sendGlasses` after the pepper: Dragon, Leshy, then Water Spirit; lines `glass_dragon`, `glass_leshy`; `PourLayer.gone`
+- [x] 38. The goblet picture in Vodyanoy's window (`ElixirGlassArt`), the tap box follows its aspect
+- [x] 39. His goodbye on the crossroads (`sayGoodbyeOnRoad`, walk to the `mist` item, `farAway`); the give layer closes first
+- [x] 40. Tests: `glasses_fly_test.dart`, goodbye in `give_step_test.dart`
+- [x] 41. Spec part I and the build log of 26 Nov (evening)

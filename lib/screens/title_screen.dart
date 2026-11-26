@@ -258,6 +258,12 @@ class _TitleScreenState extends State<TitleScreen> {
   Future<void> _debugJumpToGive() =>
       _debugFinaleJump((d) => d.prepareGive(), _openCrossroads);
 
+  /// Debug builds only (26 Nov): the three glasses, then Vodyanoy's goodbye.
+  Future<void> _debugJumpToPour() => _debugFinaleJump((d) async {
+        await d.prepareGive();
+        FinaleDebug.pourFirst = true;
+      }, _openCrossroads);
+
   /// Debug builds only: the finished book over the dawn crossroads.
   Future<void> _debugJumpToFinalBook() => _debugFinaleJump(
         (d) => d.prepareFinal(),
@@ -394,6 +400,13 @@ class _TitleScreenState extends State<TitleScreen> {
                     icon: const Icon(Icons.local_fire_department,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToBrew,
+                  ),
+                  IconButton(
+                    key: const ValueKey('debug_jump_pour'),
+                    tooltip: 'Pour the three glasses, then Vodyanoy',
+                    icon: const Icon(Icons.wine_bar,
+                        color: HexColors.silverDark),
+                    onPressed: _debugJumpToPour,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_give'),
