@@ -397,3 +397,18 @@ Written from the author's playthrough videos. All texts are in `assets/data/fina
 1. `WarmthGame` SHALL be tested without UI (pattern, dot or dash by `long_ms`, wrong beat, rounds, one payment, random presses against a plain model).
 2. `PourGame` SHALL be tested without UI (fill at the line, short, spill, jumping line, three glasses, three shakes, sneeze).
 3. THE screen tests SHALL cover the arrival order and one voice at a time, the water bottle, the rhythm through the screen, the bench (pot, ring, stirs, pouch, crystal refused, points), the `Task: ` goal lines and the idle repeat.
+## Part H: Vodyanoy's goodbye, a real sunrise, translation retry (26 November)
+### Requirement 27: Vodyanoy says goodbye and leaves in a small drop
+1. AFTER `thanks` the guest card SHALL slide down and fade (0.4 s) first; Vodyanoy SHALL stay.
+2. HE SHALL then say goodbye where he stands. WHEN `kVodyanoyByeFrames` is not empty it SHALL play once and hold its last frame (`kVodyanoyByeFps`). WHILE it is empty the warm frame SHALL cross-fade (0.3 s) into `vodyanoy_happy_back.webp`, which moves a little up and back and shrinks to 85 % over 1.2 s.
+3. A SMALL drop SHALL fall at his feet (the drop and rings of `DropRipples`, no darkness, rings up to about 1.2 times his figure width) with `drop_ripple.mp3` (only when the sound is on). WHILE the rings grow he SHALL fade out completely (0.6 s).
+4. THEN the window closes and the Dragon says the dawn line, as before. Total about 3 to 4 s with the fallback. A tap SHALL NOT skip it; a pause stops it (tickers).
+5. EVERY size and position SHALL be a fraction of the screen or of his figure.
+### Requirement 28: The sunrise instead of the yellow flash
+1. THE order of the farewell SHALL stay: `farewell_4` with the keepers waving, `string_snap.mp3`, the light, the empty crossroads under it, the light fades, the palms.
+2. THE light SHALL be a sun disc (white-gold core, soft halo) rising from just under the moon (`Alignment(0, -0.55)` mapped with the cover transform of the backdrop), growing a little.
+3. THIN soft rays SHALL turn slowly around it, fading in after the disc.
+4. THE sky SHALL warm from the sun outward (gold near it, pink-peach far out); the lower part gets only a light warm tint.
+5. AT the peak a bloom SHALL be bright enough to hide the swap to the empty crossroads; then everything fades, the disc last. 1.5 s up, 0.7 s hold, 1 s down. Code only, sizes relative to the screen height.
+### Requirement 29: Translation retry
+1. A FAILED translation SHALL be retried after 2 s, 5 s and 10 s; a success bumps `revision`, so the waiting text swaps by itself. The cache stays in memory only.

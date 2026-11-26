@@ -21,6 +21,22 @@ const double kVodyanoyFps = 8;
 final List<String> kVodyanoyTurnFrames =
     numberedFrames(kVodyanoyDir, 'vodyanoy_turn', kVodyanoyFrameCount);
 
+/// His goodbye (holds the mug, raises it, waves, turns, walks away):
+/// `vodyanoy_bye_01` ... `vodyanoy_bye_NN` in [kVodyanoyDir], the same frame
+/// size and anchor as the turn frames. Drop the frames in the folder, then
+/// set [kVodyanoyByeFrameCount] to NN. While it is 0 the still
+/// [kVodyanoyHappyBack] walks away instead.
+const int kVodyanoyByeFrameCount = 0;
+const double kVodyanoyByeFps = 8;
+final List<String> kVodyanoyByeFrames =
+    numberedFrames(kVodyanoyDir, 'vodyanoy_bye', kVodyanoyByeFrameCount);
+
+/// Fallback goodbye: he is seen from the back with a steaming mug.
+const String kVodyanoyHappyBack = '$kVodyanoyDir/vodyanoy_happy_back.webp';
+
+/// Width / height of [kVodyanoyHappyBack] (494 x 900).
+const double kVodyanoyHappyBackAspect = 494 / 900;
+
 /// Frames 33 to 40 (indices 32..39) are the shiver he waits in.
 const int kShiverFirst = 32;
 const int kShiverLast = 39;

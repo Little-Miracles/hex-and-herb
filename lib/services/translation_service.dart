@@ -68,12 +68,32 @@ class TranslationService {
 
   // -- internal -------------------------------------------------------------
 
+  /// Pauses before each retry of a failed fetch. Without them a single
+  /// network hiccup left the line in English until some other translation
+  /// happened to arrive and rebuild the screen.
+  static const List<Duration> _retryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+  ];
+
   void _scheduleFetch(String source, String langCode) {
     final key = '$langCode\u0000$source';
     if (_inFlight.contains(key)) return; // de-dupe
     _inFlight.add(key);
-    _fetchAndStore(source, langCode)
+    _fetchWithRetry(source, langCode)
         .whenComplete(() => _inFlight.remove(key));
+  }
+
+  /// One attempt, then up to three retries after a failure. A success bumps
+  /// [revision], so the waiting text swaps to the translation by itself.
+  Future<void> _fetchWithRetry(String source, String langCode) async {
+    if (await _fetchAndStore(source, langCode) != null) return;
+    for (final delay in _retryDelays) {
+      await Future<void>.delayed(delay);
+      if (_cache[langCode]?[source] != null) return; // arrived meanwhile
+      if (await _fetchAndStore(source, langCode) != null) return;
+    }
   }
 
   /// Translates [source], fetching every paragraph **in parallel** so a

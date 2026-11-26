@@ -15,6 +15,7 @@ import 'package:hex_and_herb/game/journal_state.dart';
 import 'package:hex_and_herb/screens/crossroads_screen.dart';
 import 'package:hex_and_herb/widgets/finale/give_layer.dart';
 import 'package:hex_and_herb/widgets/guest_stage.dart';
+import 'package:hex_and_herb/widgets/intro_effects.dart' show DropRipples;
 
 import '../helpers/wizard_rig.dart';
 
@@ -196,6 +197,87 @@ void main() {
     expect(w.progress.phase, FinalePhase.finale);
     expect(w.finaleCalls, 1);
     expect(w.journal.score, 30, reason: 'paid once');
+    await leaveWizard(tester);
+  });
+
+  testWidgets(
+      'the goodbye: the card goes first, then a small drop, he fades, then the Dragon',
+      (tester) async {
+    final w = await _pump(tester);
+    await _openWindow(tester);
+    await tester.tap(_spoon);
+    await pumpFor(tester, 700);
+    await tester.tap(_glass);
+    await pumpUntil(tester, () => w.journal.score == 30, 6000, step: 50);
+    final thanks = await _nextBubble(tester);
+    expect(thanks.text, _thanks);
+    expect(find.byKey(GuestStage.cardKey), findsOneWidget);
+    await _dismiss(tester);
+
+    Finder card() => find.byKey(GuestStage.cardKey);
+    Finder bye() => find.byKey(GuestStage.goodbyeKey);
+    Finder drop() => find.byKey(GuestStage.goodbyeDropKey);
+
+    // The card leaves first (0.4 s); he is still there, no goodbye yet.
+    await pumpUntil(tester, () => card().evaluate().isEmpty, 3000, step: 20);
+    expect(card(), findsNothing);
+    expect(_phase(tester), GuestPhase.window);
+    expect(drop(), findsNothing);
+    expect(bubbleEntries(tester), isEmpty, reason: 'the Dragon waits');
+
+    // He says goodbye where he stands (the fallback walk), no drop yet.
+    await pumpUntil(tester, () => bye().evaluate().isNotEmpty, 3000, step: 20);
+    expect(bye(), findsOneWidget);
+    expect(drop(), findsNothing);
+    expect(card(), findsNothing);
+
+    // The small drop falls at his feet; he is still there at first.
+    await pumpUntil(tester, () => drop().evaluate().isNotEmpty, 4000, step: 20);
+    expect(drop(), findsOneWidget);
+    expect(bye(), findsOneWidget);
+    // The drop is local: it paints the stage, not a darkened screen.
+    expect(find.byType(DropRipples), findsNothing);
+    expect(bubbleEntries(tester), isEmpty);
+
+    // He is gone (window closed), then the Dragon's dawn line.
+    final dawn = await _nextBubble(tester);
+    expect(dawn.speaker, 'dragon_road');
+    expect(dawn.text, _dawn);
+    expect(bye(), findsNothing);
+    expect(drop(), findsNothing);
+    expect(_phase(tester), GuestPhase.hidden);
+    await _dismiss(tester);
+    await pumpFor(tester, 800);
+    await leaveWizard(tester);
+  });
+
+  testWidgets('the sunrise shows during the farewell and is gone at the palms',
+      (tester) async {
+    // The dawn line loads the finale config; the book's close starts the
+    // farewell (here called directly).
+    final w = await _pump(tester, phase: FinalePhase.given, carried: const []);
+    await _nextBubble(tester);
+    await _dismiss(tester);
+    await pumpUntil(tester, () => w.finaleCalls == 1, 3000, step: 50);
+    final state = tester.state(find.byType(CrossroadsScreen)) as dynamic;
+    Finder sunrise() => find.byKey(const ValueKey<String>('farewell_sunrise'));
+    Finder empty() => find.byKey(const ValueKey<String>('farewell_empty'));
+    // ignore: unawaited_futures
+    state.farewellForTest();
+    expect(sunrise(), findsNothing);
+    // The keepers talk; tap through until the sun starts to rise.
+    await tapThroughUntil(tester, () => sunrise().evaluate().isNotEmpty,
+        maxSteps: 400);
+    expect(sunrise(), findsOneWidget);
+    expect(empty(), findsNothing, reason: 'the swap waits for the peak');
+    // At the peak (1.5 s) the empty crossroads is under the light.
+    await pumpFor(tester, 1700, step: 50);
+    expect(empty(), findsOneWidget);
+    expect(sunrise(), findsOneWidget);
+    // Hold 0.7 s and fade 1 s: the layer is gone after 3.2 s in all.
+    await pumpFor(tester, 1900, step: 50);
+    expect(sunrise(), findsNothing);
+    expect(empty(), findsOneWidget);
     await leaveWizard(tester);
   });
 

@@ -74,6 +74,7 @@ import '../widgets/recipe_page.dart';
 import '../widgets/sign_shake.dart';
 import '../widgets/smoke_ring.dart';
 import '../widgets/story_bubble.dart';
+import '../widgets/sunrise_effect.dart';
 import '../widgets/swaying_signpost.dart';
 import '../widgets/top_bar.dart';
 import 'wizard_road_screen.dart' show WizardRoadArgs;
@@ -243,7 +244,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   // and two crystals, a drop falls and the Academy opens.
   bool _waving = false; // the keepers stand up and wave (the party clip)
   bool _emptied = false; // the empty crossroads stays
-  late final AnimationController _flash; // the sun flash, 0 = none, 1 = full
+  late final AnimationController _flash; // the sunrise, 0..1 over 3.2 s
+  bool _sunriseOn = false; // the sunrise layer shows
   late final AnimationController _ripple;
   static const String _academyBackdrop =
       'assets/images/academy/scroll_open_bg.webp';
@@ -317,7 +319,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         vsync: this, duration: const Duration(milliseconds: 700));
     _ripple = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 3000));
-    _flash = AnimationController(vsync: this);
+    _flash = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: Sunrise.totalMs));
     _satchel.addListener(_rebuild);
     _loadPlay();
     if (widget.startUnlocked) _paths.unlock();
@@ -1273,13 +1276,26 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     _finale.advance(FinalePhase.given);
     await _sayText('vodyanoy', cfg.giveText('thanks'), anchor: anchor);
     if (!_go) return;
+    // The card goes first; he stays and says goodbye where he stands, then
+    // the window closes (26 Nov).
+    await _guestKey.currentState?.hideCard();
+    if (!_go) return;
+    setState(() => _avoidCard = false);
+    await _guestKey.currentState?.sayGoodbye();
+    if (!_go) return;
     await _guestKey.currentState?.closeWindow();
     if (!_go) return;
-    setState(() {
-      _giveShown = false;
-      _avoidCard = false;
-    });
+    setState(() => _giveShown = false);
     await _dawnLine();
+  }
+
+  void _playDropSound() {
+    final audio = _audio;
+    if (audio != null && audio.isSoundOn) {
+      AudioService.instance
+          .playEffect('assets/audio/drop_ripple.mp3', audio)
+          .ignore();
+    }
   }
 
   /// The Dragon's dawn line; then the finale hook (the book opens from it).
@@ -1314,6 +1330,10 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   /// (the wake clip backwards); the palms hold the yarn ball, the clear
   /// crystal and the moonstone; the apprentice says it is time; a drop falls
   /// and the Academy opens.
+  /// Starts the farewell without the book (tests).
+  @visibleForTesting
+  Future<void> farewellForTest() => _farewell();
+
   Future<void> _farewell() async {
     final cfg = _brewCfg;
     if (!mounted || _dawn || cfg == null) return;
@@ -1349,28 +1369,38 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           .playEffect('assets/audio/string_snap.mp3', snapAudio)
           .ignore();
     }
+    // The sun rises (1.5 s); at its peak the bloom hides the swap to the empty
+    // crossroads; it holds (0.7 s) and fades (1 s), the disc last. Tickers
+    // stop with the pause, so it does too.
+    setState(() => _sunriseOn = true);
     try {
+      _flash.value = 0;
       await _flash
-          .animateTo(1, duration: const Duration(milliseconds: 450))
+          .animateTo(Sunrise.peak,
+              duration: const Duration(milliseconds: Sunrise.upMs),
+              curve: Curves.linear)
+          .orCancel;
+      if (!_go) return;
+      setState(() {
+        _waving = false;
+        _emptied = true;
+      });
+      await _flash
+          .animateTo(Sunrise.holdEnd,
+              duration: const Duration(milliseconds: Sunrise.holdMs),
+              curve: Curves.linear)
+          .orCancel;
+      if (!_go) return;
+      await _flash
+          .animateTo(1,
+              duration: const Duration(milliseconds: Sunrise.downMs),
+              curve: Curves.linear)
           .orCancel;
     } on TickerCanceled {
       return;
     }
     if (!_go) return;
-    setState(() {
-      _waving = false;
-      _emptied = true;
-    });
-    await _wait(700);
-    if (!_go) return;
-    try {
-      await _flash
-          .animateTo(0, duration: const Duration(milliseconds: 1000))
-          .orCancel;
-    } on TickerCanceled {
-      return;
-    }
-    if (!_go) return;
+    setState(() => _sunriseOn = false);
     setState(() {
       _held = const ['yarn_ball', 'rock_crystal', 'moonstone'];
       _heldGlow = const <String>{};
@@ -1425,30 +1455,17 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
             key: const ValueKey<String>('farewell_empty'),
             child: IgnorePointer(child: CoverImage(path: kWakeFrames.first)),
           ),
-        if (_flash.value > 0 || _flash.isAnimating)
+        if (_sunriseOn)
           Positioned.fill(
-            key: const ValueKey<String>('farewell_flash'),
+            key: const ValueKey<String>('farewell_sunrise'),
             child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _flash,
-                builder: (_, __) => Opacity(
-                  opacity: _flash.value.clamp(0.0, 1.0),
-                  // The sun rises where the moon was: white at the heart,
-                  // warm gold to the edges.
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment(0, -0.55),
-                        radius: 1.4,
-                        colors: [
-                          Color(0xFFFFFFF6),
-                          Color(0xFFFFEDB0),
-                          Color(0xFFFFC560),
-                        ],
-                        stops: [0.0, 0.35, 1.0],
-                      ),
-                    ),
-                  ),
+              child: LayoutBuilder(
+                // The sun rises where the moon is in the picture (the same
+                // cover mapping as the backdrop).
+                builder: (_, c) => SunriseLayer(
+                  t: _flash,
+                  sun: CoverMapper(Size(c.maxWidth, c.maxHeight))
+                      .toScreen(0.5, (-0.55 + 1) / 2),
                 ),
               ),
             ),
@@ -1896,6 +1913,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                                 waitItem: scene.item(layout, 'guest_wait')!,
                                 info: GuestData.instance.guest('vodyanoy'),
                                 labels: GuestData.instance.labels,
+                                onGoodbyeDrop: _playDropSound,
                                 stumpProps:
                                     scene.stumpProps[layout] ?? const {},
                                 startWaiting: !widget.playStory &&

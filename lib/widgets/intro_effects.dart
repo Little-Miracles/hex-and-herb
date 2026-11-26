@@ -44,7 +44,8 @@ class GhostFlight extends StatelessWidget {
       final a = -math.pi / 2 + k * math.pi * 2;
       const r = 0.07;
       return (
-        Offset(loopC.dx + math.cos(a) * r * 0.6, loopC.dy + 0.07 + math.sin(a) * r),
+        Offset(loopC.dx + math.cos(a) * r * 0.6,
+            loopC.dy + 0.07 + math.sin(a) * r),
         bigH * 0.9,
       );
     }
@@ -118,12 +119,12 @@ class DropRipples extends StatelessWidget {
   final Offset centre;
 
   static const int rings = 4;
-  static const double _dropEnd = 0.18;
+  static const double dropEnd = 0.18;
 
   /// Ring [k] starts after the drop lands and grows to [k+1]/rings of the
   /// full radius; the last ring covers the whole screen.
   static double ringProgress(int k, double t) {
-    final start = _dropEnd + k * 0.17;
+    final start = dropEnd + k * 0.17;
     return Curves.easeOut.transform(((t - start) / 0.38).clamp(0.0, 1.0));
   }
 
@@ -139,16 +140,18 @@ class DropRipples extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
-      final centre = Offset(this.centre.dx * size.width, this.centre.dy * size.height);
-      final maxR = math.sqrt(size.width * size.width + size.height * size.height);
+      final centre =
+          Offset(this.centre.dx * size.width, this.centre.dy * size.height);
+      final maxR =
+          math.sqrt(size.width * size.width + size.height * size.height);
       final r = revealFraction(t) * maxR;
       return Stack(fit: StackFit.expand, children: [
         const ColoredBox(color: Colors.black),
-        if (r > 0)
-          ClipPath(clipper: _CircleClipper(centre, r), child: child),
+        if (r > 0) ClipPath(clipper: _CircleClipper(centre, r), child: child),
         IgnorePointer(
           child: CustomPaint(
-            painter: _RipplePainter(t: t, centre: centre, maxR: maxR, height: size.height),
+            painter: RipplePainter(
+                t: t, centre: centre, maxR: maxR, height: size.height),
           ),
         ),
       ]);
@@ -170,34 +173,39 @@ class _CircleClipper extends CustomClipper<Path> {
       old.centre != centre || old.radius != radius;
 }
 
-class _RipplePainter extends CustomPainter {
-  const _RipplePainter({
+/// The falling drop and the spreading rings of [DropRipples]. [scale]
+/// shrinks the drop and the line widths with a small local drop (1.0 is the
+/// full-screen look).
+class RipplePainter extends CustomPainter {
+  const RipplePainter({
     required this.t,
     required this.centre,
     required this.maxR,
     required this.height,
+    this.scale = 1.0,
   });
 
   final double t;
   final Offset centre;
   final double maxR;
   final double height;
+  final double scale;
 
   @override
   void paint(Canvas canvas, Size size) {
     // The drop falls from above to the centre.
-    if (t < DropRipples._dropEnd) {
-      final k = Curves.easeIn.transform(t / DropRipples._dropEnd);
+    if (t < DropRipples.dropEnd) {
+      final k = Curves.easeIn.transform(t / DropRipples.dropEnd);
       final pos = Offset(centre.dx, centre.dy - height * 0.35 * (1 - k));
       canvas.drawCircle(
         pos,
-        14,
+        14 * scale,
         Paint()
           ..color = HexColors.ghostGlow.withOpacity(0.6)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * scale),
       );
       canvas.drawOval(
-        Rect.fromCenter(center: pos, width: 9, height: 14),
+        Rect.fromCenter(center: pos, width: 9 * scale, height: 14 * scale),
         Paint()..color = Colors.white,
       );
     }
@@ -215,22 +223,25 @@ class _RipplePainter extends CustomPainter {
         oval,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 10
+          ..strokeWidth = 10 * scale
           ..color = HexColors.ghostGlow.withOpacity(alpha * 0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 8 * scale),
       );
       canvas.drawOval(
         oval,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
+          ..strokeWidth = 2.5 * scale
           ..color = Colors.white.withOpacity(alpha),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_RipplePainter old) => old.t != t || old.centre != centre;
+  bool shouldRepaint(RipplePainter oldDelegate) =>
+      oldDelegate.t != t ||
+      oldDelegate.centre != centre ||
+      oldDelegate.scale != scale;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -262,7 +273,8 @@ class VeilFold extends StatelessWidget {
       final sw = w / strips;
       final wave = math.sin(t * math.pi); // 0 → 1 → 0
       // The crossfade happens in the middle of the fold.
-      final mix = Curves.easeInOut.transform(((t - 0.35) / 0.35).clamp(0.0, 1.0));
+      final mix =
+          Curves.easeInOut.transform(((t - 0.35) / 0.35).clamp(0.0, 1.0));
 
       Widget strip(String path, int i) => ClipRect(
             child: OverflowBox(
@@ -302,7 +314,9 @@ class VeilFold extends StatelessWidget {
                 IgnorePointer(
                   child: ColoredBox(
                     color: Colors.white.withOpacity(
-                      0.38 * wave * math.pow(math.sin(t * 9 + i * 0.7), 2).toDouble(),
+                      0.38 *
+                          wave *
+                          math.pow(math.sin(t * 9 + i * 0.7), 2).toDouble(),
                     ),
                   ),
                 ),

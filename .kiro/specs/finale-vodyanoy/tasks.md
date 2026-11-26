@@ -181,3 +181,13 @@
   - [x] 28.5 Goal lines with `Task: `, idle repeat; `dawn_test.dart` and `play_again_test.dart` deleted; config, debug-jump and revisit tests follow the new texts
 - [x] 29. Checkpoint: `flutter analyze` clean; one full run
 - [x] 30. Found by the tests, fixed by Claude the same evening: no ticks line once both halves are in (the arrival included); the pouch splash builder returns nothing when `_splash` is null. Kept as intended: the signs stay held through the water step
+## Part H: Vodyanoy's goodbye, a real sunrise, translation retry (26 November)
+- [x] 31. Translation retry (Claude): `_retryDelays` 2, 5 and 10 s in `translation_service.dart`; test: first request fails, second succeeds, cache and `revision` (Kiro)
+- [x] 32. Vodyanoy's goodbye (`guest_stage.dart`, `crossroads_screen.dart`)
+  - [x] 32.1 The card goes first (`hideCard`, 0.4 s, slides down)
+  - [x] 32.2 `kVodyanoyByeFrames` (empty), `kVodyanoyByeFps`, `kVodyanoyByeFrameCount` in `guest_layout.dart`; fallback: warm frame cross-fades into `vodyanoy_happy_back.webp`, walks away, 85 %
+  - [x] 32.3 Small local drop at his feet (`RipplePainter` made public with `scale`), `drop_ripple.mp3` through `onGoodbyeDrop`; he fades out over 0.6 s
+  - [x] 32.4 Window closes, then `_dawnLine` as before
+- [x] 33. The sunrise (`sunrise_effect.dart`, `_farewell`): disc, turning rays, warm sky, bloom at the peak; 1.5 s up, 0.7 s hold, 1 s down; key `farewell_sunrise`
+- [x] 34. Tests: goodbye order and sunrise layer in `give_step_test.dart`; `sunrise_effect_test.dart`
+- [x] 35. Spec part H and the build log of 26 Nov

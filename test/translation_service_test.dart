@@ -126,6 +126,22 @@ class _WordMappingClient extends http.BaseClient {
   }
 }
 
+/// Fails the first request, answers every later one with `["translated"]`.
+class _FailsOnceClient extends http.BaseClient {
+  int calls = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    calls++;
+    if (calls == 1) throw const SocketExceptionLike('network hiccup');
+    return http.StreamedResponse(
+      Stream<List<int>>.value(utf8.encode('["translated"]')),
+      200,
+      request: request,
+    );
+  }
+}
+
 void main() {
   final service = TranslationService.instance;
 
@@ -302,6 +318,24 @@ void main() {
       for (var i = 0; i < inputParas.length; i++) {
         expect(outputParas[i], _reverse(inputParas[i]));
       }
+    });
+  });
+
+  group('TranslationService retry', () {
+    testWidgets(
+        'first request fails, the retry after 2 s succeeds: cached, revision up',
+        (tester) async {
+      final client = _FailsOnceClient();
+      service.clientFactory = () => client;
+      expect(service.t('hello there', 'xx'), 'hello there');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(client.calls, 1);
+      expect(service.revision.value, 0);
+      await tester.pump(const Duration(seconds: 3));
+      expect(client.calls, 2);
+      expect(service.revision.value, greaterThan(0));
+      expect(service.t('hello there', 'xx'), 'translated');
+      expect(client.calls, 2, reason: 'served from the cache');
     });
   });
 }
