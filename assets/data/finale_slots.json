@@ -13,6 +13,7 @@
     "flaxseed_oil_bottle": { "path": "assets/images/finale/flaxseed_oil_bottle.webp" },
     "maple_syrup_jar": { "path": "assets/images/finale/maple_syrup_jar.webp" },
     "honey_twin_skull": { "path": "assets/images/finale/honey_twin_skull.webp" },
+    "recipe_sheet": { "path": "assets/images/academy/recipe_sheet.webp" },
     "hand_pointer": { "path": "assets/images/finale/hand_pointer.webp" }
   }
 }

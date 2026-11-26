@@ -15,6 +15,7 @@ import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
 import 'package:hex_and_herb/screens/academy_return_screen.dart';
 import 'package:hex_and_herb/widgets/academy/card_table.dart';
+import 'package:hex_and_herb/widgets/academy/recipe_sheet.dart';
 import 'package:hex_and_herb/widgets/academy/shelf_game.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,8 +25,8 @@ import '../helpers/wizard_rig.dart' show RecordingVoice;
 const int _seed = 4;
 const Size _laptop = Size(1280, 800);
 
-int get _leaf => assignSigns(Random(_seed)).indexOf(ShelfSign.leaf);
-int get _fake => (_leaf + 1) % 4;
+int get _leaf => assignSigns(Random(_seed), count: 3).indexOf(ShelfSign.leaf);
+int get _fake => (_leaf + 1) % 3;
 
 class _Rig {
   _Rig(this.cfg, this.cards, this.printed);
@@ -33,6 +34,7 @@ class _Rig {
   final AcademyCardsStore cards;
   final List<String> printed;
   final List<String?> routes = [];
+  bool printOk = true;
 }
 
 Future<void> _advance(WidgetTester tester, int ms) async {
@@ -71,7 +73,7 @@ Future<_Rig> _pump(WidgetTester tester,
                 cards: rig.cards,
                 printer: (html) async {
                   rig.printed.add(html);
-                  return true;
+                  return rig.printOk;
                 },
               ),
           '/': (_) => const Scaffold(key: ValueKey('title_probe')),
@@ -99,41 +101,52 @@ Future<void> _toBook(WidgetTester tester) async {
 
 /// Drags the book to the centre of place [i] and lets go.
 Future<void> _dropOn(WidgetTester tester, int i, {Offset? at}) async {
-  final g = await tester.startGesture(tester.getCenter(find.byKey(ShelfGame.bookKey)));
+  final g = await tester
+      .startGesture(tester.getCenter(find.byKey(ShelfGame.bookKey)));
   await tester.pump(const Duration(milliseconds: 50));
   final target = at ?? tester.getCenter(find.byKey(ShelfGame.placeKey(i)));
   await g.moveTo(target);
   await tester.pump(const Duration(milliseconds: 50));
-  // The shelf bobs: aim again at where the place is now.
-  if (at == null) await g.moveTo(tester.getCenter(find.byKey(ShelfGame.placeKey(i))));
-  await tester.pump(const Duration(milliseconds: 20));
   await g.up();
   await tester.pump(const Duration(milliseconds: 50));
 }
 
-/// The right drop, then the ghost's two lines, until the cards show.
-Future<void> _toCards(WidgetTester tester) async {
+/// The right drop; then the ghost's lines until the recipe sheet shows.
+Future<void> _toSheet(WidgetTester tester) async {
   await _toBook(tester);
   await _dropOn(tester, _leaf);
-  await _advance(tester, 16000);
+  await _advance(tester, 7000);
+  expect(find.byKey(RecipeSheet.sheetKey), findsOneWidget);
+}
+
+/// ... and on until the cards are dealt.
+Future<void> _toCards(WidgetTester tester) async {
+  await _toSheet(tester);
+  await _advance(tester, 20000);
   await _advance(tester, 2500);
-  expect(find.byKey(CardTable.cardKey('recipe')), findsOneWidget);
+  expect(find.byKey(CardTable.cardKey('crossroads')), findsOneWidget);
 }
 
 Future<void> _take(WidgetTester tester, String id) async {
   await tester.tap(find.byKey(CardTable.cardKey(id)));
   await _advance(tester, 600);
   await tester.tap(find.byKey(CardTable.takeKey));
-  await _advance(tester, 200);
-  // Back to the fan.
-  await tester.tapAt(const Offset(30, 500));
-  await _advance(tester, 600);
+  await _advance(tester, 1000);
 }
+
+const _ids = ['crossroads', 'vodyanoy', 'leshy', 'dragon', 'mage', 'yaga'];
+
+bool _onScreen(Rect r, Size s) =>
+    r.left >= -1 &&
+    r.top >= -1 &&
+    r.right <= s.width + 1 &&
+    r.bottom <= s.height + 1;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the clip plays first; after it the book appears', (tester) async {
+  testWidgets('the clip plays first; after it the book appears',
+      (tester) async {
     await quietFonts(() async {
       await _pump(tester);
       expect(find.byKey(const ValueKey('academy_alive_clip')), findsOneWidget);
@@ -141,22 +154,35 @@ void main() {
       await _advance(tester, 2000);
       expect(find.byKey(ShelfGame.bookKey), findsNothing);
       await _toBook(tester);
-      // Four places, four plates.
-      for (var i = 0; i < 4; i++) {
+      // Three places, three plates.
+      for (var i = 0; i < 3; i++) {
         expect(find.byKey(ShelfGame.plateKey(i)), findsOneWidget);
       }
+      expect(find.byKey(ShelfGame.placeKey(3)), findsNothing);
     });
   });
 
-  testWidgets('the shelves bob', (tester) async {
+  testWidgets('the three places stand at the measured spots and never move',
+      (tester) async {
     await quietFonts(() async {
-      await _pump(tester);
+      final rig = await _pump(tester);
       await _toBook(tester);
-      final a = tester.getCenter(find.byKey(ShelfGame.plateKey(0)));
-      await _advance(tester, 1500);
-      final b = tester.getCenter(find.byKey(ShelfGame.plateKey(0)));
-      expect(a.dy, isNot(b.dy));
-      expect((a.dy - b.dy).abs(), lessThan(0.05 * 800));
+      final side = _laptop.width; // the square picture is as wide as the screen
+      final top = (_laptop.height - side) / 2;
+      final before = <Rect>[];
+      for (var i = 0; i < 3; i++) {
+        final p = rig.cfg.places[i];
+        final r = tester.getRect(find.byKey(ShelfGame.placeKey(i)));
+        expect(r.center.dx, closeTo(p.x * side, 0.5));
+        expect(r.center.dy, closeTo(top + p.y * side, 0.5));
+        before.add(r);
+      }
+      await _advance(tester, 2000);
+      for (var i = 0; i < 3; i++) {
+        expect(tester.getRect(find.byKey(ShelfGame.placeKey(i))), before[i]);
+        expect(tester.getRect(find.byKey(ShelfGame.plateKey(i))).top,
+            greaterThan(before[i].bottom - 1));
+      }
     });
   });
 
@@ -214,69 +240,193 @@ void main() {
       await _advance(tester, 600);
       expect(find.byKey(ShelfGame.spineKey), findsOneWidget);
       expect(find.byKey(ShelfGame.bookKey), findsNothing);
-      // It sits in the place and bobs with it.
+      // It sits in the place and the place does not move.
       final place = find.byKey(ShelfGame.placeKey(_leaf));
       for (var i = 0; i < 3; i++) {
         expect(tester.getCenter(find.byKey(ShelfGame.spineKey)).dy,
             closeTo(tester.getCenter(place).dy, 1));
         await _advance(tester, 700);
       }
-      // The book cannot be dragged again.
       expect(find.byKey(ShelfGame.bookKey), findsNothing);
     });
   });
 
-  testWidgets('the fan shows 7 cards, the recipe card with its label',
+  testWidgets('the recipe sheet floats in as a gift: no purchase, no cost',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 0);
+      await _toBook(tester);
+      await _dropOn(tester, _leaf);
+      final after = JournalState.instance.score; // 10 from the leaf
+      await _advance(tester, 7000);
+      expect(find.byKey(RecipeSheet.sheetKey), findsOneWidget);
+      expect(find.byKey(RecipeSheet.printKey), findsOneWidget);
+      // The title, the ingredient pictures and the human recipe text.
+      final recipe = RecipeData.instance.recipe('vodyanoy_elixir')!;
+      expect(find.text("Vodyanoy's Morning Elixir"), findsOneWidget);
+      for (final ing in recipe.allIngredients) {
+        expect(find.byKey(RecipeSheet.iconKey(ing.id)), findsOneWidget,
+            reason: ing.id);
+      }
+      expect(JournalState.instance.score, after);
+      expect(rig.cards.taken, isEmpty);
+      // Not a card: the fan has no recipe card.
+      expect(find.byKey(CardTable.cardKey('recipe')), findsNothing);
+    });
+  });
+
+  testWidgets('Print the recipe prints the same page as the book',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 0);
+      await _toSheet(tester);
+      await tester.tap(find.byKey(RecipeSheet.printKey));
+      await _advance(tester, 300);
+      expect(rig.printed.length, 1);
+      expect(rig.printed.single,
+          contains('<h1>Vodyanoy&#39;s Morning Elixir</h1>'));
+      expect(rig.printed.single, contains('<p>'));
+      expect(JournalState.instance.score, 10);
+    });
+  });
+
+  testWidgets('print unavailable: a message that fits, not the book sentence',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 0);
+      await _toSheet(tester);
+      // The page cannot be printed here.
+      rig.printOk = false;
+      await tester.tap(find.byKey(RecipeSheet.printKey));
+      await _advance(tester, 300);
+      expect(find.byKey(AcademyReturnScreen.printMessageKey), findsOneWidget);
+      expect(
+          find.text(
+              'Printing is not available here — open the game in a browser to print.'),
+          findsOneWidget);
+      expect(find.textContaining('save your book'), findsNothing);
+    });
+  });
+
+  testWidgets('the fan has the 6 cards, each with its price tag',
       (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester, stars: 290);
       await _toCards(tester);
-      for (final c in rig.cfg.cards) {
-        expect(find.byKey(CardTable.cardKey(c.id)), findsOneWidget);
+      expect(rig.cfg.cards.length, 6);
+      for (final id in _ids) {
+        expect(find.byKey(CardTable.cardKey(id)), findsOneWidget);
+        expect(find.byKey(CardTable.tagKey(id)), findsOneWidget);
       }
-      expect(rig.cfg.cards.length, 7);
-      expect(find.text("Vodyanoy's Morning Elixir"), findsOneWidget);
-      // The stars the ghost counts are the score at that moment.
+      expect(find.text('150 ★'), findsNWidgets(5));
+      expect(find.text('50 ★'), findsOneWidget);
       expect(JournalState.instance.score, 300);
     });
   });
 
-  testWidgets('taking a hero lowers the stars by its price', (tester) async {
+  testWidgets('a card the stars do not reach has a dimmed tag', (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, stars: 290);
+      await _pump(tester, stars: 90); // 100 in all
       await _toCards(tester);
-      await _take(tester, 'recipe');
-      expect(JournalState.instance.score, 200);
-      expect(rig.cards.has('recipe'), isTrue);
-      await _take(tester, 'vodyanoy');
-      expect(JournalState.instance.score, 100);
-      expect(rig.cards.has('vodyanoy'), isTrue);
+      double opacityOf(String id) => tester
+          .widget<Opacity>(find.descendant(
+              of: find.byKey(CardTable.tagKey(id)),
+              matching: find.byType(Opacity)))
+          .opacity;
+      expect(opacityOf('crossroads'), 1);
+      expect(opacityOf('mage'), lessThan(1));
     });
   });
 
-  testWidgets('a hero cannot be taken without enough stars; the recipe is given',
+  testWidgets('a taken card pays its price, slides to My cards, the fan closes',
       (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, stars: 0);
-      await _toCards(tester); // 10 stars from the leaf
-      expect(JournalState.instance.score, 10);
-      // A hero first: the recipe's price is kept back, so it is refused.
+      final rig = await _pump(tester, stars: 290);
+      await _toCards(tester);
+      await _take(tester, 'vodyanoy');
+      expect(JournalState.instance.score, 150);
+      expect(rig.cards.has('vodyanoy'), isTrue);
+      expect(find.byKey(CardTable.stackedKey('vodyanoy')), findsOneWidget);
+      expect(find.byKey(CardTable.cardKey('vodyanoy')), findsNothing);
+      expect(find.byKey(CardTable.tagKey('vodyanoy')), findsNothing);
+      for (final id in _ids.where((i) => i != 'vodyanoy')) {
+        expect(find.byKey(CardTable.cardKey(id)), findsOneWidget);
+      }
+      // The gap is closed: the five cards sit evenly around the middle.
+      final xs = [
+        for (final id in _ids.where((i) => i != 'vodyanoy'))
+          tester.getCenter(find.byKey(CardTable.cardKey(id))).dx
+      ];
+      final step = xs[1] - xs[0];
+      for (var i = 1; i < xs.length; i++) {
+        expect(xs[i] - xs[i - 1], closeTo(step, 0.5));
+      }
+    });
+  });
+
+  testWidgets('the taken card moves while it slides', (tester) async {
+    await quietFonts(() async {
+      await _pump(tester, stars: 290);
+      await _toCards(tester);
+      await tester.tap(find.byKey(CardTable.cardKey('dragon')));
+      await _advance(tester, 600);
+      await tester.tap(find.byKey(CardTable.takeKey));
+      await tester.pump(const Duration(milliseconds: 100));
+      final a = tester.getCenter(find.byKey(CardTable.cardKey('dragon')));
+      await tester.pump(const Duration(milliseconds: 200));
+      final b = tester.getCenter(find.byKey(CardTable.cardKey('dragon')));
+      expect(a, isNot(b));
+      await _advance(tester, 800);
+      expect(find.byKey(CardTable.stackedKey('dragon')), findsOneWidget);
+    });
+  });
+
+  testWidgets('a card that costs more than the stars cannot be taken',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 90); // 100 stars in all
+      await _toCards(tester);
       await tester.tap(find.byKey(CardTable.cardKey('mage')));
       await _advance(tester, 600);
-      expect(tester.widget<ElevatedButton>(find.byKey(CardTable.takeKey)).onPressed,
-          isNull);
-      await tester.tapAt(const Offset(30, 500));
-      await _advance(tester, 600);
-      // The recipe is given with the 10 stars there are; never below 0.
-      await _take(tester, 'recipe');
-      expect(rig.cards.has('recipe'), isTrue);
-      expect(JournalState.instance.score, 0);
-      await tester.tap(find.byKey(CardTable.cardKey('mage')));
-      await _advance(tester, 600);
-      expect(tester.widget<ElevatedButton>(find.byKey(CardTable.takeKey)).onPressed,
+      expect(
+          tester
+              .widget<ElevatedButton>(find.byKey(CardTable.takeKey))
+              .onPressed,
           isNull);
       expect(rig.cards.has('mage'), isFalse);
-      expect(JournalState.instance.score, 0);
+      expect(JournalState.instance.score, 100);
+      await tester.tapAt(const Offset(30, 500));
+      await _advance(tester, 600);
+      // The cheap Crossroads card can still be taken; the line is shown.
+      await tester.tap(find.byKey(CardTable.cardKey('crossroads')));
+      await _advance(tester, 600);
+      expect(find.byKey(CardTable.crossroadsLineKey), findsOneWidget);
+      await tester.tap(find.byKey(CardTable.takeKey));
+      await _advance(tester, 1000);
+      expect(JournalState.instance.score, 50);
+      expect(rig.cards.has('crossroads'), isTrue);
+    });
+  });
+
+  testWidgets('the stack shows the taken cards large; the Crossroads line',
+      (tester) async {
+    await quietFonts(() async {
+      await _pump(tester, stars: 290);
+      await _toCards(tester);
+      await _take(tester, 'dragon');
+      await _take(tester, 'crossroads');
+      await tester.tap(find.byKey(CardTable.stackKey));
+      await _advance(tester, 300);
+      expect(find.byKey(CardTable.viewerKey), findsOneWidget);
+      expect(find.byKey(CardTable.crossroadsLineKey), findsNothing);
+      expect(
+          find.text(
+              'A magic travel card. Lay the yarn ball, the clear crystal key and the labradorite on it, look into the card — and the crossroads will take you back.'),
+          findsOneWidget);
+      expect(find.byKey(CardTable.printKey), findsOneWidget);
+      await tester.tap(find.byKey(CardTable.viewerCloseKey));
+      await _advance(tester, 300);
+      expect(find.byKey(CardTable.viewerKey), findsNothing);
     });
   });
 
@@ -285,26 +435,32 @@ void main() {
     await quietFonts(() async {
       final rig = await _pump(tester, stars: 290);
       await _toCards(tester);
-      await _take(tester, 'recipe');
       await _take(tester, 'dragon');
+      await _take(tester, 'crossroads');
+      await tester.tap(find.byKey(CardTable.stackKey));
+      await _advance(tester, 300);
       await tester.tap(find.byKey(AcademyReturnScreen.printKey));
       await _advance(tester, 300);
       expect(rig.printed.length, 1);
       final html = rig.printed.single;
       expect('class="page"'.allMatches(html).length, 2);
       expect(html, contains('card_dragon.webp'));
+      expect(html, contains('card_crossroads.webp'));
       expect(html, isNot(contains('card_mage.webp')));
     });
   });
 
-  testWidgets('Play again goes to the title screen', (tester) async {
+  testWidgets('Play again shows after a card is taken and goes to the title',
+      (tester) async {
     await quietFonts(() async {
       await _pump(tester, stars: 290);
       await _toCards(tester);
-      await _take(tester, 'recipe');
+      expect(find.byKey(AcademyReturnScreen.playAgainKey), findsNothing);
+      await _take(tester, 'dragon');
       await tester.tap(find.byKey(AcademyReturnScreen.playAgainKey));
       for (var i = 0;
-          i < 60 && find.byKey(const ValueKey('title_probe')).evaluate().isEmpty;
+          i < 60 &&
+              find.byKey(const ValueKey('title_probe')).evaluate().isEmpty;
           i++) {
         await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -314,16 +470,76 @@ void main() {
     });
   });
 
-  testWidgets('a phone in portrait: nothing overflows, 7 cards', (tester) async {
+  testWidgets('nothing affordable: the farewell and Play again',
+      (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, size: const Size(390, 844), stars: 290);
+      await _pump(tester, stars: 0); // 10 from the leaf: below every price
       await _toCards(tester);
-      for (final c in rig.cfg.cards) {
-        final r = tester.getRect(find.byKey(CardTable.cardKey(c.id)));
-        expect(r.left, greaterThanOrEqualTo(-1));
-        expect(r.right, lessThanOrEqualTo(391));
-      }
-      expect(tester.takeException(), isNull);
+      expect(find.byKey(AcademyReturnScreen.playAgainKey), findsOneWidget);
+    });
+  });
+
+  for (final size in const [Size(390, 844), Size(844, 390)]) {
+    final phone = size.width < size.height ? 'portrait' : 'landscape';
+    testWidgets('a phone in $phone: places, arrows, fan and tags fit',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await _pump(tester, size: size, stars: 290);
+        await _toBook(tester);
+        // The view starts on the shelves: all three places are on screen.
+        for (var i = 0; i < 3; i++) {
+          expect(
+              _onScreen(
+                  tester.getRect(find.byKey(ShelfGame.placeKey(i))), size),
+              isTrue,
+              reason: 'place $i');
+          expect(
+              _onScreen(
+                  tester.getRect(find.byKey(ShelfGame.plateKey(i))), size),
+              isTrue,
+              reason: 'plate $i');
+        }
+        // The arrows show only where there is more picture.
+        final narrow = size.width < size.height;
+        expect(find.byKey(AcademyReturnScreen.arrowRightKey),
+            narrow ? findsOneWidget : findsNothing);
+        expect(find.byKey(AcademyReturnScreen.arrowLeftKey), findsNothing);
+        expect(find.byKey(AcademyReturnScreen.arrowLeftKey), findsNothing);
+
+        await _dropOn(tester, _leaf);
+        await _advance(tester, 7000);
+        final sheet = tester.getRect(find.byKey(RecipeSheet.sheetKey));
+        expect(_onScreen(sheet, size), isTrue, reason: 'sheet $sheet');
+        await _advance(tester, 20000);
+        await _advance(tester, 2500);
+        for (final c in rig.cfg.cards) {
+          final r = tester.getRect(find.byKey(CardTable.cardKey(c.id)));
+          expect(_onScreen(r, size), isTrue, reason: '${c.id} $r');
+          final t = tester.getRect(find.byKey(CardTable.tagKey(c.id)));
+          expect(_onScreen(t, size), isTrue, reason: 'tag ${c.id} $t');
+        }
+        final stack = tester.getRect(find.byKey(CardTable.stackKey));
+        expect(_onScreen(stack, size), isTrue);
+        expect(stack.overlaps(sheet), isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+
+  testWidgets('on a narrow screen the arrow pans the picture, places follow',
+      (tester) async {
+    await quietFonts(() async {
+      await _pump(tester, size: const Size(390, 844));
+      await _toBook(tester);
+      final before = tester.getCenter(find.byKey(ShelfGame.placeKey(0)));
+      final g = await tester.startGesture(
+          tester.getCenter(find.byKey(AcademyReturnScreen.arrowRightKey)));
+      await _advance(tester, 600);
+      await g.up();
+      final after = tester.getCenter(find.byKey(ShelfGame.placeKey(0)));
+      expect(after.dx, lessThan(before.dx - 50));
+      expect(after.dy, closeTo(before.dy, 0.5));
+      expect(find.byKey(AcademyReturnScreen.arrowLeftKey), findsOneWidget);
     });
   });
 }

@@ -16,6 +16,7 @@ import '../game/pause_controller.dart';
 import '../main.dart' show Routes;
 import '../theme.dart';
 import '../widgets/academy/card_table.dart';
+import '../widgets/academy/recipe_sheet.dart';
 import '../widgets/academy/shelf_game.dart';
 import '../widgets/bevel_button.dart';
 import '../widgets/book_button.dart';
@@ -24,6 +25,7 @@ import '../widgets/finale/print_page.dart';
 import '../widgets/finale/print_service.dart';
 import '../widgets/finale/recipes_tab.dart' show splitCardParagraphs;
 import '../widgets/play/idle_hint_layer.dart';
+import '../widgets/play/pulse_glow.dart' show makePulseClock;
 import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
@@ -74,14 +76,21 @@ class AcademyReturnScreen extends StatefulWidget {
   final Future<bool> Function(String page)? printer;
 
   static const Key playAgainKey = ValueKey('academy_play_again');
-  static const Key printKey = ValueKey('academy_print');
+  static const Key printKey = CardTable.printKey;
   static const Key printMessageKey = ValueKey('academy_print_message');
+  static const Key arrowLeftKey = ValueKey('academy_arrow_left');
+  static const Key arrowRightKey = ValueKey('academy_arrow_right');
 
   @override
   State<AcademyReturnScreen> createState() => _AcademyReturnScreenState();
 }
 
-class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
+class _AcademyReturnScreenState extends State<AcademyReturnScreen>
+    with TickerProviderStateMixin {
+  /// The picture is square; below this many pixels of hidden picture there
+  /// is nothing to look at.
+  static const double _minRange = 8;
+
   _Phase _phase = _Phase.loading;
   AcademyReturnConfig? _cfg;
   late final AcademyCardsStore _store =
@@ -93,6 +102,17 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
   final List<_Bubble> _bubbles = [];
   int _bubbleId = 0;
 
+  /// Where the view is: 0 = left edge of the picture, 1 = right edge. Only
+  /// matters when the screen is narrower than the picture.
+  final ValueNotifier<double> _pos = ValueNotifier<double>(0);
+  final ValueNotifier<bool> _bookDragging = ValueNotifier<bool>(false);
+  late final AnimationController _pulseClock;
+  AnimationController? _panGlide;
+  Timer? _arrowHold;
+  Size _lastSize = const Size(1280, 800);
+
+  bool _sheetOn = false;
+  bool _deal = false;
   bool _bookPlaced = false;
   bool _farewellSaid = false;
   bool _printMessage = false;
@@ -102,12 +122,18 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
   @override
   void initState() {
     super.initState();
+    _pulseClock = makePulseClock(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
   @override
   void dispose() {
     _messageTimer?.cancel();
+    _arrowHold?.cancel();
+    _panGlide?.dispose();
+    _pulseClock.dispose();
+    _pos.dispose();
+    _bookDragging.dispose();
     for (final b in _bubbles) {
       if (!b.done.isCompleted) b.done.complete();
     }
@@ -117,7 +143,11 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
   Future<void> _init() async {
     final cfg = widget.config ?? await AcademyReturnConfig.load();
     await _store.load();
+    try {
+      await RecipeData.instance.load();
+    } catch (_) {/* the sheet is simply left out */}
     _cfg = cfg;
+    _pos.value = cfg.shelfView; // the shelf game starts on the left shelves
     _frames = numberedFrames(_kAliveDir, 'academy_alive', cfg.clipFrames);
     _signs =
         assignSigns(widget.random ?? math.Random(), count: cfg.places.length);
@@ -176,10 +206,20 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
         _effect(_kThumpSound, volume: 0.7);
         await _say('librarian', cfg.text('right_place'));
         if (!mounted) return;
+        // The recipe is the gift of the quest: it floats in whatever the
+        // score is, and the view glides to the desk.
+        setState(() {
+          _phase = _Phase.cards;
+          _sheetOn = true;
+        });
+        _glideTo(cfg.deskView);
+        await _say('librarian', cfg.text('recipe_gift'));
+        if (!mounted) return;
         await _say('librarian', cfg.text('count', n: _journal.score));
         if (!mounted) return;
         _effect(_kShuffleSound);
-        setState(() => _phase = _Phase.cards);
+        setState(() => _deal = true);
+        _checkEnd();
       case ShelfDrop.wrong:
         _journal.deduct(cfg.wrongPenalty);
         _say('reader', cfg.text('wrong_place')).ignore();
@@ -190,50 +230,169 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
 
   // ── The cards ────────────────────────────────────────────────────────────
 
+  /// True when no card in the fan can be taken with the stars left.
+  bool get _nothingAffordable =>
+      _cfg!.cards.every((c) => !canTakeCard(c, _store.taken, _journal.score));
+
   void _take(AcademyCardDef card) {
-    final cards = _cfg!.cards;
-    if (!canTakeCard(card, cards, _store.taken, _journal.score)) return;
-    _journal.spend(chargeFor(card, _journal.score));
+    if (!canTakeCard(card, _store.taken, _journal.score)) return;
+    _journal.spend(card.price);
     _store.add(card.id);
-    final nothingLeft = cards
-        .every((c) => !canTakeCard(c, cards, _store.taken, _journal.score));
-    if (nothingLeft && !_farewellSaid) {
+    _checkEnd();
+  }
+
+  /// When nothing more can be afforded (or every card is taken) the ghost
+  /// says goodbye once.
+  void _checkEnd() {
+    if (_nothingAffordable && !_farewellSaid) {
       _farewellSaid = true;
       _say('librarian', _cfg!.text('farewell')).ignore();
     }
   }
 
-  Future<void> _print() async {
-    final cfg = _cfg!;
-    final pages = <CardPrintPage>[];
-    try {
-      await RecipeData.instance.load();
-    } catch (_) {/* the recipe page may be missing */}
-    for (final c in cfg.cards) {
-      if (!_store.has(c.id)) continue;
-      if (c.isRecipe) {
-        final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
-        pages.add(CardPrintPage(
-            paragraphs:
-                recipe == null ? [c.title] : splitCardParagraphs(recipe.card)));
-      } else {
-        pages.add(CardPrintPage(
-            imageUrl: Uri.base.resolve('assets/${c.image}').toString()));
-      }
-    }
+  Future<void> _printRecipe() async {
     var ok = false;
     try {
-      final printPage = widget.printer ?? PrintService.print;
-      ok = await printPage(buildCardsPrintHtml(pages));
+      final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
+      if (recipe != null) {
+        ok = await _printPage(buildPrintHtml(
+          cardParagraphs: splitCardParagraphs(recipe.card),
+          entries: [
+            for (final e in _journal.entries)
+              PrintEntry(
+                text: e.text,
+                points: e.points,
+                done: e.done,
+                penalty: e.penalty,
+              ),
+          ],
+          scoreLabel: _journal.scoreLabel,
+          score: _journal.score,
+        ));
+      }
     } catch (_) {
       ok = false;
     }
-    if (ok || !mounted) return;
+    if (!ok) _showPrintMessage();
+  }
+
+  Future<void> _printCards() async {
+    final pages = <CardPrintPage>[
+      for (final c in _cfg!.cards)
+        if (_store.has(c.id))
+          CardPrintPage(
+              imageUrl: Uri.base.resolve('assets/${c.image}').toString()),
+    ];
+    var ok = false;
+    try {
+      ok = await _printPage(buildCardsPrintHtml(pages));
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) _showPrintMessage();
+  }
+
+  Future<bool> _printPage(String html) =>
+      (widget.printer ?? PrintService.print)(html);
+
+  void _showPrintMessage() {
+    if (!mounted) return;
     setState(() => _printMessage = true);
     _messageTimer?.cancel();
     _messageTimer = PausableTimer(const Duration(seconds: 5), () {
       if (mounted) setState(() => _printMessage = false);
     });
+  }
+
+  // ── The view (same as Baba Yaga's hut and the Wizard's lab) ──────────────
+
+  /// Width of the picture that does not fit the screen, in pixels.
+  static double _rangeFor(Size size) =>
+      math.max(0.0, math.max(size.width, size.height) - size.width);
+
+  void _glideTo(double to, {int ms = 900}) {
+    final from = _pos.value;
+    _panGlide?.dispose();
+    final c =
+        AnimationController(vsync: this, duration: Duration(milliseconds: ms));
+    final curve = CurvedAnimation(parent: c, curve: Curves.easeInOut);
+    c.addListener(() => _pos.value = from + (to - from) * curve.value);
+    _panGlide = c;
+    c.forward();
+  }
+
+  /// One step of an arrow: the view glides 45% of the screen that way.
+  void _arrowStep(int dir) {
+    final size = _lastSize;
+    final range = _rangeFor(size);
+    if (range <= _minRange) return;
+    final to = (_pos.value + dir * 0.45 * size.width / range).clamp(0.0, 1.0);
+    _glideTo(to, ms: 450);
+  }
+
+  /// Holding an arrow keeps the view moving.
+  void _arrowDown(int dir) {
+    _arrowStep(dir);
+    _arrowHold?.cancel();
+    _arrowHold = Timer.periodic(
+        const Duration(milliseconds: 420), (_) => _arrowStep(dir));
+  }
+
+  void _arrowUp() {
+    _arrowHold?.cancel();
+    _arrowHold = null;
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    final range = _rangeFor(_lastSize);
+    if (range <= _minRange || _bookDragging.value) return;
+    _panGlide?.stop();
+    // Dragging right moves the picture right, so the view moves left.
+    _pos.value = (_pos.value - d.delta.dx / range).clamp(0.0, 1.0);
+  }
+
+  /// The golden arrows at the screen edges, only where there is more picture.
+  Widget _panArrows(Size size) {
+    return ValueListenableBuilder<double>(
+      valueListenable: _pos,
+      builder: (_, pos, __) {
+        if (_rangeFor(size) <= _minRange) return const SizedBox.shrink();
+        Widget arrow(int dir, IconData icon) => Positioned(
+              key: dir < 0
+                  ? AcademyReturnScreen.arrowLeftKey
+                  : AcademyReturnScreen.arrowRightKey,
+              left: dir < 0 ? 4 : null,
+              right: dir > 0 ? 4 : null,
+              top: size.height * 0.5 - 32,
+              width: 52,
+              height: 64,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _arrowDown(dir),
+                onPointerUp: (_) => _arrowUp(),
+                onPointerCancel: (_) => _arrowUp(),
+                child: AnimatedBuilder(
+                  animation: _pulseClock,
+                  builder: (_, child) => Transform.translate(
+                      offset: Offset(
+                          dir * 4 * math.sin(_pulseClock.value * math.pi * 2),
+                          0),
+                      child: child),
+                  child: Icon(icon,
+                      size: 52,
+                      color: HexColors.goldenGlow,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 10)
+                      ]),
+                ),
+              ),
+            );
+        return Stack(children: [
+          if (pos > 0.01) arrow(-1, Icons.chevron_left_rounded),
+          if (pos < 0.99) arrow(1, Icons.chevron_right_rounded),
+        ]);
+      },
+    );
   }
 
   Future<void> _playAgain() async {
@@ -259,118 +418,133 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen> {
       backgroundColor: Colors.black,
       body: LayoutBuilder(builder: (context, c) {
         final size = Size(c.maxWidth, c.maxHeight);
+        _lastSize = size;
         final inBook = _phase == _Phase.book && !_bookPlaced;
+        final topInset =
+            MediaQuery.of(context).padding.top + TopBar.barHeight + 4;
+        final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
         return IdleHintLayer(
           targetRect: inBook ? ShelfGame.startBookRect(size, cfg) : null,
           onSpeak: () {},
           helperBubbleOpen: _bubbles.isNotEmpty,
           active: inBook,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CoverFrames(
-                key: const ValueKey('academy_alive_clip'),
-                frames: _frames,
-                fps: cfg.clipFps,
-                onComplete: _clipDone,
-              ),
-              if (_phase != _Phase.clip)
-                Positioned.fill(
-                  child: ShelfGame(
-                    config: cfg,
-                    signs: _signs,
-                    enabled: _phase == _Phase.book,
-                    onDrop: _onDrop,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: _dragUpdate,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ValueListenableBuilder<double>(
+                  valueListenable: _pos,
+                  builder: (_, pos, __) => CoverFrames(
+                    key: const ValueKey('academy_alive_clip'),
+                    frames: _frames,
+                    fps: cfg.clipFps,
+                    onComplete: _clipDone,
+                    alignment: Alignment(2 * pos - 1, 0),
                   ),
                 ),
-              if (_phase == _Phase.cards)
-                Positioned.fill(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_journal, _store]),
-                    builder: (context, _) => CardTable(
+                if (_phase != _Phase.clip)
+                  Positioned.fill(
+                    child: ShelfGame(
                       config: cfg,
-                      taken: _store.taken,
-                      stars: _journal.score,
-                      onTake: _take,
+                      signs: _signs,
+                      enabled: _phase == _Phase.book,
+                      onDrop: _onDrop,
+                      pan: _pos,
+                      dragging: _bookDragging,
                     ),
                   ),
-                ),
-              if (_phase == _Phase.cards) _actions(size, cfg),
-              if (_bubbles.isNotEmpty)
-                BubbleStage(
-                  entries: [
-                    for (final b in _bubbles)
-                      BubbleEntry(
-                        id: b.id,
-                        speaker: 'ghost_${b.who}',
-                        text: b.text,
-                        anchor: b.anchor,
-                        onDone: () => _closed(b),
+                if (_phase == _Phase.cards)
+                  Positioned.fill(
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_journal, _store]),
+                      builder: (context, _) => CardTable(
+                        config: cfg,
+                        taken: _store.taken,
+                        stars: _journal.score,
+                        onTake: _take,
+                        onPrint: _printCards,
+                        deal: _deal,
+                        header: _deal ? _playAgainRow(cfg) : null,
+                        sheet: _sheetOn && recipe != null
+                            ? RecipeSheet(
+                                recipe: recipe,
+                                printLabel: cfg.text('print_recipe'),
+                                onPrint: _printRecipe,
+                              )
+                            : null,
                       ),
-                  ],
-                  avoid: (s) => ShelfGame.keepClear(s, cfg),
-                ),
-              const TopBar(bookButton: BookButton()),
-            ],
+                    ),
+                  ),
+                if (_phase != _Phase.clip) _panArrows(size),
+                if (_bubbles.isNotEmpty)
+                  ValueListenableBuilder<double>(
+                    valueListenable: _pos,
+                    builder: (_, pos, __) => BubbleStage(
+                      pan: pos,
+                      entries: [
+                        for (final b in _bubbles)
+                          BubbleEntry(
+                            id: b.id,
+                            speaker: 'ghost_${b.who}',
+                            text: b.text,
+                            anchor: b.anchor,
+                            onDone: () => _closed(b),
+                          ),
+                      ],
+                      avoid: (s) => [
+                        ...ShelfGame.keepClear(s, cfg, pos),
+                        if (_sheetOn)
+                          DeskLayout.of(s, topInset, cfg.cardHeight).sheet,
+                      ],
+                    ),
+                  ),
+                if (_printMessage) _printNote(size, topInset, cfg),
+                const TopBar(bookButton: BookButton()),
+              ],
+            ),
           ),
         );
       }),
     );
   }
 
-  /// "Print my cards" and "Play again", just under the top bar (nothing of
-  /// the game UI sits at the bottom).
-  Widget _actions(Size size, AcademyReturnConfig cfg) {
-    final top = MediaQuery.of(context).padding.top + TopBar.barHeight + 4;
+  /// "Play again", under the top bar (nothing of the game UI sits at the
+  /// bottom). It shows once a card is taken or nothing more can be afforded.
+  Widget _playAgainRow(AcademyReturnConfig cfg) {
+    if (_store.taken.isEmpty && !_nothingAffordable) {
+      return const SizedBox.shrink();
+    }
+    return Center(
+      child: BevelButton(
+        key: AcademyReturnScreen.playAgainKey,
+        compact: true,
+        label: cfg.text('play_again'),
+        onPressed: _playAgain,
+      ),
+    );
+  }
+
+  Widget _printNote(Size size, double top, AcademyReturnConfig cfg) {
     return Positioned(
-      top: top,
+      top: top + 52,
       left: 0,
       right: 0,
-      child: AnimatedBuilder(
-        animation: _store,
-        builder: (context, _) => Column(
-          children: [
-            if (cfg.cards
-                    .where((c) => c.isRecipe)
-                    .every((c) => _store.has(c.id)) &&
-                _store.taken.isNotEmpty)
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  BevelButton(
-                    key: AcademyReturnScreen.printKey,
-                    compact: true,
-                    label: cfg.text('print'),
-                    onPressed: _print,
-                  ),
-                  BevelButton(
-                    key: AcademyReturnScreen.playAgainKey,
-                    compact: true,
-                    label: cfg.text('play_again'),
-                    onPressed: _playAgain,
-                  ),
-                ],
-              ),
-            if (_printMessage)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Container(
-                  key: AcademyReturnScreen.printMessageKey,
-                  constraints: BoxConstraints(maxWidth: size.width * 0.8),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.7),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(cfg.text('print_unavailable'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: HexColors.silverBright, fontSize: 14)),
-                ),
-              ),
-          ],
+      child: Center(
+        child: Container(
+          key: AcademyReturnScreen.printMessageKey,
+          constraints: BoxConstraints(maxWidth: size.width * 0.8),
+          padding: EdgeInsets.all(size.width * 0.025 + 4),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.75),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(cfg.text('print_unavailable'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: HexColors.silverBright,
+                  fontSize: math.max(12.0, math.min(size.width * 0.04, 16)))),
         ),
       ),
     );

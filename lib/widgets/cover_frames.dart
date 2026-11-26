@@ -13,7 +13,11 @@ class CoverFrames extends StatefulWidget {
     required this.fps,
     this.loop = false,
     this.onComplete,
+    this.alignment = Alignment.center,
   });
+
+  /// Which part of the picture shows when it is wider than the screen.
+  final Alignment alignment;
 
   final List<String> frames;
   final double fps;
@@ -58,19 +62,22 @@ class _CoverFramesState extends State<CoverFrames> {
 
   @override
   Widget build(BuildContext context) =>
-      CoverImage(path: widget.frames[_index]);
+      CoverImage(path: widget.frames[_index], alignment: widget.alignment);
 }
 
 /// One square image painted with BoxFit.cover over the whole screen.
 class CoverImage extends StatelessWidget {
-  const CoverImage({super.key, required this.path});
+  const CoverImage(
+      {super.key, required this.path, this.alignment = Alignment.center});
 
   final String path;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) => Image.asset(
         path,
         fit: BoxFit.cover,
+        alignment: alignment,
         width: double.infinity,
         height: double.infinity,
         gaplessPlayback: true,
@@ -81,15 +88,20 @@ class CoverImage extends StatelessWidget {
 /// Maps fractions of a square backdrop to screen coordinates with the same
 /// cover transform the backdrop is painted with.
 class CoverMapper {
-  const CoverMapper(this.size);
+  const CoverMapper(this.size, {this.pan = 0.5});
 
   final Size size;
+
+  /// Where the view stands when the picture is wider than the screen:
+  /// 0 = left edge, 1 = right edge (the same number as the image alignment
+  /// `2 * pan - 1`). The middle, 0.5, is the plain centred cover.
+  final double pan;
 
   /// Side of the displayed square (it is scaled until it covers the screen).
   double get side => size.width > size.height ? size.width : size.height;
 
   Offset toScreen(double x, double y) => Offset(
-        (size.width - side) / 2 + x * side,
+        (size.width - side) * pan + x * side,
         (size.height - side) / 2 + y * side,
       );
 }

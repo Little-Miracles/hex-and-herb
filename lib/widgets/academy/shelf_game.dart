@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../data/academy_return_config.dart';
@@ -30,7 +31,17 @@ class ShelfGame extends StatefulWidget {
     required this.signs,
     required this.onDrop,
     this.enabled = true,
+    this.pan,
+    this.dragging,
   });
+
+  /// The view of the picture (see [CoverMapper.pan]); the places, plates and
+  /// the spine stay glued to the picture while it moves. Null = centred.
+  final ValueListenable<double>? pan;
+
+  /// Set to true while the book is being dragged, so the screen does not pan
+  /// the view under the player's finger.
+  final ValueNotifier<bool>? dragging;
 
   final AcademyReturnConfig config;
 
@@ -52,28 +63,23 @@ class ShelfGame extends StatefulWidget {
   /// The rectangle of the waiting book on a screen of [size].
   static Rect startBookRect(Size size, AcademyReturnConfig cfg) {
     final h = cfg.bookHeight * size.height;
-    final c =
-        Offset(cfg.bookStart.dx * size.width, cfg.bookStart.dy * size.height);
+    final start = cfg.bookStartFor(size);
+    final c = Offset(start.dx * size.width, start.dy * size.height);
     return Rect.fromCenter(center: c, width: h * _kCoverAspect, height: h);
   }
 
-  /// The centre of a place on screen. On a narrow screen the cover crop hides
-  /// the hanging shelves, so the place is kept inside the screen (the game
-  /// stays playable; the picture of the shelf is simply not behind it).
-  static Offset centreOf(ShelfPlaceDef p, Size size) {
-    final c = CoverMapper(size).toScreen(p.x, p.y);
-    final side = CoverMapper(size).side;
-    final margin = math.max(size.width * 0.12, p.w * side);
-    return Offset(c.dx.clamp(margin, size.width - margin).toDouble(), c.dy);
-  }
+  /// The centre of a place on screen: a point of the picture, glued to it.
+  static Offset centreOf(ShelfPlaceDef p, Size size, [double pan = 0.5]) =>
+      CoverMapper(size, pan: pan).toScreen(p.x, p.y);
 
   /// The plates and places, for the speech bubbles to keep off.
-  static List<Rect> keepClear(Size size, AcademyReturnConfig cfg) {
+  static List<Rect> keepClear(Size size, AcademyReturnConfig cfg,
+      [double pan = 0.5]) {
     final side = CoverMapper(size).side;
     return [
       for (final p in cfg.places)
         Rect.fromCenter(
-                center: centreOf(p, size),
+                center: centreOf(p, size, pan),
                 width: cfg.plateW * side,
                 height: (p.h + cfg.plateH + cfg.plateGap) * side)
             .inflate(cfg.bobAmp * size.height),
@@ -87,8 +93,7 @@ class ShelfGame extends StatefulWidget {
 class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
   /// Runs for a minute and repeats: every bob period divides 60.
   late final AnimationController _clock =
-      AnimationController(vsync: this, duration: const Duration(seconds: 60))
-        ..repeat();
+      AnimationController(vsync: this, duration: const Duration(seconds: 60));
   late final AnimationController _move = AnimationController(vsync: this);
 
   BookMode _mode = BookMode.idle;
@@ -101,6 +106,13 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
   BookMode get mode => _mode;
 
   @override
+  void initState() {
+    super.initState();
+    // Still shelves (amplitude 0) need no clock.
+    if (widget.config.bobAmp > 0) _clock.repeat();
+  }
+
+  @override
   void dispose() {
     _clock.dispose();
     _move.dispose();
@@ -111,12 +123,14 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
 
   double get _seconds => _clock.value * 60;
 
+  double get _pan => widget.pan?.value ?? 0.5;
+
   /// The place [i] now, bobbing.
   Rect placeRect(int i, Size size) {
     final cfg = widget.config;
     final p = cfg.places[i];
     final side = CoverMapper(size).side;
-    final c = ShelfGame.centreOf(p, size);
+    final c = ShelfGame.centreOf(p, size, _pan);
     final dy = math.sin(2 * math.pi * (_seconds / p.bobSeconds + p.phase)) *
         cfg.bobAmp *
         size.height;
@@ -146,6 +160,7 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
     final rect = ShelfGame.startBookRect(size, widget.config);
     if (!rect.contains(e.localPosition)) return;
     _pid = e.pointer;
+    widget.dragging?.value = true;
     setState(() {
       _mode = BookMode.dragging;
       _pointer = e.localPosition;
@@ -164,6 +179,7 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
   void _up(PointerEvent e, Size size, {bool cancel = false}) {
     if (e.pointer != _pid) return;
     _pid = null;
+    widget.dragging?.value = false;
     final place = cancel ? -1 : _placeAt(e.localPosition, size);
     final result = dropResult(place, widget.signs);
     _from = e.localPosition;
@@ -204,7 +220,8 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
         onPointerUp: (e) => _up(e, size),
         onPointerCancel: (e) => _up(e, size, cancel: true),
         child: AnimatedBuilder(
-          animation: Listenable.merge([_clock, _move]),
+          animation: Listenable.merge(
+              [_clock, _move, if (widget.pan != null) widget.pan!]),
           builder: (context, _) => Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,

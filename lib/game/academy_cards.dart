@@ -8,54 +8,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 // ── The card prices ──────────────────────────────────────────────────────────
 
 /// One card the Academy pays with. Prices come from
-/// `assets/data/academy_return.json`.
+/// `assets/data/academy_return.json`. The recipe is not a card: it is the
+/// free gift of the quest.
 @immutable
 class AcademyCardDef {
   const AcademyCardDef({
     required this.id,
     required this.image,
     required this.price,
-    this.isRecipe = false,
-    this.title = '',
   });
 
   final String id;
   final String image;
   final int price;
-
-  /// The recipe card: always given, even when the stars do not reach its price.
-  final bool isRecipe;
-
-  /// Label drawn on the recipe card's back (code, no picture).
-  final String title;
 }
 
-/// What taking [card] costs now: a hero costs its price; the recipe costs its
-/// price or whatever stars are left, so the score never goes below 0.
-int chargeFor(AcademyCardDef card, int stars) {
-  final have = stars < 0 ? 0 : stars;
-  if (!card.isRecipe) return card.price;
-  return card.price < have ? card.price : have;
-}
-
-/// The stars kept back for the recipe while it is not taken yet, so heroes
-/// cannot eat its price (the recipe is the reward of the quest).
-int reservedFor(List<AcademyCardDef> cards, Set<String> taken) {
-  var sum = 0;
-  for (final c in cards) {
-    if (c.isRecipe && !taken.contains(c.id)) sum += c.price;
-  }
-  return sum;
-}
-
-/// True when [card] can be taken with [stars] stars.
-bool canTakeCard(AcademyCardDef card, List<AcademyCardDef> all,
-    Set<String> taken, int stars) {
-  if (taken.contains(card.id)) return false;
-  if (card.isRecipe) return true;
-  final free = stars - reservedFor(all, taken);
-  return free >= card.price;
-}
+/// True when [card] can be taken with [stars] stars: not taken yet and
+/// paid in full. The stars never go below 0.
+bool canTakeCard(AcademyCardDef card, Set<String> taken, int stars) =>
+    !taken.contains(card.id) && stars >= card.price;
 
 // ── The taken cards ──────────────────────────────────────────────────────────
 
@@ -119,13 +90,12 @@ class AcademyCardsStore extends ChangeNotifier {
 // ── The shelf game ───────────────────────────────────────────────────────────
 
 /// The signs on the brass plates. The leaf is the one on the book's spine.
-enum ShelfSign { leaf, moon, skull, mushroom }
+enum ShelfSign { leaf, moon, skull }
 
 /// One sign for each place: the leaf at a random place, the false signs
-/// shuffled over the others. [count] is at most 4 (one of each sign).
-List<ShelfSign> assignSigns(math.Random random, {int count = 4}) {
-  final fakes = [ShelfSign.moon, ShelfSign.skull, ShelfSign.mushroom]
-    ..shuffle(random);
+/// shuffled over the others. [count] is at most 3 (one of each sign).
+List<ShelfSign> assignSigns(math.Random random, {int count = 3}) {
+  final fakes = [ShelfSign.moon, ShelfSign.skull]..shuffle(random);
   final leafAt = random.nextInt(count);
   final out = <ShelfSign>[];
   var f = 0;

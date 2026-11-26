@@ -60,7 +60,11 @@ class BubbleEntry {
 /// each other. When a new bubble appears the older ones glide aside; one that
 /// finds no room shrinks to a "…" chip that reopens on tap.
 class BubbleStage extends StatefulWidget {
-  const BubbleStage({super.key, required this.entries, this.avoid});
+  const BubbleStage(
+      {super.key, required this.entries, this.avoid, this.pan = 0.5});
+
+  /// The view of a picture wider than the screen (see [CoverMapper.pan]).
+  final double pan;
 
   /// Oldest first.
   final List<BubbleEntry> entries;
@@ -83,8 +87,8 @@ class _BubbleStageState extends State<BubbleStage> {
   /// Pages per (language, width, text); measuring is not free.
   final Map<String, List<String>> _pageCache = {};
 
-  List<String> _pagesFor(String text, String lang, double textW, double scale,
-      TextStyle style) {
+  List<String> _pagesFor(
+      String text, String lang, double textW, double scale, TextStyle style) {
     final key = '$lang|${textW.round()}|$scale|${style.fontSize}|$text';
     if (_pageCache.length > 200) _pageCache.clear();
     return _pageCache.putIfAbsent(
@@ -129,7 +133,7 @@ class _BubbleStageState extends State<BubbleStage> {
           final entry = byId[id]!;
           final a = entry.anchor;
           final p = a.onImage
-              ? CoverMapper(size).toScreen(a.x, a.y)
+              ? CoverMapper(size, pan: widget.pan).toScreen(a.x, a.y)
               : Offset(a.x * size.width, a.y * size.height);
           final face = (a.faceW <= 0 || a.faceH <= 0)
               ? Rect.zero
@@ -146,8 +150,7 @@ class _BubbleStageState extends State<BubbleStage> {
           pages[id] = list;
           pageNow[id] = page;
           double heightFor(double w) => bubbleHeight(
-              measureBubbleText(list[page], style, w - padX, scale),
-              panel);
+              measureBubbleText(list[page], style, w - padX, scale), panel);
 
           specs.add(BubbleSpec(
             id: id,
@@ -438,8 +441,8 @@ class _BubbleViewState extends State<_BubbleView> {
                             key: ValueKey(key),
                             text: pageText,
                             controller: _typing,
-                            style: bubbleTextStyle(
-                                fontSize: widget.panel.px(19)),
+                            style:
+                                bubbleTextStyle(fontSize: widget.panel.px(19)),
                             onFinished: () {
                               if (mounted) {
                                 setState(() => _finishedKey = key);

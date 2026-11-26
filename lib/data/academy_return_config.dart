@@ -106,6 +106,10 @@ class AcademyReturnConfig {
   Map<String, dynamic> get _plate =>
       (_shelf['plate'] as Map?)?.cast<String, dynamic>() ?? const {};
 
+  /// Where the view stands during the shelf game on a narrow screen:
+  /// 0 = the left edge of the picture (the shelves), 1 = the right edge.
+  double get shelfView => _d(_shelf, 'shelfView', 0);
+
   /// Bob amplitude as a fraction of the screen height.
   double get bobAmp => _d(_shelf, 'bobAmp', 0.015);
 
@@ -120,8 +124,13 @@ class AcademyReturnConfig {
   Map<String, dynamic> get _book =>
       (_shelf['book'] as Map?)?.cast<String, dynamic>() ?? const {};
 
-  /// Where the book waits: fractions of the screen.
-  Offset get bookStart => Offset(_d(_book, 'x', 0.5), _d(_book, 'y', 0.62));
+  /// Where the book waits: fractions of the screen. On a portrait screen it
+  /// waits lower, so it does not cover the places on the shelves.
+  Offset bookStartFor(Size size) => Offset(
+      _d(_book, 'x', 0.5),
+      size.width < size.height
+          ? _d(_book, 'yPortrait', 0.80)
+          : _d(_book, 'y', 0.62));
 
   /// Book height as a fraction of the screen height.
   double get bookHeight => _d(_book, 'height', 0.30);
@@ -137,8 +146,6 @@ class AcademyReturnConfig {
             id: c['id'].toString(),
             image: c['image'].toString(),
             price: ((c['price'] as num?) ?? 0).toInt(),
-            isRecipe: c['recipe'] == true,
-            title: c['recipe'] == true ? text('recipe_label') : '',
           ),
       ];
 
@@ -150,6 +157,9 @@ class AcademyReturnConfig {
     final d = (_cards['deck'] as Map?)?.cast<String, dynamic>() ?? const {};
     return Offset(_d(d, 'x', 0.5), _d(d, 'y', 0.8));
   }
+
+  /// Where the view glides to for the cards (the desk): 0.5 = the middle.
+  double get deskView => _d(_cards, 'deskView', 0.5);
 
   /// Card height as a fraction of the screen height.
   double get cardHeight => _d(_cards, 'cardHeight', 0.30);

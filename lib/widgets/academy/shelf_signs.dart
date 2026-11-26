@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../game/academy_cards.dart' show ShelfSign;
@@ -109,27 +107,6 @@ void drawSign(Canvas canvas, ShelfSign sign, Rect box, Color color) {
                 height: box.height * 0.22),
             hole);
       }
-    case ShelfSign.mushroom:
-      final cap = Rect.fromLTWH(box.left, box.top, box.width, box.height * 0.7);
-      canvas.drawArc(cap, math.pi, math.pi, true, paint);
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              Rect.fromLTWH(
-                  box.left + box.width * 0.36,
-                  box.top + box.height * 0.34,
-                  box.width * 0.28,
-                  box.height * 0.64),
-              Radius.circular(box.width * 0.1)),
-          paint);
-      final dot = Paint()..color = _brass.withOpacity(0.8);
-      canvas.drawCircle(
-          Offset(box.left + box.width * 0.3, box.top + box.height * 0.2),
-          box.width * 0.07,
-          dot);
-      canvas.drawCircle(
-          Offset(box.left + box.width * 0.62, box.top + box.height * 0.14),
-          box.width * 0.06,
-          dot);
   }
 }
 

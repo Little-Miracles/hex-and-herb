@@ -10,3 +10,8 @@
 - [x] 8. Debug jump `debug_jump_academy_return` (300 stars)
 - [x] 9. Tests: pure rules, data file, widget flow, phone portrait, debug jump
 - [x] 10. Build log entry; analyze clean; full run
+- [x] 11. Recipe as a free gift on its own sheet (`recipe_sheet.dart`), print through `buildPrintHtml`, new print-unavailable text
+- [x] 12. Six cards with price tags (heroes 150, crossroads 50); no recipe card, no reserve; pure price tests updated
+- [x] 13. A taken card slides to "My cards", the fan closes the gap; viewer with "Print my cards"; Crossroads line
+- [x] 14. Three real shelf places, plates leaf/moon/skull, no bobbing (`bobAmp` 0)
+- [x] 15. Rubber view: pan arrows and drag, places/spine/bubbles glued to the picture, glide to the desk; tests at 390 x 844 and 844 x 390

@@ -9,43 +9,121 @@
     "print": "Print my cards",
     "farewell": "Thank you, apprentice. The crossroads will call you again.",
     "play_again": "Play again",
-    "recipe_label": "Vodyanoy's Morning Elixir",
-    "print_unavailable": "Printing is not available here. Open the game in a web browser to save your book."
+    "print_unavailable": "Printing is not available here — open the game in a browser to print.",
+    "recipe_gift": "You walked the whole road, apprentice. The recipe is our gift to you — keep it, print it, cook it.",
+    "print_recipe": "Print the recipe",
+    "my_cards": "My cards",
+    "price_tag": "{n} ★",
+    "crossroads_line": "A magic travel card. Lay the yarn ball, the clear crystal key and the labradorite on it, look into the card — and the crossroads will take you back."
   },
-  "clip": { "frames": 60, "fps": 12 },
+  "clip": {
+    "frames": 60,
+    "fps": 12
+  },
   "ghosts": {
-    "librarian": { "x": 0.35, "y": 0.317, "side": "right", "color": "0xFF7FE9E0", "faceW": 0.07, "faceH": 0.09 },
-    "reader": { "x": 0.65, "y": 0.337, "side": "right", "color": "0xFFB9A7FF", "faceW": 0.07, "faceH": 0.09 }
+    "librarian": {
+      "x": 0.35,
+      "y": 0.317,
+      "side": "right",
+      "color": "0xFF7FE9E0",
+      "faceW": 0.07,
+      "faceH": 0.09
+    },
+    "reader": {
+      "x": 0.65,
+      "y": 0.337,
+      "side": "right",
+      "color": "0xFFB9A7FF",
+      "faceW": 0.07,
+      "faceH": 0.09
+    }
   },
   "shelf": {
     "places": [
-      { "x": 0.200, "y": 0.250, "w": 0.036, "h": 0.070, "bobSeconds": 6, "phase": 0.00 },
-      { "x": 0.270, "y": 0.490, "w": 0.036, "h": 0.070, "bobSeconds": 5, "phase": 0.20 },
-      { "x": 0.270, "y": 0.600, "w": 0.036, "h": 0.070, "bobSeconds": 6, "phase": 0.45 },
-      { "x": 0.270, "y": 0.700, "w": 0.036, "h": 0.070, "bobSeconds": 5, "phase": 0.70 }
+      {
+        "x": 0.278,
+        "y": 0.474,
+        "w": 0.036,
+        "h": 0.07,
+        "bobSeconds": 6,
+        "phase": 0.0
+      },
+      {
+        "x": 0.278,
+        "y": 0.578,
+        "w": 0.036,
+        "h": 0.07,
+        "bobSeconds": 5,
+        "phase": 0.2
+      },
+      {
+        "x": 0.18,
+        "y": 0.378,
+        "w": 0.036,
+        "h": 0.07,
+        "bobSeconds": 6,
+        "phase": 0.45
+      }
     ],
-    "plate": { "w": 0.052, "h": 0.024, "gap": 0.004 },
-    "bobAmp": 0.015,
+    "plate": {
+      "w": 0.052,
+      "h": 0.024,
+      "gap": 0.004
+    },
+    "bobAmp": 0,
     "hitSlop": 0.012,
     "leafPoints": 10,
     "wrongPenalty": 1,
-    "book": { "x": 0.5, "y": 0.62, "height": 0.30 },
+    "book": {
+      "x": 0.5,
+      "y": 0.62,
+      "yPortrait": 0.8,
+      "height": 0.3
+    },
     "returnMs": 450,
-    "settleMs": 260
+    "settleMs": 260,
+    "shelfView": 0.0
   },
   "cards": {
-    "deck": { "x": 0.5, "y": 0.80 },
-    "cardHeight": 0.30,
+    "deck": {
+      "x": 0.5,
+      "y": 0.8
+    },
+    "cardHeight": 0.3,
     "list": [
-      { "id": "recipe", "image": "assets/images/academy/cards/card_back.webp", "price": 100, "recipe": true },
-      { "id": "crossroads", "image": "assets/images/academy/cards/card_crossroads.webp", "price": 100 },
-      { "id": "vodyanoy", "image": "assets/images/academy/cards/card_vodyanoy.webp", "price": 100 },
-      { "id": "leshy", "image": "assets/images/academy/cards/card_leshy.webp", "price": 100 },
-      { "id": "dragon", "image": "assets/images/academy/cards/card_dragon.webp", "price": 100 },
-      { "id": "mage", "image": "assets/images/academy/cards/card_mage.webp", "price": 100 },
-      { "id": "yaga", "image": "assets/images/academy/cards/card_yaga.webp", "price": 100 }
+      {
+        "id": "crossroads",
+        "image": "assets/images/academy/cards/card_crossroads.webp",
+        "price": 50
+      },
+      {
+        "id": "vodyanoy",
+        "image": "assets/images/academy/cards/card_vodyanoy.webp",
+        "price": 150
+      },
+      {
+        "id": "leshy",
+        "image": "assets/images/academy/cards/card_leshy.webp",
+        "price": 150
+      },
+      {
+        "id": "dragon",
+        "image": "assets/images/academy/cards/card_dragon.webp",
+        "price": 150
+      },
+      {
+        "id": "mage",
+        "image": "assets/images/academy/cards/card_mage.webp",
+        "price": 150
+      },
+      {
+        "id": "yaga",
+        "image": "assets/images/academy/cards/card_yaga.webp",
+        "price": 150
+      }
     ],
-    "back": "assets/images/academy/cards/card_back.webp"
+    "back": "assets/images/academy/cards/card_back.webp",
+    "deskView": 0.5
   },
   "debugStars": 300
 }

@@ -9,3 +9,10 @@
 - `JournalState.award` (stars without a journal line) and `JournalState.spend` (a payment, never below 0) are new.
 - `buildCardsPrintHtml` in `print_page.dart`; card pictures are printed by full web address (`Uri.base`), so the page needs no other file.
 - Voices: `ghost_librarian` -> `voice_mummy`, `ghost_reader` -> `voice_vampire` in `dialogue.json`.
+
+## Changes of 26 November (evening)
+- `lib/widgets/academy/recipe_sheet.dart`: the floating parchment (code-drawn, `SlotArt` slot `recipe_sheet`, picture optional) and its print button. Rubber: sizes from the sheet width (`PanelScale`), the text scrolls inside.
+- `card_table.dart` now owns the whole desk: `DeskLayout.of(size, top, cardHeight)` gives the sheet, fan and stack rects (landscape: sheet left, fan middle, stack right; portrait: sheet top left, stack top right, fan below). Taking a card starts a flight (quadratic arc, 0.6 s) and a 0.4 s close of the gap (`_k` interpolates each card's place). The viewer of the stack, the price tags and the Crossroads line live here; text under a large card sits in a `FittedBox`, so it never leaves the screen.
+- `academy_cards.dart`: `canTakeCard(card, taken, stars)`; `chargeFor`, `reservedFor` and the recipe flag are gone; `ShelfSign` has no mushroom.
+- View: `CoverMapper(size, pan:)` and `CoverFrames(alignment:)` take the view (0 left .. 1 right; 0.5 = the old centred cover). `AcademyReturnScreen` has `_pos`, `_panArrows`, `_arrowStep`, `_arrowDown`, a drag (same code as `yaga_hut_screen.dart`), and glides to `cards.deskView`. `ShelfGame(pan:, dragging:)` and `BubbleStage(pan:)` follow the view; no clamp. The drag does not pan while the book is dragged. On a portrait screen the waiting book stands lower (`book.yPortrait`) so it does not cover the places.
+- Flow: right drop, "There...", sheet + gift line, count line, cards deal.
