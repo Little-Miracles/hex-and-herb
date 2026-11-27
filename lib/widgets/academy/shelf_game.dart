@@ -60,10 +60,19 @@ class ShelfGame extends StatefulWidget {
   static Key placeKey(int i) => ValueKey('shelf_place_$i');
   static Key plateKey(int i) => ValueKey('shelf_plate_$i');
 
-  /// The rectangle of the waiting book on a screen of [size].
-  static Rect startBookRect(Size size, AcademyReturnConfig cfg) {
+  /// The rectangle of the waiting book on a screen of [size]. On a portrait
+  /// screen the book lies on the desk of the picture and pans with it.
+  static Rect startBookRect(Size size, AcademyReturnConfig cfg,
+      [double pan = 0.5]) {
+    if (size.width < size.height) {
+      final m = CoverMapper(size, pan: pan);
+      final h = cfg.bookPicHeight * m.side;
+      final p = cfg.bookOnPicture;
+      return Rect.fromCenter(
+          center: m.toScreen(p.dx, p.dy), width: h * _kCoverAspect, height: h);
+    }
     final h = cfg.bookHeight * size.height;
-    final start = cfg.bookStartFor(size);
+    final start = cfg.bookStart;
     final c = Offset(start.dx * size.width, start.dy * size.height);
     return Rect.fromCenter(center: c, width: h * _kCoverAspect, height: h);
   }
@@ -157,7 +166,7 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
   void _down(PointerDownEvent e, Size size) {
     if (!widget.enabled || _pid != null) return;
     if (_mode != BookMode.idle) return;
-    final rect = ShelfGame.startBookRect(size, widget.config);
+    final rect = ShelfGame.startBookRect(size, widget.config, _pan);
     if (!rect.contains(e.localPosition)) return;
     _pid = e.pointer;
     widget.dragging?.value = true;
@@ -251,7 +260,7 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
                 child: ShelfPlate(sign: widget.signs[i], size: plate.size))));
     }
 
-    final start = ShelfGame.startBookRect(size, cfg);
+    final start = ShelfGame.startBookRect(size, cfg, _pan);
     final spineH = cfg.places.first.h * side;
     Rect spineAt(Offset c) => Rect.fromCenter(
         center: c, width: spineH * _kSpineAspect, height: spineH);

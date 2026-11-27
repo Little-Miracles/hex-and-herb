@@ -1,0 +1,48 @@
+{
+  "vodyanoy_elixir": {
+    "title": "Vodyanoy's Morning Elixir",
+    "subtitle": "A gentle, fresh start to your morning",
+    "image": "assets/images/finale/elixir.webp",
+    "ingredientsTitle": "For one glass (200 ml)",
+    "ingredients": [
+      { "id": "aloe_gel", "name": "Aloe vera gel", "amount": "15 g", "note": "1 tbsp, clear gel only" },
+      { "id": "lemon", "name": "Lemon juice", "amount": "15 ml", "note": "½ small lemon" },
+      { "id": "ginger", "name": "Ginger", "amount": "1 g", "note": "1 thin slice" },
+      { "id": "turmeric", "name": "Turmeric", "amount": "2–3 g", "note": "2–3 cm fresh root" },
+      { "id": "thyme", "name": "Thyme", "amount": "1 sprig", "note": "3–4 cm" },
+      { "id": "marjoram", "name": "Marjoram", "amount": "2–3 leaves", "note": "" },
+      { "id": "rosemary", "name": "Rosemary", "amount": "1–1.5 cm", "note": "a tiny piece" },
+      { "id": "water", "icon": "water", "name": "Water", "amount": "200 ml", "note": "room-warm" },
+      { "id": "honey", "name": "Honey", "amount": "½ tsp", "note": "optional" },
+      { "id": "flaxseed_oil", "name": "Flaxseed oil", "amount": "15 ml", "note": "1 tbsp" }
+    ],
+    "stepsTitle": "How to make it",
+    "steps": [
+      { "icon": "cut", "text": "Cut the clear gel out of the aloe leaf" },
+      { "icon": "rinse", "text": "Rinse the herbs" },
+      { "icon": "blend", "text": "Blend everything except the oil with the water" },
+      { "icon": "timer", "text": "Let it rest 10–15 minutes" },
+      { "icon": "strain", "text": "Blend once more and strain" },
+      { "icon": "spoon", "text": "A spoon of flaxseed oil first — then drink" }
+    ],
+    "noBoil": "No boiling — a cold-blended elixir.",
+    "niceTitle": "Why it's nice",
+    "nice": [
+      { "icon": "sun", "text": "Fresh and light — a calm way to wake up" },
+      { "icon": "leaf", "text": "Ginger and herbs make it aromatic and warming" },
+      { "icon": "water", "text": "A full glass of water to start the day" },
+      { "icon": "lemon", "text": "Lemon gives a bright, fresh taste" },
+      { "icon": "heart", "text": "Turmeric loves a little fat — that is why the oil comes first" }
+    ],
+    "careTitle": "Good to know",
+    "care": [
+      "A home recipe, not a medicine.",
+      "Use only the clear inner aloe gel — never the skin or the yellow layer under it.",
+      "Check for allergies to any ingredient.",
+      "Pregnant, on medication or have a health condition? Ask your doctor first."
+    ],
+    "tipTitle": "Tip",
+    "tip": "Keep rosemary and ginger tiny — they quickly take over the taste.",
+    "footer": "Start your day with care!"
+  }
+}

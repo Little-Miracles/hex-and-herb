@@ -15,7 +15,7 @@ import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
 import 'package:hex_and_herb/screens/academy_return_screen.dart';
 import 'package:hex_and_herb/widgets/academy/card_table.dart';
-import 'package:hex_and_herb/widgets/academy/recipe_sheet.dart';
+import 'package:hex_and_herb/widgets/academy/recipe_card_view.dart';
 import 'package:hex_and_herb/widgets/academy/shelf_game.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -116,7 +116,14 @@ Future<void> _toSheet(WidgetTester tester) async {
   await _toBook(tester);
   await _dropOn(tester, _leaf);
   await _advance(tester, 7000);
-  expect(find.byKey(RecipeSheet.sheetKey), findsOneWidget);
+  expect(find.byKey(AcademyReturnScreen.recipeMiniKey), findsOneWidget);
+}
+
+/// Opens the large recipe card from the small one.
+Future<void> _openCard(WidgetTester tester) async {
+  await tester.tap(find.byKey(AcademyReturnScreen.recipeMiniKey));
+  await _advance(tester, 300);
+  expect(find.byKey(RecipeCardView.cardKey), findsOneWidget);
 }
 
 /// ... and on until the cards are dealt.
@@ -259,13 +266,14 @@ void main() {
       await _dropOn(tester, _leaf);
       final after = JournalState.instance.score; // 10 from the leaf
       await _advance(tester, 7000);
-      expect(find.byKey(RecipeSheet.sheetKey), findsOneWidget);
-      expect(find.byKey(RecipeSheet.printKey), findsOneWidget);
+      expect(find.byKey(AcademyReturnScreen.recipeMiniKey), findsOneWidget);
+      await _openCard(tester);
+      expect(find.byKey(RecipeCardView.printKey), findsOneWidget);
       // The title, the ingredient pictures and the human recipe text.
       final recipe = RecipeData.instance.recipe('vodyanoy_elixir')!;
       expect(find.text("Vodyanoy's Morning Elixir"), findsOneWidget);
       for (final ing in recipe.allIngredients) {
-        expect(find.byKey(RecipeSheet.iconKey(ing.id)), findsOneWidget,
+        expect(find.byKey(RecipeCardView.iconKey(ing.id)), findsOneWidget,
             reason: ing.id);
       }
       expect(JournalState.instance.score, after);
@@ -275,17 +283,21 @@ void main() {
     });
   });
 
-  testWidgets('Print the recipe prints the same page as the book',
+  testWidgets('Print the recipe prints the illustrated card as a picture',
       (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester, stars: 0);
       await _toSheet(tester);
-      await tester.tap(find.byKey(RecipeSheet.printKey));
-      await _advance(tester, 300);
+      await _openCard(tester);
+      await tester.tap(find.byKey(RecipeCardView.printKey));
+      // The card is drawn off screen and saved as a PNG: real async work.
+      for (var i = 0; i < 20 && rig.printed.isEmpty; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(rig.printed.length, 1);
-      expect(rig.printed.single,
-          contains('<h1>Vodyanoy&#39;s Morning Elixir</h1>'));
-      expect(rig.printed.single, contains('<p>'));
+      expect(rig.printed.single, contains('data:image/png;base64,'));
       expect(JournalState.instance.score, 10);
     });
   });
@@ -297,7 +309,8 @@ void main() {
       await _toSheet(tester);
       // The page cannot be printed here.
       rig.printOk = false;
-      await tester.tap(find.byKey(RecipeSheet.printKey));
+      await _openCard(tester);
+      await tester.tap(find.byKey(RecipeCardView.printKey));
       await _advance(tester, 300);
       expect(find.byKey(AcademyReturnScreen.printMessageKey), findsOneWidget);
       expect(
@@ -508,7 +521,7 @@ void main() {
 
         await _dropOn(tester, _leaf);
         await _advance(tester, 7000);
-        final sheet = tester.getRect(find.byKey(RecipeSheet.sheetKey));
+        final sheet = tester.getRect(find.byKey(AcademyReturnScreen.recipeMiniKey));
         expect(_onScreen(sheet, size), isTrue, reason: 'sheet $sheet');
         await _advance(tester, 20000);
         await _advance(tester, 2500);

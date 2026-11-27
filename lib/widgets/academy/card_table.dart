@@ -22,7 +22,7 @@ class DeskLayout {
     required this.stack,
   });
 
-  /// The recipe sheet with its print button.
+  /// The small recipe card (one card's size), mirror of the stack.
   final Rect sheet;
 
   /// The middle of the fan and the height of one card in it.
@@ -44,9 +44,11 @@ class DeskLayout {
           math.min(cardHeightFraction * h, 0.5 * w / (kCardAspect * 3.75));
       final stackW = math.min(0.12 * w, 0.24 * h * kCardAspect);
       return DeskLayout(
-        sheet: Rect.fromLTWH(0.03 * w, contentTop, 0.27 * w,
-            math.max(0, h - contentTop - 0.04 * h)),
-        fanCentre: Offset(0.565 * w, 0.62 * h),
+        sheet: Rect.fromCenter(
+            center: Offset(0.10 * w, 0.42 * h),
+            width: stackW,
+            height: stackW / kCardAspect),
+        fanCentre: Offset(0.565 * w, 0.56 * h),
         cardH: cardH,
         stack: Rect.fromCenter(
             center: Offset(0.90 * w, 0.42 * h),
@@ -59,8 +61,11 @@ class DeskLayout {
     final stackW = math.min(0.22 * w, 0.2 * h * kCardAspect);
     final stackH = stackW / kCardAspect;
     return DeskLayout(
-      sheet: Rect.fromLTWH(0.04 * w, contentTop, 0.62 * w, 0.36 * h),
-      fanCentre: Offset(0.5 * w, 0.72 * h),
+      sheet: Rect.fromCenter(
+          center: Offset(0.15 * w, contentTop + stackH / 2 + 0.01 * h),
+          width: stackW,
+          height: stackH),
+      fanCentre: Offset(0.5 * w, 0.64 * h),
       cardH: cardH,
       stack: Rect.fromCenter(
           center: Offset(0.85 * w, contentTop + stackH / 2 + 0.01 * h),

@@ -124,13 +124,17 @@ class AcademyReturnConfig {
   Map<String, dynamic> get _book =>
       (_shelf['book'] as Map?)?.cast<String, dynamic>() ?? const {};
 
-  /// Where the book waits: fractions of the screen. On a portrait screen it
-  /// waits lower, so it does not cover the places on the shelves.
-  Offset bookStartFor(Size size) => Offset(
-      _d(_book, 'x', 0.5),
-      size.width < size.height
-          ? _d(_book, 'yPortrait', 0.80)
-          : _d(_book, 'y', 0.62));
+  /// Where the book waits on a landscape screen: fractions of the screen.
+  Offset get bookStart => Offset(_d(_book, 'x', 0.5), _d(_book, 'y', 0.62));
+
+  /// Where the book lies on a portrait screen: on the left end of the desk,
+  /// as fractions of the square picture (glued to it, it pans with it), clear
+  /// of the places on the shelves.
+  Offset get bookOnPicture =>
+      Offset(_d(_book, 'picX', 0.38), _d(_book, 'picY', 0.68));
+
+  /// Book height on a portrait screen, as a fraction of the picture side.
+  double get bookPicHeight => _d(_book, 'picHeight', 0.18);
 
   /// Book height as a fraction of the screen height.
   double get bookHeight => _d(_book, 'height', 0.30);

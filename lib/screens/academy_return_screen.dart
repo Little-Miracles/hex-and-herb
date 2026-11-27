@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/rendering.dart';
 
 import '../data/academy_return_config.dart';
 import '../data/progress_reset.dart';
@@ -16,13 +19,14 @@ import '../game/pause_controller.dart';
 import '../main.dart' show Routes;
 import '../theme.dart';
 import '../widgets/academy/card_table.dart';
-import '../widgets/academy/recipe_sheet.dart';
+import '../widgets/academy/recipe_card_view.dart';
 import '../widgets/academy/shelf_game.dart';
 import '../widgets/bevel_button.dart';
 import '../widgets/book_button.dart';
 import '../widgets/cover_frames.dart';
 import '../widgets/finale/print_page.dart';
 import '../widgets/finale/print_service.dart';
+import '../widgets/ingredient_image.dart';
 import '../widgets/finale/recipes_tab.dart' show splitCardParagraphs;
 import '../widgets/play/idle_hint_layer.dart';
 import '../widgets/play/pulse_glow.dart' show makePulseClock;
@@ -33,6 +37,7 @@ import '../widgets/tr_text.dart';
 const String _kAliveDir = 'assets/images/academy';
 const String _kThumpSound = 'assets/audio/tock.mp3';
 const String _kShuffleSound = 'assets/audio/cards_shuffle.mp3';
+const String _kRecipeId = 'vodyanoy_elixir';
 
 enum _Phase { loading, clip, book, cards }
 
@@ -80,6 +85,8 @@ class AcademyReturnScreen extends StatefulWidget {
   static const Key printMessageKey = ValueKey('academy_print_message');
   static const Key arrowLeftKey = ValueKey('academy_arrow_left');
   static const Key arrowRightKey = ValueKey('academy_arrow_right');
+  static const Key recipeMiniKey = ValueKey('academy_recipe_mini');
+  static const Key recipeDimKey = ValueKey('academy_recipe_dim');
 
   @override
   State<AcademyReturnScreen> createState() => _AcademyReturnScreenState();
@@ -112,6 +119,10 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   Size _lastSize = const Size(1280, 800);
 
   bool _sheetOn = false;
+  bool _recipeOpen = false;
+  bool _capturing = false;
+  final GlobalKey _captureKey = GlobalKey();
+  RecipeCardData? _cardData;
   bool _deal = false;
   bool _bookPlaced = false;
   bool _farewellSaid = false;
@@ -146,6 +157,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     try {
       await RecipeData.instance.load();
     } catch (_) {/* the sheet is simply left out */}
+    try {
+      _cardData = await RecipeCardData.load();
+    } catch (_) {/* the recipe card is simply left out */}
     _cfg = cfg;
     _pos.value = cfg.shelfView; // the shelf game starts on the left shelves
     _frames = numberedFrames(_kAliveDir, 'academy_alive', cfg.clipFrames);
@@ -250,10 +264,68 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     }
   }
 
+  /// Width of the card drawn for printing, in logical pixels; it is saved
+  /// at twice that, sharp on an A4 page.
+  static const double _printWidth = 760;
+
+  /// The recipe card as a PNG data URL, or null when it cannot be drawn.
+  Future<String?> _captureCard() async {
+    final data = _cardData;
+    if (data == null) return null;
+    // Every picture of the card must be ready before it is drawn.
+    final paths = <String>[
+      data.text(_kRecipeId, 'image'),
+      for (final ing in data.ingredients(_kRecipeId))
+        if (ing.icon == null) IngredientImage.assetOf(ing.id),
+    ];
+    for (final p in paths) {
+      if (!mounted) return null;
+      try {
+        await precacheImage(AssetImage(p), context);
+      } catch (_) {/* the card shows its fallback */}
+    }
+    if (!mounted) return null;
+    setState(() => _capturing = true);
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      await WidgetsBinding.instance.endOfFrame;
+      final box = _captureKey.currentContext?.findRenderObject();
+      if (box is! RenderRepaintBoundary) return null;
+      final image = await box.toImage(pixelRatio: 2);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (bytes == null) return null;
+      return 'data:image/png;base64,'
+          '${base64Encode(bytes.buffer.asUint8List())}';
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  /// Prints the illustrated recipe card itself (a keepsake of the game);
+  /// when the card cannot be drawn, the text page of the book is printed.
   Future<void> _printRecipe() async {
+    String? card;
+    try {
+      card = await _captureCard()
+          .timeout(const Duration(seconds: 8), onTimeout: () => null);
+    } catch (_) {
+      card = null;
+    }
+    if (card != null) {
+      var ok = false;
+      try {
+        ok = await _printPage(
+            buildCardsPrintHtml([CardPrintPage(imageUrl: card)]));
+      } catch (_) {
+        ok = false;
+      }
+      if (!ok) _showPrintMessage();
+      return;
+    }
     var ok = false;
     try {
-      final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
+      final recipe = RecipeData.instance.recipe(_kRecipeId);
       if (recipe != null) {
         ok = await _printPage(buildPrintHtml(
           cardParagraphs: splitCardParagraphs(recipe.card),
@@ -422,9 +494,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
         final inBook = _phase == _Phase.book && !_bookPlaced;
         final topInset =
             MediaQuery.of(context).padding.top + TopBar.barHeight + 4;
-        final recipe = RecipeData.instance.recipe('vodyanoy_elixir');
         return IdleHintLayer(
-          targetRect: inBook ? ShelfGame.startBookRect(size, cfg) : null,
+          targetRect: inBook ? ShelfGame.startBookRect(size, cfg, _pos.value) : null,
           onSpeak: () {},
           helperBubbleOpen: _bubbles.isNotEmpty,
           active: inBook,
@@ -467,11 +538,14 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                         onPrint: _printCards,
                         deal: _deal,
                         header: _deal ? _playAgainRow(cfg) : null,
-                        sheet: _sheetOn && recipe != null
-                            ? RecipeSheet(
-                                recipe: recipe,
-                                printLabel: cfg.text('print_recipe'),
-                                onPrint: _printRecipe,
+                        sheet: _sheetOn && _hasCard
+                            ? RecipeMiniCard(
+                                key: AcademyReturnScreen.recipeMiniKey,
+                                image: _cardData!
+                                    .text(_kRecipeId, 'image'),
+                                label: cfg.text('my_recipe'),
+                                onOpen: () =>
+                                    setState(() => _recipeOpen = true),
                               )
                             : null,
                       ),
@@ -500,6 +574,19 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                       ],
                     ),
                   ),
+                if (_capturing && _hasCard)
+                  // Drawn beside the screen, never seen: the card for print.
+                  Positioned(
+                    left: size.width + 200,
+                    top: 0,
+                    width: _printWidth,
+                    child: RepaintBoundary(
+                      key: _captureKey,
+                      child: RecipeCardView.printable(
+                          data: _cardData!, recipeId: _kRecipeId),
+                    ),
+                  ),
+                if (_recipeOpen && _hasCard) _recipeCard(size, topInset, cfg),
                 if (_printMessage) _printNote(size, topInset, cfg),
                 const TopBar(bookButton: BookButton()),
               ],
@@ -523,6 +610,44 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
         label: cfg.text('play_again'),
         onPressed: _playAgain,
       ),
+    );
+  }
+
+  bool get _hasCard =>
+      _cardData != null &&
+      _cardData!.has(_kRecipeId) &&
+      RecipeData.instance.recipe(_kRecipeId) != null;
+
+  /// The large recipe card over a dimmed desk; a tap beside it or the cross
+  /// closes it. It takes the screen under the top bar, never more.
+  Widget _recipeCard(Size size, double top, AcademyReturnConfig cfg) {
+    final maxH = size.height - top - size.height * 0.03;
+    final w = math.min(size.width * 0.94, 760.0);
+    return Positioned.fill(
+      child: Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(
+            key: AcademyReturnScreen.recipeDimKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _recipeOpen = false),
+            child: ColoredBox(color: Colors.black.withOpacity(0.6)),
+          ),
+        ),
+        Positioned(
+          top: top,
+          left: (size.width - w) / 2,
+          width: w,
+          height: maxH,
+          child: RecipeCardView(
+            key: RecipeCardView.cardKey,
+            data: _cardData!,
+            recipeId: _kRecipeId,
+            printLabel: cfg.text('print_recipe'),
+            onPrint: _printRecipe,
+            onClose: () => setState(() => _recipeOpen = false),
+          ),
+        ),
+      ]),
     );
   }
 

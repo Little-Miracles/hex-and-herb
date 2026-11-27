@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_web_libraries_in_flutter
 import 'dart:async';
 import 'dart:html' as html;
+import 'dart:js_util' as js_util;
 
 
 /// Prints the page in a hidden frame inside the game's own page. The page is
@@ -23,13 +24,19 @@ class PrintService {
       final loaded = frame.onLoad.first;
       html.document.body!.append(frame);
       await loaded.timeout(const Duration(seconds: 5));
-      final win = frame.contentWindow;
-      if (win is! html.Window) throw StateError('no print window');
+      // dart:html wraps an iframe's window as a cross-frame WindowBase that
+      // has no print(), so the raw JS window is used (the srcdoc frame is
+      // same-origin).
+      final Object? win = js_util.getProperty<Object?>(frame, 'contentWindow');
+      if (win == null) throw StateError('no print window');
       final target = frame;
       // Remove the frame when printing ends, or after a minute at the latest.
-      win.addEventListener('afterprint', (_) => target.remove());
+      js_util.callMethod<void>(win, 'addEventListener', [
+        'afterprint',
+        js_util.allowInterop((Object? _) => target.remove()),
+      ]);
       Timer(const Duration(seconds: 60), target.remove);
-      win.print();
+      js_util.callMethod<void>(win, 'print', const []);
       return true;
     } catch (_) {
       frame?.remove();

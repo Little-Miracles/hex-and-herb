@@ -13,6 +13,7 @@
     "recipe_gift": "You walked the whole road, apprentice. The recipe is our gift to you — keep it, print it, cook it.",
     "print_recipe": "Print the recipe",
     "my_cards": "My cards",
+    "my_recipe": "My recipe",
     "price_tag": "{n} ★",
     "crossroads_line": "A magic travel card. Lay the yarn ball, the clear crystal key and the labradorite on it, look into the card — and the crossroads will take you back."
   },
@@ -77,8 +78,10 @@
     "book": {
       "x": 0.5,
       "y": 0.62,
-      "yPortrait": 0.8,
-      "height": 0.3
+      "height": 0.3,
+      "picX": 0.38,
+      "picY": 0.68,
+      "picHeight": 0.18
     },
     "returnMs": 450,
     "settleMs": 260,
