@@ -111,10 +111,11 @@
   "pourMs": 700,
   "pouchFlyMs": 1000,
   "pointsHerb": 5,
-  "pointsDecoy": 1,
+  "pointsDecoy": 5,
   "pointsDone": 0,
   "pointsBase": 10,
-  "pointsYarn": 10
+  "pointsYarn": 0,
+  "pointsGift": 1
  },
  "texts": {
   "enter_yaga_who": "Fee-fi... who's there? Who dares to sneak into my hut?",

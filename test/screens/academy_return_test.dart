@@ -58,13 +58,14 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
 }
 
 Future<_Rig> _pump(WidgetTester tester,
-    {Size size = _laptop, int stars = 0}) async {
+    {Size size = _laptop, int stars = 0, bool deskButtons = false}) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   SharedPreferences.setMockInitialValues({});
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   VoiceService.instance.backend = RecordingVoice();
-  final cfg = (await tester.runAsync(() => AcademyReturnConfig.load()))!;
+  final loaded = (await tester.runAsync(() => AcademyReturnConfig.load()))!;
+  final cfg = deskButtons ? loaded.withDeskButtons(true) : loaded;
   await tester.runAsync(() async {
     await JournalState.instance.reset();
     await RecipeData.instance.load();
@@ -181,10 +182,11 @@ void main() {
       await _advance(tester, 2000);
       expect(find.byKey(ShelfGame.bookKey), findsNothing);
       await _toBook(tester);
-      // Three places, three plates.
+      // Three places, three glowing frames, the caption; no signs.
       for (var i = 0; i < 3; i++) {
-        expect(find.byKey(ShelfGame.plateKey(i)), findsOneWidget);
+        expect(find.byKey(ShelfGame.frameKey(i)), findsOneWidget);
       }
+      expect(find.byKey(AcademyReturnScreen.findPlaceKey), findsOneWidget);
       expect(find.byKey(ShelfGame.placeKey(3)), findsNothing);
     });
   });
@@ -207,8 +209,11 @@ void main() {
       await _advance(tester, 2000);
       for (var i = 0; i < 3; i++) {
         expect(tester.getRect(find.byKey(ShelfGame.placeKey(i))), before[i]);
-        expect(tester.getRect(find.byKey(ShelfGame.plateKey(i))).top,
-            greaterThan(before[i].bottom - 1));
+        expect(
+            tester
+                .getRect(find.byKey(ShelfGame.frameKey(i)))
+                .contains(before[i].center),
+            isTrue);
       }
     });
   });
@@ -492,7 +497,7 @@ void main() {
   testWidgets('the recipe has Print and Save always; My cards only after a card',
       (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, stars: 290);
+      final rig = await _pump(tester, stars: 290, deskButtons: true);
       await _toCards(tester);
       expect(find.byKey(CardTable.sheetPrintKey), findsOneWidget);
       expect(find.byKey(CardTable.sheetSaveKey), findsOneWidget);
@@ -517,7 +522,7 @@ void main() {
   testWidgets('Save under My cards saves one PNG per taken card',
       (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, stars: 290);
+      final rig = await _pump(tester, stars: 290, deskButtons: true);
       await _toCards(tester);
       await _take(tester, 'dragon');
       await _take(tester, 'crossroads');
@@ -532,10 +537,27 @@ void main() {
     });
   });
 
+  testWidgets('by default no Print/Save on the desk: the treasures plate does it',
+      (tester) async {
+    await quietFonts(() async {
+      await _pump(tester, stars: 290);
+      await _toCards(tester);
+      await _take(tester, 'dragon');
+      for (final k in [
+        CardTable.sheetPrintKey,
+        CardTable.sheetSaveKey,
+        CardTable.stackPrintKey,
+        CardTable.stackSaveKey,
+      ]) {
+        expect(find.byKey(k), findsNothing);
+      }
+    });
+  });
+
   testWidgets('saving fails: a message that fits, shown like the print one',
       (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, stars: 290);
+      final rig = await _pump(tester, stars: 290, deskButtons: true);
       await _toCards(tester);
       rig.saveOk = false;
       await tester.tap(find.byKey(CardTable.sheetSaveKey));
@@ -727,7 +749,7 @@ void main() {
         'rubber ${size.width.toInt()}x${size.height.toInt()}: plate, buttons, Print/Save fit',
         (tester) async {
       await quietFonts(() async {
-        await _pump(tester, size: size, stars: 290);
+        await _pump(tester, size: size, stars: 290, deskButtons: true);
         await _toBook(tester);
         await _dropOn(tester, _leaf);
         await _advance(tester, 7000);
@@ -807,7 +829,7 @@ void main() {
               reason: 'place $i');
           expect(
               _onScreen(
-                  tester.getRect(find.byKey(ShelfGame.plateKey(i))), size),
+                  tester.getRect(find.byKey(ShelfGame.frameKey(i))), size),
               isTrue,
               reason: 'plate $i');
         }

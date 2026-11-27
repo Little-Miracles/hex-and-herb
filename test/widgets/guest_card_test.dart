@@ -108,7 +108,7 @@ void main() {
     expect(find.text(info.statLabel), findsOneWidget);
     expect(find.text(info.statIcon * info.stat), findsOneWidget);
     expect(find.text('Needs:'), findsOneWidget);
-    expect(find.text('Herbal base (Baba Yaga) + essence (Magician)'),
+    expect(find.text("Herbal base from Baba Yaga + essence from the Magician's tower"),
         findsOneWidget);
     expect(find.text('Reward:'), findsOneWidget);
     expect(find.text('+30'), findsOneWidget);

@@ -17,6 +17,8 @@ import '../game/audio_state.dart';
 import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
 import '../game/pause_controller.dart';
+import '../game/star_bank.dart';
+import '../game/voice_service.dart';
 import '../main.dart' show Routes;
 import '../theme.dart';
 import '../widgets/academy/card_table.dart';
@@ -38,8 +40,10 @@ import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
 
 const String _kAliveDir = 'assets/images/academy';
-const String _kThumpSound = 'assets/audio/tock.mp3';
-const String _kShuffleSound = 'assets/audio/cards_shuffle.mp3';
+const String _kRightSound = 'assets/audio/book_right.mp3';
+const String _kWrongSound = 'assets/audio/book_wrong.mp3';
+const String _kShuffleSound = 'assets/audio/cards_rustle.mp3';
+const String _kAliveSound = 'assets/audio/academy_alive.mp3';
 const String _kRecipeId = 'vodyanoy_elixir';
 
 enum _Phase { loading, clip, book, cards }
@@ -101,6 +105,7 @@ class AcademyReturnScreen extends StatefulWidget {
   static const Key arrowLeftKey = ValueKey('academy_arrow_left');
   static const Key arrowRightKey = ValueKey('academy_arrow_right');
   static const Key recipeMiniKey = ValueKey('academy_recipe_mini');
+  static const Key findPlaceKey = ValueKey('academy_find_place');
   static const Key recipeDimKey = ValueKey('academy_recipe_dim');
 
   @override
@@ -172,6 +177,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
 
   Future<void> _init() async {
     final cfg = widget.config ?? await AcademyReturnConfig.load();
+    // The ghosts' voices: when the Academy is the first screen of the page
+    // (the debug button, a reload) nothing else has loaded them.
+    await VoiceService.instance.load();
     await _store.load();
     try {
       await RecipeData.instance.load();
@@ -180,7 +188,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
       _cardData = await RecipeCardData.load();
     } catch (_) {/* the recipe card is simply left out */}
     _cfg = cfg;
-    _pos.value = cfg.shelfView; // the shelf game starts on the left shelves
+    // The clip starts centred, exactly as the crossroads drop showed its
+    // first frame; when it ends the view glides to the shelves.
+    _pos.value = 0.5;
     _frames = numberedFrames(_kAliveDir, 'academy_alive', cfg.clipFrames);
     _signs =
         assignSigns(widget.random ?? math.Random(), count: cfg.places.length);
@@ -194,6 +204,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     }
     if (!mounted) return;
     setState(() => _phase = _Phase.clip);
+    // The library comes alive: bells, ghostly air, the scroll, the shelves.
+    _effect(_kAliveSound, volume: 0.9);
   }
 
   // ── The story ────────────────────────────────────────────────────────────
@@ -201,6 +213,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   void _clipDone() {
     if (!mounted || _phase != _Phase.clip) return;
     setState(() => _phase = _Phase.book);
+    _glideTo(_cfg!.shelfView);
     _say('librarian', _cfg!.text('welcome'));
   }
 
@@ -227,7 +240,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   void _effect(String path, {double volume = 1}) {
     final audio = AudioStateScope.maybeOf(context);
     if (audio == null) return;
-    AudioService.instance.playEffect(path, audio, volume: volume).ignore();
+    AudioService.instance.playLayer(path, audio, volume: volume).ignore();
   }
 
   Future<void> _onDrop(int place, ShelfDrop result) async {
@@ -236,7 +249,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
       case ShelfDrop.right:
         setState(() => _bookPlaced = true);
         _journal.award(cfg.leafPoints);
-        _effect(_kThumpSound, volume: 0.7);
+        _effect(_kRightSound, volume: 0.9);
         await _say('librarian', cfg.text('right_place'));
         if (!mounted) return;
         // The recipe is the gift of the quest: it floats in whatever the
@@ -255,6 +268,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
         _checkEnd();
       case ShelfDrop.wrong:
         _journal.deduct(cfg.wrongPenalty);
+        _effect(_kWrongSound, volume: 0.9);
         _say('reader', cfg.text('wrong_place')).ignore();
       case ShelfDrop.none:
         break;
@@ -289,7 +303,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
       if (!mounted) return;
       _plateTimer?.cancel();
       _plateTimer = PausableTimer(const Duration(seconds: 2), () {
-        if (mounted) setState(() => _plateOn = true);
+        if (mounted) _openPlate();
       });
     });
   }
@@ -301,8 +315,17 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
       return;
     }
     _plateTimer?.cancel();
-    setState(() => _plateOn = true);
+    _openPlate();
   }
+
+  /// The treasures plate; the stars left are kept for the next journey.
+  void _openPlate() {
+    setState(() => _plateOn = true);
+    StarBank.instance.keep(_journal.score).ignore();
+  }
+
+  /// Stars spent on the cards of this journey.
+  int get _spent => _takenCards.fold(0, (sum, c) => sum + c.price);
 
   /// Width of the card drawn for printing, in logical pixels; it is saved
   /// at twice that, sharp on an A4 page.
@@ -622,6 +645,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   Future<void> _playAgain() async {
     if (_leaving) return;
     _leaving = true;
+    await StarBank.instance.keep(_journal.score);
     await resetAll();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
@@ -635,7 +659,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     if (_phase == _Phase.loading || cfg == null) {
       return const Scaffold(
         backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator()),
+        // The first frame of the clip while the frames load: the crossroads
+        // drop opened onto it, so there is no black gap (27 Nov).
+        body: CoverImage(path: '$_kAliveDir/academy_alive_01.webp'),
       );
     }
     return Scaffold(
@@ -688,9 +714,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                         stars: _journal.score,
                         onTake: _take,
                         onPrint: _printCards,
-                        onSave: _saveCards,
+                        onSave: cfg.deskButtons ? _saveCards : null,
                         onSheetPrint: () => _guarded(_printRecipe),
-                        onSheetSave: _saveRecipe,
+                        onSheetSave: cfg.deskButtons ? _saveRecipe : null,
                         deal: _deal,
                         header: _deal ? _doneRow(cfg) : null,
                         sheet: _sheetOn && _hasCard
@@ -707,6 +733,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                     ),
                   ),
                 if (_phase != _Phase.clip) _panArrows(size),
+                if (inBook) _findPlaceCaption(size, topInset, cfg),
                 if (_bubbles.isNotEmpty)
                   ValueListenableBuilder<double>(
                     valueListenable: _pos,
@@ -797,6 +824,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
           config: cfg,
           recipeImage: _hasCard ? _cardData!.text(_kRecipeId, 'image') : null,
           cards: _takenCards,
+          spent: _spent,
+          left: _journal.score,
           onSaveAll: _saveAll,
           onPrintAll: _printAll,
           onPlayAgain: _playAgain,
@@ -813,6 +842,42 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     _leaving = true;
     await Navigator.pushNamed(context, Routes.theEnd);
     _leaving = false;
+  }
+
+  /// "Find the right place for your book", under the top bar while the book
+  /// waits (the places have no signs: the player guesses).
+  Widget _findPlaceCaption(Size size, double top, AcademyReturnConfig cfg) {
+    final font = math.max(13.0, math.min(size.width * 0.045, 22.0));
+    return Positioned(
+      top: top + 6,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Center(
+          child: Container(
+            key: AcademyReturnScreen.findPlaceKey,
+            constraints: BoxConstraints(maxWidth: size.width * 0.86),
+            padding: EdgeInsets.symmetric(
+                horizontal: font * 0.9, vertical: font * 0.4),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.55),
+              borderRadius: BorderRadius.circular(font),
+              border: Border.all(
+                  color: HexColors.goldenGlow.withOpacity(0.6), width: 1.2),
+            ),
+            child: Text(cfg.text('find_place'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: HexColors.goldenGlow,
+                    fontSize: font,
+                    fontWeight: FontWeight.w700,
+                    shadows: const [
+                      Shadow(color: Colors.black, blurRadius: 6)
+                    ])),
+          ),
+        ),
+      ),
+    );
   }
 
   bool get _hasCard =>

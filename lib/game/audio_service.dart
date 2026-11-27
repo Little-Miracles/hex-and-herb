@@ -118,6 +118,96 @@ class AudioService {
 
   final Map<String, bool> _present = {};
 
+  // ── The effect layer ─────────────────────────────────────────────────────
+  // Short effects (a thump, a rustle, a pop) and the quill's scratching on
+  // their own players, so they never cut a character's voice and a voice
+  // never cuts them. The single [_player] keeps the voices and music.
+
+  final List<AudioPlayer> _layer = [];
+  AudioPlayer? _layerLoop;
+
+  /// Plays [assetPath] once on the effect layer, over whatever is playing.
+  /// A missing file or a muted game plays nothing and throws nothing.
+  Future<bool> playLayer(String assetPath, AudioState audioState,
+      {double volume = 1.0}) async {
+    if (!_playbackAllowed || !audioState.isSoundOn) return false;
+    if (!await _exists(assetPath)) return false;
+    final player = AudioPlayer();
+    _layer.add(player);
+    try {
+      await player.setReleaseMode(ReleaseMode.release);
+      await player.setVolume(volume.clamp(0.0, 1.0));
+      await player.setSourceAsset(_strip(assetPath));
+      player.onPlayerComplete.first.then((_) {
+        _layer.remove(player);
+        player.dispose();
+      }).ignore();
+      await player.resume();
+      return true;
+    } on Exception catch (e) {
+      debugPrint('[AudioService] failed to playLayer "$assetPath": $e');
+      _layer.remove(player);
+      await player.dispose();
+      return false;
+    }
+  }
+
+  /// Loops [assetPath] on the effect layer (one loop at a time) until
+  /// [stopLayer].
+  Future<void> loopLayer(String assetPath, AudioState audioState,
+      {double volume = 1.0}) async {
+    await stopLayerLoop();
+    if (!_playbackAllowed || !audioState.isSoundOn) return;
+    if (!await _exists(assetPath)) return;
+    final player = AudioPlayer();
+    _layerLoop = player;
+    try {
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.setVolume(volume.clamp(0.0, 1.0));
+      await player.setSourceAsset(_strip(assetPath));
+      if (_layerLoop == player) await player.resume();
+    } on Exception catch (e) {
+      debugPrint('[AudioService] failed to loopLayer "$assetPath": $e');
+      if (_layerLoop == player) _layerLoop = null;
+      await player.dispose();
+    }
+  }
+
+  /// Stops the layer's loop (the effects that are playing end by themselves).
+  Future<void> stopLayerLoop() async {
+    final p = _layerLoop;
+    _layerLoop = null;
+    await p?.dispose();
+  }
+
+  /// Stops everything on the effect layer (leaving a screen, muting).
+  Future<void> stopLayer() async {
+    await stopLayerLoop();
+    final all = List<AudioPlayer>.of(_layer);
+    _layer.clear();
+    for (final p in all) {
+      await p.dispose();
+    }
+  }
+
+  static String _strip(String assetPath) => assetPath.startsWith('assets/')
+      ? assetPath.substring('assets/'.length)
+      : assetPath;
+
+  Future<bool> _exists(String assetPath) async {
+    var present = _present[assetPath];
+    if (present == null) {
+      try {
+        await rootBundle.load(assetPath);
+        present = true;
+      } catch (_) {
+        present = false;
+      }
+      _present[assetPath] = present;
+    }
+    return present;
+  }
+
   /// Plays an effect once, only when the sound is on AND the file exists.
   /// A missing file plays nothing, throws nothing and leaves the sound that
   /// is playing alone. Returns true when a sound was started.

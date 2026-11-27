@@ -135,6 +135,22 @@ class PauseController extends ChangeNotifier {
 
   bool get paused => _paused;
 
+  bool _exitAsked = false;
+
+  /// True while the exit door's question is on screen (the game is paused
+  /// under it; the host shows the question instead of the resume button).
+  bool get exitAsked => _exitAsked;
+
+  /// The exit door: pause the game and ask about the progress.
+  void askExit() {
+    _exitAsked = true;
+    if (_paused) {
+      notifyListeners();
+    } else {
+      pause();
+    }
+  }
+
   void pause() {
     if (_paused) return;
     _paused = true;
@@ -148,7 +164,12 @@ class PauseController extends ChangeNotifier {
   }
 
   void resume() {
-    if (!_paused) return;
+    final wasAsked = _exitAsked;
+    _exitAsked = false;
+    if (!_paused) {
+      if (wasAsked) notifyListeners();
+      return;
+    }
     _paused = false;
     timeDilation = _savedDilation;
     for (final t in List<PausableTimer>.of(PausableTimer._all)) {

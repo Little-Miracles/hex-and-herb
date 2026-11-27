@@ -59,6 +59,7 @@ class BrewLayer extends StatefulWidget {
     this.onWaterDone,
     this.onRefuse,
     this.onPouchItem,
+    this.onMiss,
     this.onWarmDone,
     this.onMixed,
     this.pulseClock,
@@ -85,6 +86,9 @@ class BrewLayer extends StatefulWidget {
 
   /// One of the Wizard's things went into the cauldron.
   final void Function(String id)? onPouchItem;
+
+  /// The pot or the bottle was let go away from the cauldron.
+  final VoidCallback? onMiss;
 
   /// The warmth step has just ended.
   final VoidCallback? onWarmDone;
@@ -464,6 +468,7 @@ class _BrewLayerState extends State<BrewLayer> with TickerProviderStateMixin {
                 onWaterDone: widget.onWaterDone,
                 onRefuse: widget.onRefuse,
                 onPouchItem: widget.onPouchItem,
+                onMiss: widget.onMiss,
               ),
             ),
         ],

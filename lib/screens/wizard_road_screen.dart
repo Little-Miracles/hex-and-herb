@@ -503,6 +503,9 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         setState(() {});
         _play(_Snd.spellWrong);
       case TowerTap.right:
+        // A right spell earns what a wrong one costs (27 Nov).
+        (widget.ledger ?? JournalState.instance)
+            .award(1, reason: 'spell_right');
         setState(() => _chosen = card);
         final cfg = _cfg;
         if (cfg != null) unawaited(_runRightWords(cfg));

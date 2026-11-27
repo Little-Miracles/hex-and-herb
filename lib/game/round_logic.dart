@@ -123,6 +123,7 @@ class RoundLogic {
       roundsCompleted++;
       if (dest == GateDestination.wizard) {
         _phase = GatePhase.opened;
+        ledger.award(1, reason: 'Right gate');
         return HoldEvent.completedRight;
       }
       _phase = GatePhase.wrongOutcome;

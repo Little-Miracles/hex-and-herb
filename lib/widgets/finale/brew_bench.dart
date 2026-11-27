@@ -29,7 +29,14 @@ class BrewBench extends StatefulWidget {
     this.onWaterDone,
     this.onRefuse,
     this.onPouchItem,
+    this.onMiss,
   });
+
+  /// The pot or the bottle was let go away from the cauldron (it goes back;
+  /// 27 Nov: a miss costs a point — the target is shown, so it is fair).
+  final VoidCallback? onMiss;
+
+  static const Key targetKey = ValueKey('brew_bench_target');
 
   final BenchMode mode;
   final BrewGame brew;
@@ -172,10 +179,14 @@ class _BrewBenchState extends State<BrewBench> with TickerProviderStateMixin {
   void _vesselUp() {
     if (_vessel != _Vessel.dragging) return;
     final at = _dragAt ?? _home;
+    final hit = _zone.contains(at);
     setState(() {
       _dragAt = null;
-      _vessel = _zone.contains(at) ? _Vessel.tipping : _Vessel.home;
+      _vessel = hit ? _Vessel.tipping : _Vessel.home;
     });
+    // Let go far from its shelf but not over the cauldron: a miss. A short
+    // touch that hardly moved it is not a miss.
+    if (!hit && (at - _home).distance > _vesselH * 0.6) widget.onMiss?.call();
   }
 
   void _ringDown(PointerDownEvent e) {
@@ -255,21 +266,22 @@ class _BrewBenchState extends State<BrewBench> with TickerProviderStateMixin {
         widget.mode == BenchMode.water ? BrewBench.bottleKey : BrewBench.potKey;
     final out = <Widget>[];
     if (_vessel == _Vessel.dragging || _vessel == _Vessel.home) {
-      // The cauldron shows where to bring it.
+      // The target (27 Nov): a breathing golden ring over the cauldron and
+      // an arrow bouncing down into it — bring the pot here. It burns
+      // brighter while the pot is over it.
+      final over = _vessel == _Vessel.dragging &&
+          _zone.contains(_dragAt ?? _home);
       out.add(Positioned.fromRect(
-        rect: _zone,
+        key: BrewBench.targetKey,
+        rect: _zone.inflate(_c.width * 0.25),
         child: IgnorePointer(
-          child: AnimatedOpacity(
-            opacity: _vessel == _Vessel.dragging ? 1 : 0,
-            duration: const Duration(milliseconds: 200),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                      color: const Color(0xFFFFD36B).withOpacity(0.45),
-                      blurRadius: _c.width * 0.3),
-                ],
+          child: AnimatedBuilder(
+            animation: _ring,
+            builder: (_, __) => CustomPaint(
+              painter: _TargetPainter(
+                zone: _zone.shift(-_zone.inflate(_c.width * 0.25).topLeft),
+                t: Curves.easeInOut.transform(_ring.value),
+                hot: over,
               ),
             ),
           ),
@@ -721,4 +733,60 @@ class _StarDropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StarDropPainter old) => false;
+}
+
+
+/// The pot's target over the cauldron: a dashed golden ring that breathes
+/// and a small arrow that bounces down into it. Sizes are fractions of the
+/// zone.
+class _TargetPainter extends CustomPainter {
+  _TargetPainter({required this.zone, required this.t, required this.hot});
+
+  final Rect zone;
+  final double t;
+  final bool hot;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gold = Color(0xFFFFD36B);
+    final r = zone.shortestSide * 0.42;
+    final c = zone.center;
+    final a = hot ? 1.0 : 0.55 + 0.45 * t;
+    canvas.drawCircle(
+      c,
+      r * 1.05,
+      Paint()
+        ..color = gold.withOpacity((hot ? 0.35 : 0.12) * a)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.25),
+    );
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(2, r * 0.06)
+      ..strokeCap = StrokeCap.round
+      ..color = gold.withOpacity(a);
+    const dashes = 18;
+    for (var i = 0; i < dashes; i++) {
+      final start = (i / dashes) * 2 * math.pi + t * 0.4;
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), start,
+          (2 * math.pi / dashes) * 0.55, false, ring);
+    }
+    // The arrow above the ring, bouncing down.
+    final ah = r * 0.45;
+    final tip = Offset(c.dx, c.dy - r - ah * 0.15 - (1 - t) * ah * 0.5);
+    final arrow = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(tip.dx - ah * 0.45, tip.dy - ah * 0.5)
+      ..lineTo(tip.dx - ah * 0.16, tip.dy - ah * 0.5)
+      ..lineTo(tip.dx - ah * 0.16, tip.dy - ah)
+      ..lineTo(tip.dx + ah * 0.16, tip.dy - ah)
+      ..lineTo(tip.dx + ah * 0.16, tip.dy - ah * 0.5)
+      ..lineTo(tip.dx + ah * 0.45, tip.dy - ah * 0.5)
+      ..close();
+    canvas.drawShadow(arrow, Colors.black, 3, false);
+    canvas.drawPath(arrow, Paint()..color = gold.withOpacity(a));
+  }
+
+  @override
+  bool shouldRepaint(_TargetPainter old) =>
+      old.t != t || old.hot != hot || old.zone != zone;
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'globe_button.dart';
+import 'exit_door.dart';
 import 'pause_host.dart';
 import 'satchel_button.dart';
 import 'score_counter.dart';
@@ -54,21 +55,49 @@ class TopBar extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
+                    // Rubber (27 Nov): on a narrow phone with every button
+                    // (the exit door on the left; exit, score, satchel and
+                    // book on the right) each half shrinks a little instead
+                    // of overflowing; on wider screens nothing changes.
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const CornerControls(iconColor: HexColors.silver),
-                        const SizedBox(width: 4),
-                        const PauseButton(),
-                        const Spacer(),
-                        if (bookButton != null) ...[
-                          if (exitButton != null) exitButton!,
-                          const ScoreCounter(),
-                          // The packed satchel, between the score and the
-                          // book (it appears once the satchel is packed).
-                          const SatchelButton(),
-                          const SizedBox(width: 6),
-                          bookButton!,
-                        ],
+                        const Flexible(
+                          flex: 46,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CornerControls(iconColor: HexColors.silver),
+                                SizedBox(width: 4),
+                                PauseButton(),
+                                GameExitButton(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (bookButton != null)
+                          Flexible(
+                            flex: 54,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (exitButton != null) exitButton!,
+                                  const ScoreCounter(),
+                                  // The packed satchel, between the score
+                                  // and the book (it appears once packed).
+                                  const SatchelButton(),
+                                  const SizedBox(width: 6),
+                                  bookButton!,
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     if (continueSlot != null) continueSlot!,

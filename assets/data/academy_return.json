@@ -1,8 +1,9 @@
 {
   "texts": {
-    "welcome": "Welcome back, apprentice. Your book belongs to the Academy library now — find its place on the shelf.",
+    "welcome": "Welcome back, apprentice. Your book belongs to the Academy library now. Three places glow on the shelves, but only one is waiting for your book — guess which!",
     "right_place": "There. It will wait for you here.",
-    "wrong_place": "Shh! Not there — look at the sign on the spine.",
+    "wrong_place": "Shh! Not that one — try another place.",
+    "find_place": "Task: find the right place for your book",
     "count": "You earned {n} stars tonight. The Academy pays in cards — choose.",
     "take": "Take it — {n} ★",
     "taken": "Taken ✓",
@@ -24,6 +25,7 @@
     "finish": "Finish",
     "my_cards": "My cards",
     "my_recipe": "My recipe",
+    "stars_left": "You spent {spent} ★ on cards. {left} ★ are left — the Academy keeps them for your next journey.",
     "price_tag": "{n} ★",
     "crossroads_line": "A magic travel card. Lay the yarn ball, the clear crystal key and the labradorite on it, look into the card — and the crossroads will take you back."
   },
@@ -84,7 +86,7 @@
     "bobAmp": 0,
     "hitSlop": 0.012,
     "leafPoints": 10,
-    "wrongPenalty": 1,
+    "wrongPenalty": 10,
     "book": {
       "x": 0.5,
       "y": 0.62,
@@ -107,35 +109,36 @@
       {
         "id": "crossroads",
         "image": "assets/images/academy/cards/card_crossroads.webp",
-        "price": 50
+        "price": 40
       },
       {
         "id": "vodyanoy",
         "image": "assets/images/academy/cards/card_vodyanoy.webp",
-        "price": 150
+        "price": 100
       },
       {
         "id": "leshy",
         "image": "assets/images/academy/cards/card_leshy.webp",
-        "price": 150
+        "price": 100
       },
       {
         "id": "dragon",
         "image": "assets/images/academy/cards/card_dragon.webp",
-        "price": 150
+        "price": 100
       },
       {
         "id": "mage",
         "image": "assets/images/academy/cards/card_mage.webp",
-        "price": 150
+        "price": 100
       },
       {
         "id": "yaga",
         "image": "assets/images/academy/cards/card_yaga.webp",
-        "price": 150
+        "price": 100
       }
     ],
     "back": "assets/images/academy/cards/card_back.webp",
+    "deskButtons": false,
     "deskView": 0.5
   },
   "debugStars": 300

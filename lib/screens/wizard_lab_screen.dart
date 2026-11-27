@@ -1244,13 +1244,14 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     }());
   }
 
-  /// A crystal is caught: +1, it flies to its slot in the note.
+  /// A crystal is caught: +5 (they are hard to catch; 27 Nov), it flies to
+  /// its slot in the note.
   void _stoneCaught(int i, Offset at) {
     final lab = _lab;
     if (!_go || lab == null) return;
     final id = _stoneIds[i];
     _journal.record('lab_stone_$id',
-        text: lab.text('stone_caught_$id'), points: 1);
+        text: lab.text('stone_caught_$id'), points: 5);
     final to = _stoneSlotCenter(id) ?? Offset(_screen.width / 2, 120);
     setState(() {
       _stonesGot.add(i);
@@ -1260,11 +1261,12 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     _waveAtCatch();
   }
 
-  /// A pumpkin got away with its crystal: −1, and it comes back.
+  /// A pumpkin got away with its crystal: −5 (one action, one number), and
+  /// it comes back.
   void _stoneMissed() {
     final lab = _lab;
     if (!_go || lab == null) return;
-    _journal.deduct(1);
+    _journal.deduct(5);
     _remarkLine(lab.text('stone_missed'), _wrongTurnMs);
   }
 

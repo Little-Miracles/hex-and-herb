@@ -168,5 +168,16 @@ class AcademyReturnConfig {
   /// Card height as a fraction of the screen height.
   double get cardHeight => _d(_cards, 'cardHeight', 0.30);
 
+  /// "Print" and "Save" under the recipe and under "My cards". Off since
+  /// 27 Nov: the treasures plate at the end does both, once (the author).
+  bool get deskButtons => (_cards['deskButtons'] as bool?) ?? false;
+
+  /// The same config with the desk buttons on or off (tests).
+  AcademyReturnConfig withDeskButtons(bool on) {
+    final copy = jsonDecode(jsonEncode(_json)) as Map<String, dynamic>;
+    ((copy['cards'] ??= <String, dynamic>{}) as Map)['deskButtons'] = on;
+    return AcademyReturnConfig._(copy);
+  }
+
   int get debugStars => ((_json['debugStars'] as num?) ?? 300).toInt();
 }

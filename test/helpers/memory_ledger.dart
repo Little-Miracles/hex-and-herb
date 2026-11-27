@@ -13,6 +13,13 @@ class MemoryLedger implements PointsLedger {
   int get score => _score;
 
   @override
+  int award(int amount, {String reason = ''}) {
+    if (amount <= 0) return 0;
+    _score += amount;
+    return amount;
+  }
+
+  @override
   int deduct(int amount, {String reason = ''}) {
     final t = amount.clamp(0, _score);
     if (t == 0) return 0;

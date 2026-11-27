@@ -22,6 +22,7 @@ import '../game/hut_guide_layout.dart';
 import '../game/hut_hit.dart' show PictureMap;
 import '../game/frame_cache.dart' show preloadFrames;
 import '../game/hut_steps.dart';
+import '../game/journal_state.dart';
 import '../game/kitchen_store.dart';
 import '../theme.dart' show HexColors;
 import '../widgets/play/aloe_pot.dart';
@@ -551,6 +552,9 @@ class _YagaHutScreenState extends State<YagaHutScreen>
       _huntStarted = true;
     });
     _steps?.markIntroSeen();
+    // Opening the book is a small effort: one star, once (27 Nov).
+    JournalState.instance
+        .record('yaga_book_opened', text: 'Opened the book', points: 1);
     // Baba Yaga's herbal: the three herbs and how to know them.
     BookOverlay.open(context, initialTab: BookTab.herbarium, findThem: true)
         .ignore();

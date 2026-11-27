@@ -22,6 +22,7 @@ class LabGame extends ChangeNotifier {
 
   final Set<String> _found = <String>{};
   final Set<String> _penalised = <String>{};
+  int _wrongTakes = 0;
   bool _vialFilled = false;
   bool _sooty = false;
 
@@ -56,13 +57,15 @@ class LabGame extends ChangeNotifier {
       notifyListeners();
       return GatherResult.right;
     }
-    if (!_penalised.add(item.id)) return GatherResult.wrongAgain;
-    ledger.record('lab_wrong_${item.id}',
+    // Every wrong take costs what a right one pays (27 Nov: one action,
+    // one number), not only the first time.
+    final first = _penalised.add(item.id);
+    ledger.record('lab_wrong_${item.id}_${++_wrongTakes}',
         text: '${cfg.wrongPrefix}${item.name}',
         points: -(item.penalty ?? cfg.pointsWrong));
     if (item.trap) _sooty = true;
     notifyListeners();
-    return GatherResult.wrong;
+    return first ? GatherResult.wrong : GatherResult.wrongAgain;
   }
 
   /// The telescope was solved: the vial is full. Only the first call counts.

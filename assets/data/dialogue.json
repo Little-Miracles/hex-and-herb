@@ -9,14 +9,16 @@
   "sound.on": "Sound on",
   "sound.off": "Sound off",
   "language.tooltip": "Language",
+  "exit.tooltip": "Leave the game",
+  "exit.title": "Leaving already, apprentice?",
+  "exit.text": "Shall I keep your progress? Next time you can continue right where you stopped.",
+  "exit.save": "Save and leave",
+  "exit.discard": "Leave without saving",
+  "exit.stay": "Stay",
   "language.not_saved": "Language not saved",
   "voices": {
-    "ghost_librarian": {
-      "start": "voice_mummy"
-    },
-    "ghost_reader": {
-      "start": "voice_vampire"
-    },
+    "ghost_librarian": { "start": "voice_mummy", "loop": "voice_ghost_librarian_loop" },
+    "ghost_reader": { "start": "voice_vampire", "loop": "voice_ghost_reader_loop" },
     "dragon": {
       "start": "voice_dragon",
       "loop": "voice_dragon_loop"

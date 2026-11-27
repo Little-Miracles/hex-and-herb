@@ -13,6 +13,21 @@
         "--web-port=5555",
         "--web-browser-flag=--user-data-dir=${workspaceFolder}/.dart_tool/chrome_profile"
       ]
+    },
+    {
+      // What the judges will see: no DEBUG ribbon, no debug buttons on the
+      // title. Builds longer, no hot reload. Its own port and profile, so it
+      // starts like a new player and does not touch the debug saves.
+      "name": "Hex & Herb (release, as the judges see it)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "flutterMode": "release",
+      "args": [
+        "--web-port=5556",
+        "--web-browser-flag=--user-data-dir=${workspaceFolder}/.dart_tool/chrome_profile_release"
+      ]
     }
   ]
 }

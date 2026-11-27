@@ -12,7 +12,7 @@
     },
     "stir": { "needed": 3, "min_degrees": 330 },
     "drop": { "centre_fraction": 0.5 },
-    "points": { "warm": 10, "elixir": 10, "water": 5, "herbs": 5, "rhythm_round": 5, "pouch_item": 3, "glass": 5, "pepper": 5, "miss": 1 },
+    "points": { "warm": 10, "elixir": 10, "water": 5, "herbs": 5, "rhythm_round": 5, "pouch_item": 3, "glass": 5, "pepper": 5, "stir": 5, "miss": 1 },
     "cauldron_liquid": { "x": 0.18, "y": 0.26, "w": 0.64, "h": 0.14 },
     "rhythm": {
       "patterns": ["...", "---", "...---..."],
@@ -60,6 +60,7 @@
       "pouch_crystal": "Not those — the crystals are for dawn.",
       "pt_water": "Spring water",
       "pt_herbs": "Baba Yaga's herbs",
+      "pt_stir": "Stirred the cauldron",
       "pt_rhythm_round": "The Dragon's rhythm",
       "pt_pouch_item": "From the Wizard's pouch",
       "pt_glass": "A perfect pour",

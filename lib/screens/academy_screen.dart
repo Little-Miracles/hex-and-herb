@@ -12,6 +12,7 @@ import '../game/audio_state.dart';
 import '../game/language_state.dart';
 import '../game/artifacts_state.dart';
 import '../game/journal_state.dart';
+import '../game/star_bank.dart';
 import '../game/storeroom_state.dart';
 import '../main.dart';
 import '../services/translation_service.dart';
@@ -406,6 +407,13 @@ class _AcademyScreenState extends State<AcademyScreen> {
     // night, so a mistake costs something from the very first minute. Paid
     // once (the journal keeps one entry).
     JournalState.instance.complete('academy_trust');
+    // The stars kept from the last journey come along (27 Nov).
+    StarBank.instance.load().then((n) {
+      if (n > 0) {
+        JournalState.instance.record(StarBank.entryId,
+            text: 'Stars kept from your last journey', points: n);
+      }
+    }).ignore();
     // The first task, so the book says what to do next (the satchel lives on
     // the Artifacts page). No points of its own: the items pay.
     if (!StoreroomState.instance.canContinue) {

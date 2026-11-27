@@ -126,6 +126,28 @@ void main() {
     await _waitUntilReady(tester);
     await tester.tap(find.text('Play'));
     await tester.pump();
+    // The cover comes alive first (5 s), then the Academy.
+    expect(routes.names.last, isNot(Routes.academy));
+    for (var i = 0; i < 26; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(routes.names.last, Routes.academy);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a tap on the living cover skips to the Academy', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final routes = _Routes();
+    await loadTexts(tester);
+    await tester.pumpWidget(_app(const TitleScreen(), routes));
+    await _waitUntilReady(tester);
+    await tester.tap(find.text('Play'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(routes.names.last, isNot(Routes.academy));
+    await tester.tap(find.byKey(const ValueKey('title_cover')));
+    await tester.pump();
     expect(routes.names.last, Routes.academy);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox());

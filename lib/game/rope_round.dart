@@ -19,6 +19,10 @@ abstract class PointsLedger {
   /// Takes up to [amount] points away (never below 0). Returns the points
   /// really taken.
   int deduct(int amount, {String reason = ''});
+
+  /// Adds [amount] points for a right choice (27 Nov: one action, one
+  /// number — a right choice earns what a wrong one costs). Returns them.
+  int award(int amount, {String reason = ''});
 }
 
 /// Where each creature leads. No roulette: the same creature always leads to
@@ -93,6 +97,7 @@ class RopeRound {
     if (c == _right) {
       _phase = RoundPhase.glade;
       _gladeSignals = 1;
+      ledger.award(1, reason: 'Right rope');
       return PullResult.right;
     }
     _phase = RoundPhase.wrongPending;
@@ -137,8 +142,10 @@ class RopeRound {
       case WizardChoice.goOn:
         _phase = RoundPhase.wizardAngry;
       case WizardChoice.crossroads:
+        ledger.deduct(1, reason: 'Ran off to the crossroads');
         _phase = RoundPhase.idle;
       case WizardChoice.backToYaga:
+        ledger.award(1, reason: 'Back to Baba Yaga');
         _phase = RoundPhase.idle;
         startRound();
     }

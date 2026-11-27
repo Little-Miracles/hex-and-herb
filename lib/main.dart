@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'data/dialogue_service.dart';
 import 'data/progress_reset.dart';
+import 'game/audio_service.dart';
 import 'data/wizard_road_config.dart';
 import 'game/audio_state.dart';
 import 'game/journal_state.dart';
@@ -79,6 +80,19 @@ Future<void> main() async {
   );
 }
 
+/// The app's navigator, for leaving the game from the exit door's question
+/// (it is shown above the navigator, by the pause host).
+final GlobalKey<NavigatorState> appNavigator = GlobalKey<NavigatorState>();
+
+/// The exit door: keep the progress (it is saved as the game goes, so the
+/// title shows Continue) or erase it; then the title screen.
+Future<void> leaveGame({required bool keepProgress}) async {
+  AudioService.instance.stopLayer().ignore();
+  if (!keepProgress) await resetAll();
+  appNavigator.currentState
+      ?.pushNamedAndRemoveUntil(Routes.title, (_) => false);
+}
+
 /// Root application widget.
 class HexAndHerbApp extends StatelessWidget {
   const HexAndHerbApp({super.key});
@@ -88,19 +102,27 @@ class HexAndHerbApp extends StatelessWidget {
     return MaterialApp(
       title: 'Hex & Herb',
       theme: hexTheme(context),
-      builder: (context, child) =>
-          PauseHost(child: child ?? const SizedBox.shrink()),
+      navigatorKey: appNavigator,
+      builder: (context, child) => PauseHost(
+          onLeave: leaveGame, child: child ?? const SizedBox.shrink()),
       initialRoute: Routes.title,
       routes: {
         Routes.title:      (_) => const TitleScreen(),
         Routes.academy:    (_) => const AcademyScreen(),
-        Routes.academyReturn: (_) => const AcademyReturnScreen(),
         Routes.theEnd:     (_) => const TheEndScreen(),
         Routes.intro:      (_) => const IntroScreen(),
         Routes.crossroads: (_) => const CrossroadsScreen(),
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {
+          case Routes.academyReturn:
+            // No transition: the crossroads drop already shows the
+            // Academy's first frame, and this screen starts on it.
+            return FadeRoute<void>(
+              settings: settings,
+              duration: Duration.zero,
+              builder: (_) => const AcademyReturnScreen(),
+            );
           case Routes.yaga:
             final args = settings.arguments;
             return FadeRoute<void>(

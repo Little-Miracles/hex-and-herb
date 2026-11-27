@@ -521,9 +521,8 @@ class _IntroScreenState extends State<IntroScreen>
           if (found != null && !found.isCompleted) found.complete();
           return null;
         }
-        // Points are provisional (14 Nov): to be balanced once the whole
-        // game is put together.
-        JournalState.instance.deduct(1, reason: 'Wrong item');
+        // One action, one number (27 Nov): the right item +5, a wrong -5.
+        JournalState.instance.deduct(5, reason: 'Wrong item');
         final label = StoreroomState.instance.itemById(id)?.label ?? '';
         return '$label — ${story.line('satchel_wrong')}';
       },
@@ -551,6 +550,8 @@ class _IntroScreenState extends State<IntroScreen>
     final tapped = _candleTapped;
     if (_step != IntroStep.candle || !_hintShown || _candleLit) return;
     setState(() => _candleLit = true);
+    JournalState.instance
+        .record('candle_lit', text: 'Lit the candle', points: 1);
     JournalState.instance
         .open('spell'); // the task appears when the candle is lit
     _flash.forward(from: 0.0);
@@ -708,7 +709,7 @@ class _IntroScreenState extends State<IntroScreen>
           if (mounted) setState(() => _scrollOpen = true);
           return null;
         }
-        JournalState.instance.deduct(1, reason: 'Wrong item');
+        JournalState.instance.deduct(5, reason: 'Wrong item');
         if (id == 'scroll_2') return story.line('spell_satchel_scroll_2');
         final label = StoreroomState.instance.itemById(id)?.label ?? '';
         return '$label — ${story.line('spell_satchel_wrong')}';

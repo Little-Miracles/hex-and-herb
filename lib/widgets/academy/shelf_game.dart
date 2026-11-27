@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../data/academy_return_config.dart';
 import '../../game/academy_cards.dart';
 import '../cover_frames.dart';
-import 'shelf_signs.dart';
 
 const String kBookCoverImage = 'assets/images/academy/book_cover.webp';
 const String kBookSpineImage = 'assets/images/academy/book_spine.webp';
@@ -58,7 +57,8 @@ class ShelfGame extends StatefulWidget {
   static const Key bookKey = ValueKey('academy_book');
   static const Key spineKey = ValueKey('academy_spine');
   static Key placeKey(int i) => ValueKey('shelf_place_$i');
-  static Key plateKey(int i) => ValueKey('shelf_plate_$i');
+  /// The glowing golden frame around an empty place.
+  static Key frameKey(int i) => ValueKey('shelf_frame_$i');
 
   /// The rectangle of the waiting book on a screen of [size]. On a portrait
   /// screen the book lies on the desk of the picture and pans with it.
@@ -105,6 +105,12 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
       AnimationController(vsync: this, duration: const Duration(seconds: 60));
   late final AnimationController _move = AnimationController(vsync: this);
 
+  /// The golden frames on the empty places breathe (27 Nov: no signs — the
+  /// player guesses which of the glowing places is the right one).
+  late final AnimationController _glow = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400))
+    ..repeat(reverse: true);
+
   BookMode _mode = BookMode.idle;
   Offset _pointer = Offset.zero;
   Offset _from = Offset.zero;
@@ -125,6 +131,7 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
   void dispose() {
     _clock.dispose();
     _move.dispose();
+    _glow.dispose();
     super.dispose();
   }
 
@@ -145,16 +152,6 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
         size.height;
     return Rect.fromCenter(
         center: c.translate(0, dy), width: p.w * side, height: p.h * side);
-  }
-
-  Rect _plateRect(int i, Size size) {
-    final cfg = widget.config;
-    final side = CoverMapper(size).side;
-    final place = placeRect(i, size);
-    final w = cfg.plateW * side;
-    final h = cfg.plateH * side;
-    return Rect.fromLTWH(
-        place.center.dx - w / 2, place.bottom + cfg.plateGap * side, w, h);
   }
 
   /// A place counts a little beyond its own edges.
@@ -230,7 +227,7 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
         onPointerCancel: (e) => _up(e, size, cancel: true),
         child: AnimatedBuilder(
           animation: Listenable.merge(
-              [_clock, _move, if (widget.pan != null) widget.pan!]),
+              [_clock, _move, _glow, if (widget.pan != null) widget.pan!]),
           builder: (context, _) => Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,
@@ -245,19 +242,27 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
     final cfg = widget.config;
     final side = CoverMapper(size).side;
     final out = <Widget>[];
+    // The frames glow while the book is still looking for its place.
+    final showFrames =
+        _mode != BookMode.placed && _mode != BookMode.settling;
+    final over = _mode == BookMode.dragging ? _placeAt(_pointer, size) : -1;
     for (var i = 0; i < cfg.places.length; i++) {
       final place = placeRect(i, size);
-      final plate = _plateRect(i, size);
-      out
-        ..add(Positioned.fromRect(
-            key: ShelfGame.placeKey(i),
-            rect: place,
-            child: const IgnorePointer(child: SizedBox.expand())))
-        ..add(Positioned.fromRect(
-            key: ShelfGame.plateKey(i),
-            rect: plate,
+      out.add(Positioned.fromRect(
+          key: ShelfGame.placeKey(i),
+          rect: place,
+          child: const IgnorePointer(child: SizedBox.expand())));
+      if (showFrames) {
+        final frame = place.inflate(place.width * 0.18);
+        out.add(Positioned.fromRect(
+            key: ShelfGame.frameKey(i),
+            rect: frame,
             child: IgnorePointer(
-                child: ShelfPlate(sign: widget.signs[i], size: plate.size))));
+                child: _GlowFrame(
+                    t: Curves.easeInOut.transform(_glow.value),
+                    hot: i == over,
+                    width: frame.width))));
+      }
     }
 
     final start = ShelfGame.startBookRect(size, cfg, _pan);
@@ -318,4 +323,35 @@ class ShelfGameState extends State<ShelfGame> with TickerProviderStateMixin {
                   const ColoredBox(color: Color(0xFF3A2A16))),
         ),
       );
+}
+
+
+/// A golden frame that breathes (brighter and dimmer), brightest when the
+/// book is held over it. Its line and glow are fractions of its width.
+class _GlowFrame extends StatelessWidget {
+  const _GlowFrame({required this.t, required this.hot, required this.width});
+
+  final double t;
+  final bool hot;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = hot ? 1.0 : 0.45 + 0.55 * t;
+    const gold = Color(0xFFFFCB4D);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(width * 0.15),
+        border: Border.all(
+            color: gold.withOpacity(a), width: math.max(1.5, width * 0.07)),
+        color: gold.withOpacity(hot ? 0.22 : 0.06 + 0.08 * t),
+        boxShadow: [
+          BoxShadow(
+              color: gold.withOpacity(0.6 * a),
+              blurRadius: width * (hot ? 0.9 : 0.4 + 0.4 * t),
+              spreadRadius: width * 0.05),
+        ],
+      ),
+    );
+  }
 }

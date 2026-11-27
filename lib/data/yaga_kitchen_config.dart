@@ -85,7 +85,8 @@ HuntConfig huntFromJson(
     pointsDecoy: _int(json['pointsDecoy'], 'hunt.pointsDecoy'),
     pointsDone: _int(json['pointsDone'], 'hunt.pointsDone'),
     pointsBase: _int(json['pointsBase'], 'hunt.pointsBase'),
-    pointsYarn: json['pointsYarn'] is int ? json['pointsYarn'] as int : 10,
+    pointsYarn: json['pointsYarn'] is int ? json['pointsYarn'] as int : 0,
+    pointsGift: json['pointsGift'] is int ? json['pointsGift'] as int : 1,
     texts: texts,
     swayHerbIds: {
       for (final e in sway.entries)

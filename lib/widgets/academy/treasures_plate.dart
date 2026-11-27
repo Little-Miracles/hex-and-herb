@@ -21,6 +21,8 @@ class TreasuresPlate extends StatelessWidget {
     required this.config,
     required this.recipeImage,
     required this.cards,
+    this.spent = 0,
+    this.left = 0,
     required this.onSaveAll,
     required this.onPrintAll,
     required this.onPlayAgain,
@@ -35,6 +37,11 @@ class TreasuresPlate extends StatelessWidget {
 
   /// The cards the player took.
   final List<AcademyCardDef> cards;
+
+  /// Stars spent on the cards, and the stars left (kept for next time).
+  final int spent, left;
+
+  static const Key starsLeftKey = ValueKey('treasures_stars_left');
 
   final VoidCallback onSaveAll;
   final VoidCallback onPrintAll;
@@ -166,9 +173,27 @@ class TreasuresPlate extends StatelessWidget {
                 fontSize: 32, fontWeight: FontWeight.w900, height: 1.1)),
       );
 
-  Widget _body() => Text(config.text('treasures_text'),
-      style: HexColors.inkText(
-          fontSize: 17, fontWeight: FontWeight.w700, height: 1.25));
+  Widget _body() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(config.text('treasures_text'),
+              style: HexColors.inkText(
+                  fontSize: 17, fontWeight: FontWeight.w700, height: 1.25)),
+          const SizedBox(height: 8),
+          Text(
+              config
+                  .text('stars_left')
+                  .replaceAll('{spent}', '$spent')
+                  .replaceAll('{left}', '$left'),
+              key: starsLeftKey,
+              style: HexColors.inkText(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  height: 1.25,
+                  color: const Color(0xFF2F5D2A))),
+        ],
+      );
 
   Widget _thumbs() {
     const h = 74.0;

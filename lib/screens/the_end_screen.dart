@@ -6,7 +6,11 @@ import 'package:flutter/widgets.dart' as w show Text;
 
 import '../data/progress_reset.dart';
 import '../data/the_end_config.dart';
+import '../game/audio_service.dart';
+import '../game/audio_state.dart';
 import '../game/frame_cache.dart';
+import '../game/language_state.dart';
+import '../services/translation_service.dart';
 import '../game/pause_controller.dart';
 import '../main.dart' show Routes;
 import '../theme.dart';
@@ -40,6 +44,9 @@ class TheEndScreen extends StatefulWidget {
   static const Key parchmentKey = ValueKey('the_end_parchment');
   static const Key textBoxKey = ValueKey('the_end_text_box');
   static Key lineKey(int i) => ValueKey('the_end_line_$i');
+
+  /// Present once line [i] is fully typed.
+  static Key lineDoneKey(int i) => ValueKey('the_end_line_done_$i');
   static const Key collapseKey = ValueKey('the_end_collapse');
   static const Key pointKey = ValueKey('the_end_point');
   static const Key toBeKey = ValueKey('the_end_to_be_continued');
@@ -60,6 +67,9 @@ class _TheEndScreenState extends State<TheEndScreen>
   bool _canSkip = false;
   bool _videoGone = false;
   int _dots = 0;
+
+  /// The manuscript lines in the player's language (typed word by word).
+  List<String> _shown = const [];
   bool _buttonsOn = false;
   bool _leaving = false;
 
@@ -69,6 +79,29 @@ class _TheEndScreenState extends State<TheEndScreen>
   late final AnimationController _point = AnimationController(vsync: this);
   late final AnimationController _toBe = AnimationController(vsync: this);
   late final AnimationController _buttons = AnimationController(vsync: this);
+
+  // Claude's synthesised sounds (27 Nov), on the effect layer.
+  static const String _quillSound = 'assets/audio/quill_scratch.mp3';
+  static const String _collapseSound = 'assets/audio/collapse_whoosh.mp3';
+  static const String _pointSound = 'assets/audio/point_ting.mp3';
+  static const String _chordSound = 'assets/audio/end_chord.mp3';
+
+  void _sound(String path, {double volume = 1}) {
+    final audio = AudioStateScope.maybeOf(context);
+    if (audio == null) return;
+    AudioService.instance.playLayer(path, audio, volume: volume).ignore();
+  }
+
+  /// The quill scratches while it writes: the clip and the manuscript lines.
+  void _quill(bool on) {
+    if (!on) {
+      AudioService.instance.stopLayerLoop().ignore();
+      return;
+    }
+    final audio = AudioStateScope.maybeOf(context);
+    if (audio == null) return;
+    AudioService.instance.loopLayer(_quillSound, audio, volume: 0.7).ignore();
+  }
 
   Timer? _skipTimer;
   Timer? _holdTimer;
@@ -85,6 +118,7 @@ class _TheEndScreenState extends State<TheEndScreen>
     });
     _write.addStatusListener((s) {
       if (s != AnimationStatus.completed || !mounted) return;
+      _quill(false);
       _holdTimer?.cancel();
       _holdTimer = PausableTimer(_cfg!.hold, _toCollapse);
     });
@@ -102,6 +136,7 @@ class _TheEndScreenState extends State<TheEndScreen>
 
   @override
   void dispose() {
+    AudioService.instance.stopLayer().ignore();
     _skipTimer?.cancel();
     _holdTimer?.cancel();
     _dotTimer?.cancel();
@@ -116,11 +151,22 @@ class _TheEndScreenState extends State<TheEndScreen>
   }
 
   Future<void> _init() async {
+    final lang = LanguageScope.of(context).language.code;
     final cfg = widget.config ?? await TheEndConfig.load();
     _cfg = cfg;
+    // The typewriter types the translated words, so the lines are translated
+    // first (cached after the first time); English if it takes too long.
+    try {
+      _shown = await Future.wait([
+        for (final l in cfg.lines) TranslationService.instance.translate(l, lang)
+      ]).timeout(const Duration(seconds: 4));
+    } catch (_) {
+      _shown = cfg.lines;
+    }
+    if (!mounted) return;
     _frames = numberedFrames(cfg.clipDir, cfg.clipPrefix, cfg.clipFrames);
     _fade.duration = cfg.parchmentFade;
-    _write.duration = cfg.writing;
+    _write.duration = cfg.writingFor(_shown);
     _collapse.duration = cfg.collapse;
     _point.duration = cfg.blink;
     _toBe.duration = cfg.toBeFade;
@@ -138,6 +184,7 @@ class _TheEndScreenState extends State<TheEndScreen>
     }
     if (!mounted) return;
     setState(() => _phase = _EndPhase.video);
+    _quill(true);
     _skipTimer = PausableTimer(cfg.skipAfter, () => _canSkip = true);
   }
 
@@ -158,19 +205,23 @@ class _TheEndScreenState extends State<TheEndScreen>
     if (!mounted || _phase != _EndPhase.scroll) return;
     _holdTimer?.cancel();
     _write.stop();
+    _quill(false);
     setState(() => _phase = _EndPhase.collapse);
+    _sound(_collapseSound);
     _collapse.forward();
   }
 
   void _toPoint() {
     if (!mounted || _phase != _EndPhase.collapse) return;
     setState(() => _phase = _EndPhase.point);
+    _sound(_pointSound, volume: 0.8);
     _point.forward();
   }
 
   void _toEnding() {
     if (!mounted || _phase != _EndPhase.point) return;
     setState(() => _phase = _EndPhase.ending);
+    _sound(_chordSound, volume: 0.8);
     _toBe.forward();
   }
 
@@ -283,9 +334,9 @@ class _TheEndScreenState extends State<TheEndScreen>
       color: const Color(0xFF3A2410),
       height: 1.25,
     ).copyWith(fontStyle: FontStyle.italic);
-    final fadeMs = cfg.lineFade.inMilliseconds;
-    final gapMs = cfg.lineGap.inMilliseconds;
-    final totalMs = cfg.writing.inMilliseconds;
+    final shown = _shown.length == cfg.lines.length ? _shown : cfg.lines;
+    final totalMs = cfg.writingFor(shown).inMilliseconds;
+    final wordMs = cfg.word.inMilliseconds;
     return Positioned.fromRect(
       key: TheEndScreen.textBoxKey,
       rect: r,
@@ -299,15 +350,14 @@ class _TheEndScreenState extends State<TheEndScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var i = 0; i < cfg.lines.length; i++)
+                for (var i = 0; i < shown.length; i++)
                   Padding(
                     padding:
-                        EdgeInsets.only(bottom: i == cfg.lines.length - 1 ? 0 : style.fontSize! * 0.7),
-                    child: _Reveal(
+                        EdgeInsets.only(bottom: i == shown.length - 1 ? 0 : style.fontSize! * 0.7),
+                    child: KeyedSubtree(
                       key: TheEndScreen.lineKey(i),
-                      progress: ((_write.value * totalMs - i * gapMs) / fadeMs)
-                          .clamp(0.0, 1.0),
-                      child: Text(cfg.lines[i], style: style),
+                      child: _typed(cfg, shown, i,
+                          _write.value * totalMs, wordMs, style),
                     ),
                   ),
               ],
@@ -316,6 +366,31 @@ class _TheEndScreenState extends State<TheEndScreen>
         ),
       ),
     );
+  }
+
+  /// Line [i] typed word by word: the words not yet typed are laid out but
+  /// invisible, so the text never jumps while it grows.
+  Widget _typed(TheEndConfig cfg, List<String> shown, int i, double nowMs,
+      int wordMs, TextStyle style) {
+    final line = shown[i];
+    final ends = TheEndConfig.wordEnds(line);
+    final start = i == 0
+        ? 0
+        : cfg.lineEndMs(shown, i - 1) + wordMs + cfg.linePause.inMilliseconds;
+    final words = ((nowMs - start) / wordMs).floor() + 1;
+    final v = nowMs < start ? 0 : words.clamp(0, ends.length);
+    final done = v >= ends.length;
+    final cut = v == 0 ? 0 : ends[v - 1];
+    final text = w.Text.rich(
+      TextSpan(children: [
+        TextSpan(text: line.substring(0, cut)),
+        TextSpan(
+            text: line.substring(cut),
+            style: const TextStyle(color: Colors.transparent)),
+      ]),
+      style: style,
+    );
+    return done ? KeyedSubtree(key: TheEndScreen.lineDoneKey(i), child: text) : text;
   }
 
   /// The whole picture shrinks to the centre, spinning and glowing brighter.
@@ -416,30 +491,6 @@ class _TheEndScreenState extends State<TheEndScreen>
               () => _go(reset: false)),
         ]),
       ),
-    );
-  }
-}
-
-/// A line that is written from left to right: a soft edge sweeps over it.
-class _Reveal extends StatelessWidget {
-  const _Reveal({super.key, required this.progress, required this.child});
-
-  final double progress;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (progress >= 1) return child;
-    if (progress <= 0) return Opacity(opacity: 0, child: child);
-    const edge = 0.3;
-    final front = progress * (1 + edge) - edge;
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => LinearGradient(
-        colors: const [Colors.white, Colors.white, Colors.transparent, Colors.transparent],
-        stops: [0, front.clamp(0.0, 1.0), (front + edge).clamp(0.0, 1.0), 1],
-      ).createShader(rect),
-      child: child,
     );
   }
 }

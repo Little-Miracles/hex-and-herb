@@ -34,7 +34,8 @@ class HuntConfig {
     this.pointsDecoy = 1,
     this.pointsDone = 15,
     this.pointsBase = 20,
-    this.pointsYarn = 10,
+    this.pointsYarn = 0,
+    this.pointsGift = 1,
     this.doneItems = const ['ginger', 'turmeric', 'aloe'],
     this.texts = const {},
     this.swayHerbIds = const {},
@@ -71,6 +72,9 @@ class HuntConfig {
 
   /// Baba Yaga's yarn ball, her thanks once the gifts are taken (18 Nov).
   final int pointsYarn;
+
+  /// Each of Baba Yaga's gifts taken from the table (27 Nov).
+  final int pointsGift;
 
   /// Baba Yaga's gifts: after the mortar the apprentice takes them from her
   /// shelf and pot (18 Nov; no points, they are a present).
@@ -128,6 +132,7 @@ class HutSteps extends ChangeNotifier {
   HutStep _step = HutStep.herbHunt;
   final Set<String> _found = <String>{};
   final Set<String> _penalised = <String>{};
+  int _decoyTouches = 0;
   int _grind = 0;
   bool _rewards = false;
   bool _introSeen = false;
@@ -173,11 +178,13 @@ class HutSteps extends ChangeNotifier {
       notifyListeners();
       return BundleTap.found;
     }
-    if (!_penalised.add(z.id)) return BundleTap.decoyAgain;
-    ledger.record('yaga_wrong_${z.id}',
+    // Every touch of a decoy costs what a right herb pays (27 Nov: one
+    // action, one number), not only the first one.
+    final first = _penalised.add(z.id);
+    ledger.record('yaga_wrong_${z.id}_${++_decoyTouches}',
         text: cfg.decoyText(z.id), points: -cfg.pointsDecoy);
     notifyListeners();
-    return BundleTap.decoyFirst;
+    return first ? BundleTap.decoyFirst : BundleTap.decoyAgain;
   }
 
   /// One grind step. False when the step is not mortar.
@@ -205,7 +212,7 @@ class HutSteps extends ChangeNotifier {
   bool takeGift(String id) {
     if (!_rewards || _yarn || !cfg.doneItems.contains(id)) return false;
     if (!_gifts.add(id)) return false;
-    ledger.record('yaga_got_$id', text: cfg.text('gift_$id'), points: 0);
+    ledger.record('yaga_got_$id', text: cfg.text('gift_$id'), points: cfg.pointsGift);
     notifyListeners();
     return true;
   }

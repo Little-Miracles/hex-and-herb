@@ -41,7 +41,7 @@ class TheEndConfig {
 
   String get clipDir => _clip['dir']?.toString() ?? 'assets/images/the_end';
   String get clipPrefix => _clip['prefix']?.toString() ?? 'pen_write';
-  int get clipFrames => _i(_clip, 'frames', 96);
+  int get clipFrames => _i(_clip, 'frames', 54);
   double get clipFps => _d(_clip, 'fps', 12);
 
   /// How long the clip must have played before a tap may skip it.
@@ -82,9 +82,10 @@ class TheEndConfig {
   Duration _ms(String key, int fallback) =>
       Duration(milliseconds: _i(_timings, key, fallback));
 
-  Duration get lineFade => _ms('lineFadeMs', 600);
-  Duration get lineGap => _ms('lineGapMs', 1400);
-  Duration get hold => _ms('holdMs', 8000);
+  /// The typewriter: one word every [word], a short pause between lines.
+  Duration get word => _ms('wordMs', 200);
+  Duration get linePause => _ms('linePauseMs', 450);
+  Duration get hold => _ms('holdMs', 3000);
   Duration get collapse => _ms('collapseMs', 1600);
   double get collapseTurns => _d(_timings, 'collapseTurns', 1.5);
   Duration get blink => _ms('blinkMs', 1000);
@@ -95,9 +96,28 @@ class TheEndConfig {
   Duration get buttonsDelay => _ms('buttonsDelayMs', 3000);
   Duration get buttonsFade => _ms('buttonsFadeMs', 600);
 
-  /// The whole writing: the last line starts after all the gaps.
-  Duration get writing =>
-      lineGap * (lines.length > 1 ? lines.length - 1 : 0) + lineFade;
+  /// The ends of the words of [line]: index just after each word, so the
+  /// text shown so far keeps the line's own spaces and punctuation.
+  static List<int> wordEnds(String line) => [
+        for (final m in RegExp(r'\S+').allMatches(line)) m.end,
+      ];
+
+  /// When line [i] of [shown] is fully typed, in ms from the first word.
+  /// A line's first word shows at once, then one word every [word]; the
+  /// next line starts [linePause] + one word later.
+  int lineEndMs(List<String> shown, int i) {
+    var ms = 0;
+    for (var k = 0; k <= i; k++) {
+      final n = wordEnds(shown[k]).length;
+      ms += (n > 0 ? n - 1 : 0) * word.inMilliseconds;
+      if (k < i) ms += word.inMilliseconds + linePause.inMilliseconds;
+    }
+    return ms;
+  }
+
+  /// The whole typing of [shown] (the lines in the player's language).
+  Duration writingFor(List<String> shown) => Duration(
+      milliseconds: shown.isEmpty ? 1 : lineEndMs(shown, shown.length - 1));
 
   // ── The texts ──────────────────────────────────────────────────────────
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../game/pause_controller.dart';
 import '../theme.dart';
+import 'exit_door.dart';
 
 /// Wraps the whole app (see `MaterialApp.builder`). While the game is paused
 /// the animations are muted, a light dark veil covers the screen (the scene
@@ -9,9 +10,14 @@ import '../theme.dart';
 /// middle. The veil takes every tap, so the scene below does nothing.
 /// The app going to the background pauses the game the same way.
 class PauseHost extends StatefulWidget {
-  const PauseHost({super.key, required this.child, this.controller});
+  const PauseHost(
+      {super.key, required this.child, this.controller, this.onLeave});
 
   final Widget child;
+
+  /// The exit door's answer: leave the game, keeping the progress or not.
+  /// The app goes to the title screen (a browser tab cannot be closed).
+  final Future<void> Function({required bool keepProgress})? onLeave;
 
   /// Tests pass their own; the app uses [PauseController.instance].
   final PauseController? controller;
@@ -42,6 +48,19 @@ class _PauseHostState extends State<PauseHost> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) _c.pause();
   }
 
+  bool _leaving = false;
+
+  Future<void> _leave(bool keep) async {
+    if (_leaving) return;
+    _leaving = true;
+    _c.resume();
+    try {
+      await widget.onLeave?.call(keepProgress: keep);
+    } finally {
+      _leaving = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -52,7 +71,13 @@ class _PauseHostState extends State<PauseHost> with WidgetsBindingObserver {
           fit: StackFit.expand,
           children: [
             TickerMode(enabled: !paused, child: widget.child),
-            if (paused) PauseVeil(onResume: _c.resume),
+            if (paused && !_c.exitAsked) PauseVeil(onResume: _c.resume),
+            if (paused && _c.exitAsked)
+              ExitVeil(
+                onStay: _c.resume,
+                onSave: () => _leave(true),
+                onDiscard: () => _leave(false),
+              ),
           ],
         );
       },

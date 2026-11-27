@@ -2,7 +2,7 @@
   "clip": {
     "dir": "assets/images/the_end",
     "prefix": "pen_write",
-    "frames": 96,
+    "frames": 54,
     "fps": 12,
     "skipAfterMs": 2000,
     "preloadMaxMs": 5000
@@ -21,9 +21,9 @@
     "The Academy keeps your page. Come back — the story is not finished yet."
   ],
   "timings": {
-    "lineFadeMs": 600,
-    "lineGapMs": 1400,
-    "holdMs": 8000,
+    "wordMs": 200,
+    "linePauseMs": 450,
+    "holdMs": 3000,
     "collapseMs": 1600,
     "collapseTurns": 1.5,
     "blinkMs": 1000,

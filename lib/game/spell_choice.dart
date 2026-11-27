@@ -52,6 +52,7 @@ class SpellChoice {
     if (card == SpellCardId.right) {
       _done = true;
       _rightTaps++;
+      ledger.award(1, reason: 'Right spell card');
       return SpellTap.right;
     }
     _faded.add(card);

@@ -225,6 +225,7 @@ class JournalState extends ChangeNotifier
 
   /// Adds [amount] stars without a journal line (a prize in a small game).
   /// Shows a floating "+N". Returns the stars added.
+  @override
   int award(int amount, {String reason = ''}) {
     if (amount <= 0) return 0;
     _score += amount;

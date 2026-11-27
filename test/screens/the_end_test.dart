@@ -54,13 +54,8 @@ bool _onScreen(Rect r, Size s) =>
     r.bottom <= s.height + 1;
 
 /// True when the line is fully written (no mask or opacity on it).
-bool _written(int i) => find
-    .descendant(
-        of: find.byKey(TheEndScreen.lineKey(i)),
-        matching: find.byWidgetPredicate(
-            (w) => w is Opacity || w is ShaderMask))
-    .evaluate()
-    .isEmpty;
+bool _written(int i) =>
+    find.byKey(TheEndScreen.lineDoneKey(i)).evaluate().isNotEmpty;
 
 /// Skips to the end of the story with taps, then waits for the buttons.
 Future<void> _toButtons(WidgetTester tester, _Rig rig) async {
@@ -79,7 +74,7 @@ void main() {
     await quietFonts(() async {
       final rig = await _pump(tester);
       final cfg = rig.cfg;
-      expect(cfg.clipFrames, 96);
+      expect(cfg.clipFrames, 54);
       expect(cfg.lines.length, 4);
       var now = 100; // ms since the screen started (the pump above)
       // Waits (in 50 ms steps) until [done]; the time it took must lie
@@ -98,41 +93,45 @@ void main() {
       bool has(Key k) => find.byKey(k).evaluate().isNotEmpty;
       double dot(int i) =>
           tester.widget<Opacity>(find.byKey(TheEndScreen.dotKey(i))).opacity;
-      // 1. The quill clip: 96 frames at 12 fps = 8 s.
+      // 1. The quill clip: 54 frames at 12 fps = 4.5 s (cut before the letters).
       expect(has(TheEndScreen.clipKey), isTrue);
       expect(has(TheEndScreen.parchmentKey), isFalse);
       // 2. The parchment cross-fades in over the last frame (0.8 s).
-      await at('parchment', 8100, () => has(TheEndScreen.parchmentKey));
+      await at('parchment', 4600, () => has(TheEndScreen.parchmentKey));
       expect(has(TheEndScreen.clipKey), isTrue);
-      await at('clip gone', 8900, () => !has(TheEndScreen.clipKey));
-      // 3. The lines are written one after another.
+      await at('clip gone', 5400, () => !has(TheEndScreen.clipKey));
+      // 3. The lines are typed word by word, one line after another.
+      const typingStarts = 5400;
+      final line0 = typingStarts + cfg.lineEndMs(cfg.lines, 0);
+      final line3 = typingStarts + cfg.lineEndMs(cfg.lines, 3);
       expect(_written(0), isFalse);
-      await at('line 0', 9500, () => _written(0));
+      await at('line 0', line0, () => _written(0));
       expect(_written(3), isFalse);
-      await at('line 3', 13700, () => _written(3));
+      await at('line 3', line3, () => _written(3));
       for (var i = 0; i < 4; i++) {
         expect(_written(i), isTrue, reason: 'line $i');
       }
       expect(find.text(cfg.lines[0]), findsOneWidget);
-      // 4. The reading is held for 8 s, then the collapse (1.6 s).
-      await at('collapse', 21700, () => has(TheEndScreen.collapseKey));
+      // 4. The reading is held for 3 s, then the collapse (1.6 s).
+      final collapse = line3 + cfg.hold.inMilliseconds;
+      await at('collapse', collapse, () => has(TheEndScreen.collapseKey));
       expect(has(TheEndScreen.pointKey), isFalse);
       // 5. The point blinks on the black (1 s).
-      await at('point', 23300, () => has(TheEndScreen.pointKey));
+      await at('point', collapse + 1600, () => has(TheEndScreen.pointKey));
       expect(has(TheEndScreen.collapseKey), isFalse);
       expect(has(TheEndScreen.toBeKey), isFalse);
       // 6. "To be continued" fades in, then the dots one by one.
-      await at('to be continued', 24300, () => has(TheEndScreen.toBeKey));
+      await at('to be continued', collapse + 2600, () => has(TheEndScreen.toBeKey));
       expect(has(TheEndScreen.pointKey), isFalse);
       expect(find.text('To be continued'), findsOneWidget);
       expect([dot(0), dot(1), dot(2)], [0, 0, 0]);
-      await at('dot 1', 25600, () => dot(0) == 1);
+      await at('dot 1', collapse + 3900, () => dot(0) == 1);
       expect([dot(1), dot(2)], [0, 0]);
-      await at('dot 2', 26000, () => dot(1) == 1);
-      await at('dot 3', 26400, () => dot(2) == 1);
+      await at('dot 2', collapse + 4300, () => dot(1) == 1);
+      await at('dot 3', collapse + 4700, () => dot(2) == 1);
       // 7. Three seconds after the last dot the two buttons.
       expect(has(TheEndScreen.playAgainKey), isFalse);
-      await at('buttons', 29400, () => has(TheEndScreen.playAgainKey));
+      await at('buttons', collapse + 7700, () => has(TheEndScreen.playAgainKey));
       expect(has(TheEndScreen.backKey), isTrue);
       expect(
           tester.getCenter(find.byKey(TheEndScreen.playAgainKey)).dx,

@@ -13,7 +13,7 @@
   "found_prefix": "Found: ",
   "wrong_prefix": "Not this one: ",
   "points_right": 5,
-  "points_wrong": 1,
+  "points_wrong": 5,
   "wrong_bubble_ms": 2000,
   "required": [
     "lemon",
@@ -166,7 +166,7 @@
       "draw": "picture",
       "image": "assets/images/finale/lab_honey_skull.webp",
       "trap": true,
-      "penalty": 3,
+      "penalty": 5,
       "spot": [
         95,
         502,
@@ -226,7 +226,7 @@
       "draw": "picture",
       "image": "assets/images/finale/lab_honey_twin.webp",
       "trap": true,
-      "penalty": 3,
+      "penalty": 5,
       "spot": [
         231,
         478,
@@ -446,7 +446,7 @@
     ],
     "rules": {
       "time_ms": 45000,
-      "fast_ms": 20000,
+      "fast_ms": 45000,
       "fast_bonus": 5,
       "late_penalty": 2,
       "wrong_deg": 60,

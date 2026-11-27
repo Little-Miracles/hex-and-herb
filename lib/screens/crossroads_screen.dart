@@ -1101,6 +1101,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     if (brew == null) return;
     _finale.saveBrew(stirs: brew.stirs, baseAdded: brew.baseAdded);
     if (brew.baseAdded) _award('finale_herbs', 'herbs', 5);
+    // Three circles stirred: a small reward for the work (27 Nov).
+    if (brew.stirs >= brew.cfg.stirsNeeded) _award('finale_stir', 'stir', 5);
   }
 
   /// A wrong beat: the Dragon snorts and shows the round again (one bubble
@@ -2181,6 +2183,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
                           onWaterDone: _onWaterDone,
                           onRefuse: _onRefuseCrystal,
                           onPouchItem: _onPouchItem,
+                          onMiss: () => _miss('Missed the cauldron'),
                           onWarmDone: _onWarmDone,
                           onMixed: _onMixed,
                           pulseClock: _pulseClock,

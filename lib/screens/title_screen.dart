@@ -9,6 +9,8 @@ import '../data/yaga_kitchen_config.dart';
 import '../game/academy_cards.dart';
 import '../game/artifacts_state.dart';
 import '../game/audio_service.dart';
+import '../game/audio_state.dart';
+import '../game/frame_cache.dart';
 import '../game/finale/finale_progress.dart';
 import '../game/kitchen_store.dart';
 import '../game/place_store.dart';
@@ -46,7 +48,22 @@ class TitleScreen extends StatefulWidget {
   State<TitleScreen> createState() => _TitleScreenState();
 }
 
-class _TitleScreenState extends State<TitleScreen> {
+/// The cover comes alive after Play (27 Nov): 60 frames, 12 fps, 5 s.
+const int _kCoverFrames = 60;
+const double _kCoverFps = 12;
+const String _kCoverSound = 'assets/audio/title_alive.mp3';
+final List<String> _coverFrames =
+    numberedFrames('assets/images/intro', 'cover_alive', _kCoverFrames);
+
+class _TitleScreenState extends State<TitleScreen>
+    with SingleTickerProviderStateMixin {
+  /// The living cover: the cat jumps into the hat, the Mage casts over the
+  /// cauldron, Baba Yaga stands up and opens her arms — then the Academy.
+  late final AnimationController _alive;
+  bool _playing = false;
+
+  static const Key coverKey = ValueKey('title_cover');
+
   bool _ready = false;
   bool _keepProgress = true; // debug only
   bool _continuing = false;
@@ -54,6 +71,12 @@ class _TitleScreenState extends State<TitleScreen> {
   @override
   void initState() {
     super.initState();
+    // Created here, not lazily: a first use in dispose() would look up the
+    // TickerMode of a widget that is already leaving the tree.
+    _alive = AnimationController(
+        vsync: this,
+        duration: Duration(
+            milliseconds: (_kCoverFrames / _kCoverFps * 1000).round()));
     // Back at the title: a new trip, Baba Yaga's hut can happen again.
     YagaTrip.instance.reset();
     RopeHintTracker.instance.reset();
@@ -65,10 +88,27 @@ class _TitleScreenState extends State<TitleScreen> {
     }
   }
 
+  /// Quietly: a missing frame is simply not cached (the still cover shows).
+  Future<void> _preloadCover() async {
+    for (final p in _coverFrames) {
+      if (!mounted) return;
+      await precacheImage(AssetImage(p), context, onError: (_, __) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _alive.dispose();
+    super.dispose();
+  }
+
   Future<void> _initialize() async {
     await DialogueService.instance.load();
     await _precacheIntroFirst();
     if (mounted) setState(() => _ready = true);
+    // The living cover's frames load in the background while the player
+    // looks at the title, so Play starts it at once.
+    if (mounted) _preloadCover();
   }
 
   Future<void> _precacheIntroFirst() async {
@@ -78,9 +118,76 @@ class _TitleScreenState extends State<TitleScreen> {
     );
   }
 
+  /// Play: the cover comes alive with its sound, then the Academy opens.
+  /// A tap on the cover skips the rest.
   void _onPlay() {
+    if (_playing) return;
     AudioService.instance.allowPlayback();
-    Navigator.pushNamed(context, Routes.academy);
+    setState(() => _playing = true);
+    final audio = AudioStateScope.maybeOf(context);
+    if (audio != null) {
+      AudioService.instance.playLayer(_kCoverSound, audio).ignore();
+    }
+    _alive.forward(from: 0).whenComplete(_toAcademy);
+  }
+
+  bool _leaving = false;
+
+  Future<void> _toAcademy() async {
+    if (!mounted || !_playing || _leaving) return;
+    _leaving = true;
+    _alive.stop();
+    AudioService.instance.stopLayer().ignore();
+    await Navigator.pushNamed(context, Routes.academy);
+    // Back at the title (Play again, Back to title): the still cover again.
+    if (!mounted) return;
+    _alive.reset();
+    setState(() {
+      _playing = false;
+      _leaving = false;
+    });
+  }
+
+  /// The buttons fade out while the cover plays; their place stays, so the
+  /// cover does not jump.
+  Widget _fadeWhilePlaying(Widget child) => IgnorePointer(
+        ignoring: _playing,
+        child: AnimatedOpacity(
+          opacity: _playing ? 0 : 1,
+          duration: const Duration(milliseconds: 300),
+          child: child,
+        ),
+      );
+
+  Widget _cover() {
+    Widget still() => Image.asset(
+          'assets/images/intro/cover.webp',
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const PlaceholderWidget(
+            color: HexColors.darkPurple,
+            label: 'Cover Art',
+          ),
+        );
+    if (!_playing) return KeyedSubtree(key: coverKey, child: still());
+    return GestureDetector(
+      key: coverKey,
+      behavior: HitTestBehavior.opaque,
+      onTap: _toAcademy,
+      child: AnimatedBuilder(
+        animation: _alive,
+        builder: (context, _) {
+          final i = (_alive.value * _kCoverFrames)
+              .floor()
+              .clamp(0, _kCoverFrames - 1);
+          return Image.asset(
+            _coverFrames[i],
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => still(),
+          );
+        },
+      ),
+    );
   }
 
   /// Continue: the saved state of every store is read first, then the
@@ -304,14 +411,7 @@ class _TitleScreenState extends State<TitleScreen> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: Image.asset(
-                      'assets/images/intro/cover.webp',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const PlaceholderWidget(
-                        color: HexColors.darkPurple,
-                        label: 'Cover Art',
-                      ),
-                    ),
+                    child: _cover(),
                   ),
                 ),
 
@@ -322,11 +422,11 @@ class _TitleScreenState extends State<TitleScreen> {
                     child: Center(
                       child: DialogueLabel(
                         textKey: 'title.continue_button',
-                        builder: (_, t) => BevelButton(
+                        builder: (_, t) => _fadeWhilePlaying(BevelButton(
                           key: const ValueKey('title_continue'),
                           label: t,
                           onPressed: _onContinue,
-                        ),
+                        )),
                       ),
                     ),
                   ),
@@ -337,10 +437,10 @@ class _TitleScreenState extends State<TitleScreen> {
                   child: Center(
                     child: DialogueLabel(
                       textKey: 'title.play_button',
-                      builder: (_, t) => BevelButton(
+                      builder: (_, t) => _fadeWhilePlaying(BevelButton(
                         label: t,
                         onPressed: _onPlay,
-                      ),
+                      )),
                     ),
                   ),
                 ),
