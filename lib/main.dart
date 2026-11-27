@@ -13,6 +13,7 @@ import 'screens/academy_return_screen.dart';
 import 'screens/academy_screen.dart';
 import 'screens/crossroads_screen.dart';
 import 'screens/intro_screen.dart';
+import 'screens/the_end_screen.dart';
 import 'screens/title_screen.dart';
 import 'screens/wizard_lab_screen.dart';
 import 'screens/wizard_road_screen.dart';
@@ -32,6 +33,7 @@ abstract class Routes {
   static const String yaga       = '/yaga';
   static const String yagaHut    = '/yaga-hut';
   static const String wizardLab  = '/wizard-lab';
+  static const String theEnd     = '/the-end';
 }
 
 /// Fade-in page transition (500 ms unless [duration] is given) used by the
@@ -93,6 +95,7 @@ class HexAndHerbApp extends StatelessWidget {
         Routes.title:      (_) => const TitleScreen(),
         Routes.academy:    (_) => const AcademyScreen(),
         Routes.academyReturn: (_) => const AcademyReturnScreen(),
+        Routes.theEnd:     (_) => const TheEndScreen(),
         Routes.intro:      (_) => const IntroScreen(),
         Routes.crossroads: (_) => const CrossroadsScreen(),
       },

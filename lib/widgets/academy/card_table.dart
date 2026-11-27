@@ -7,6 +7,7 @@ import '../../game/academy_cards.dart';
 import '../../theme.dart';
 import '../top_bar.dart';
 import '../tr_text.dart';
+import 'print_save_row.dart';
 
 /// Width / height of the card pictures (896 x 1200).
 const double kCardAspect = 896 / 1200;
@@ -101,6 +102,9 @@ class CardTable extends StatefulWidget {
     required this.stars,
     required this.onTake,
     required this.onPrint,
+    this.onSave,
+    this.onSheetPrint,
+    this.onSheetSave,
     this.deal = true,
     this.sheet,
     this.header,
@@ -117,6 +121,13 @@ class CardTable extends StatefulWidget {
 
   /// "Print my cards" in the viewer of the stack.
   final VoidCallback onPrint;
+
+  /// "Save" under "My cards" (shown once a card is taken).
+  final VoidCallback? onSave;
+
+  /// "Print" and "Save" under the small recipe card.
+  final VoidCallback? onSheetPrint;
+  final VoidCallback? onSheetSave;
 
   /// False until the cards should fly out of the deck.
   final bool deal;
@@ -135,6 +146,10 @@ class CardTable extends StatefulWidget {
   static const Key viewerKey = ValueKey('academy_viewer_card');
   static const Key viewerCloseKey = ValueKey('academy_viewer_close');
   static const Key printKey = ValueKey('academy_print');
+  static const Key stackPrintKey = ValueKey('academy_stack_print');
+  static const Key stackSaveKey = ValueKey('academy_stack_save');
+  static const Key sheetPrintKey = ValueKey('academy_sheet_print');
+  static const Key sheetSaveKey = ValueKey('academy_sheet_save');
   static const Key crossroadsLineKey = ValueKey('academy_crossroads_line');
 
   @override
@@ -346,6 +361,13 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
           if (widget.sheet != null) {
             layers.add(
                 Positioned.fromRect(rect: layout.sheet, child: widget.sheet!));
+            if (widget.onSheetPrint != null && widget.onSheetSave != null) {
+              layers.add(_actionRow(layout.sheet, size,
+                  printKey: CardTable.sheetPrintKey,
+                  saveKey: CardTable.sheetSaveKey,
+                  onPrint: widget.onSheetPrint!,
+                  onSave: widget.onSheetSave!));
+            }
           }
           if (widget.header != null) {
             layers.add(
@@ -494,6 +516,35 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
 
   // ── The stack ────────────────────────────────────────────────────────────
 
+  /// "Print" and "Save" under a keepsake's label. The width and the type are
+  /// fractions of the slot; the row is kept inside the screen.
+  Widget _actionRow(Rect slot, Size size,
+      {required Key printKey,
+      required Key saveKey,
+      required VoidCallback onPrint,
+      required VoidCallback onSave}) {
+    final font = math.max(11.0, math.min(slot.width * 0.17, 16.0));
+    final w = math.min(
+        size.width - 8, math.max(PrintSaveRow.minWidth + 32, slot.width * 1.7));
+    final left = (slot.center.dx - w / 2).clamp(4.0, size.width - w - 4);
+    // Under the label, which may wrap to two lines in another language.
+    final top = slot.bottom + slot.height * 0.04 + slot.width * 0.5;
+    return Positioned(
+      left: left,
+      top: top,
+      child: PrintSaveRow(
+        width: w,
+        fontSize: font,
+        printLabel: widget.config.text('print_short'),
+        saveLabel: widget.config.text('save'),
+        printKey: printKey,
+        saveKey: saveKey,
+        onPrint: onPrint,
+        onSave: onSave,
+      ),
+    );
+  }
+
   List<Widget> _stackLayers(DeskLayout l) {
     final out = <Widget>[];
     final r = l.stack;
@@ -539,6 +590,13 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
                 shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
       ),
     ));
+    if (landed.isNotEmpty && widget.onSave != null) {
+      out.add(_actionRow(r, _size,
+          printKey: CardTable.stackPrintKey,
+          saveKey: CardTable.stackSaveKey,
+          onPrint: widget.onPrint,
+          onSave: widget.onSave!));
+    }
     out.add(Positioned.fromRect(
       key: CardTable.stackKey,
       rect: r.inflate(r.width * 0.12),

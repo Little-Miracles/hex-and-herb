@@ -17,6 +17,7 @@ import 'package:hex_and_herb/screens/academy_return_screen.dart';
 import 'package:hex_and_herb/widgets/academy/card_table.dart';
 import 'package:hex_and_herb/widgets/academy/recipe_card_view.dart';
 import 'package:hex_and_herb/widgets/academy/shelf_game.dart';
+import 'package:hex_and_herb/widgets/academy/treasures_plate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/quiet_fonts.dart';
@@ -34,13 +35,26 @@ class _Rig {
   final AcademyCardsStore cards;
   final List<String> printed;
   final List<String?> routes = [];
+  final List<String> saved = [];
   bool printOk = true;
+  bool saveOk = true;
 }
 
 Future<void> _advance(WidgetTester tester, int ms) async {
   for (var t = 0; t < ms; t += 100) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// Waits for real async work (the card is drawn off screen, pictures are
+/// decoded) until [done], pumping between the waits.
+Future<void> _until(WidgetTester tester, bool Function() done) async {
+  for (var i = 0; i < 80 && !done(); i++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(done(), isTrue);
 }
 
 Future<_Rig> _pump(WidgetTester tester,
@@ -75,8 +89,14 @@ Future<_Rig> _pump(WidgetTester tester,
                   rig.printed.add(html);
                   return rig.printOk;
                 },
+                saver: (name, url) async {
+                  expect(url, startsWith('data:image/png;base64,'));
+                  rig.saved.add(name);
+                  return rig.saveOk;
+                },
               ),
           '/': (_) => const Scaffold(key: ValueKey('title_probe')),
+          '/the-end': (_) => const Scaffold(key: ValueKey('the_end_probe')),
         },
       ),
     ),
@@ -311,7 +331,13 @@ void main() {
       rig.printOk = false;
       await _openCard(tester);
       await tester.tap(find.byKey(RecipeCardView.printKey));
-      await _advance(tester, 300);
+      // The card is drawn off screen first: real async work.
+      await _until(
+          tester,
+          () => find
+              .byKey(AcademyReturnScreen.printMessageKey)
+              .evaluate()
+              .isNotEmpty);
       expect(find.byKey(AcademyReturnScreen.printMessageKey), findsOneWidget);
       expect(
           find.text(
@@ -463,34 +489,307 @@ void main() {
     });
   });
 
-  testWidgets('Play again shows after a card is taken and goes to the title',
+  testWidgets('the recipe has Print and Save always; My cards only after a card',
       (tester) async {
     await quietFonts(() async {
-      await _pump(tester, stars: 290);
+      final rig = await _pump(tester, stars: 290);
       await _toCards(tester);
-      expect(find.byKey(AcademyReturnScreen.playAgainKey), findsNothing);
+      expect(find.byKey(CardTable.sheetPrintKey), findsOneWidget);
+      expect(find.byKey(CardTable.sheetSaveKey), findsOneWidget);
+      expect(find.text('Print'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.byKey(CardTable.stackPrintKey), findsNothing);
+      expect(find.byKey(CardTable.stackSaveKey), findsNothing);
+      // Save under the recipe: the captured card as a PNG file.
+      await tester.tap(find.byKey(CardTable.sheetSaveKey));
+      await _until(tester, () => rig.saved.isNotEmpty);
+      expect(rig.saved, ['vodyanoy_morning_elixir.png']);
+      // Print under the recipe: the same picture, printed.
+      await tester.tap(find.byKey(CardTable.sheetPrintKey));
+      await _until(tester, () => rig.printed.isNotEmpty);
+      expect(rig.printed.single, contains('data:image/png;base64,'));
       await _take(tester, 'dragon');
-      await tester.tap(find.byKey(AcademyReturnScreen.playAgainKey));
-      for (var i = 0;
-          i < 60 &&
-              find.byKey(const ValueKey('title_probe')).evaluate().isEmpty;
-          i++) {
-        await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(find.byKey(const ValueKey('title_probe')), findsOneWidget);
+      expect(find.byKey(CardTable.stackPrintKey), findsOneWidget);
+      expect(find.byKey(CardTable.stackSaveKey), findsOneWidget);
     });
   });
 
-  testWidgets('nothing affordable: the farewell and Play again',
+  testWidgets('Save under My cards saves one PNG per taken card',
       (tester) async {
     await quietFonts(() async {
-      await _pump(tester, stars: 0); // 10 from the leaf: below every price
+      final rig = await _pump(tester, stars: 290);
       await _toCards(tester);
-      expect(find.byKey(AcademyReturnScreen.playAgainKey), findsOneWidget);
+      await _take(tester, 'dragon');
+      await _take(tester, 'crossroads');
+      await tester.tap(find.byKey(CardTable.stackSaveKey));
+      await _until(tester, () => rig.saved.length >= 2);
+      expect(rig.saved.toSet(),
+          {'hex_and_herb_dragon.png', 'hex_and_herb_crossroads.png'});
+      // Print under My cards: the taken cards, one page each.
+      await tester.tap(find.byKey(CardTable.stackPrintKey));
+      await _advance(tester, 300);
+      expect('class="page"'.allMatches(rig.printed.single).length, 2);
     });
   });
+
+  testWidgets('saving fails: a message that fits, shown like the print one',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 290);
+      await _toCards(tester);
+      rig.saveOk = false;
+      await tester.tap(find.byKey(CardTable.sheetSaveKey));
+      await _until(tester,
+          () => find.byKey(AcademyReturnScreen.printMessageKey).evaluate().isNotEmpty);
+      expect(
+          find.text(rig.cfg.text('save_unavailable')), findsOneWidget);
+    });
+  });
+
+  testWidgets("I'm done shows after the deal; the farewell, then 2 s, then the plate",
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 290);
+      await _toSheet(tester);
+      expect(find.byKey(AcademyReturnScreen.imDoneKey), findsNothing);
+      await _advance(tester, 20000);
+      await _advance(tester, 2500);
+      expect(find.byKey(AcademyReturnScreen.imDoneKey), findsOneWidget);
+      expect(find.text("I'm done"), findsOneWidget);
+      expect(find.byKey(AcademyReturnScreen.playAgainKey), findsNothing);
+      final farewell = find.text(rig.cfg.text('farewell'));
+      await tester.tap(find.byKey(AcademyReturnScreen.imDoneKey));
+      // The text types out letter by letter.
+      var ms = 0;
+      while (farewell.evaluate().isEmpty && ms < 10000) {
+        await _advance(tester, 100);
+        ms += 100;
+      }
+      expect(farewell, findsOneWidget);
+      // No timer before the bubble closes: the player decides.
+      ms = 0;
+      while (farewell.evaluate().isNotEmpty && ms < 30000) {
+        await _advance(tester, 100);
+        ms += 100;
+        expect(find.byKey(TreasuresPlate.plateKey), findsNothing);
+      }
+      expect(farewell, findsNothing);
+      await _advance(tester, 1500);
+      expect(find.byKey(TreasuresPlate.plateKey), findsNothing);
+      await _advance(tester, 900);
+      expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+      // The stars were not needed: nothing was spent.
+      expect(JournalState.instance.score, 300);
+    });
+  });
+
+  testWidgets('nothing affordable: the plate comes by itself after the farewell',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, stars: 0); // 10 from the leaf
+      await _toSheet(tester);
+      final farewell = find.text(rig.cfg.text('farewell'));
+      var ms = 0;
+      var seen = false;
+      while (find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty &&
+          ms < 90000) {
+        await _advance(tester, 100);
+        ms += 100;
+        if (farewell.evaluate().isNotEmpty) seen = true;
+      }
+      expect(seen, isTrue);
+      expect(farewell, findsNothing);
+      expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+      // Only the recipe: no card was taken.
+      expect(find.byKey(TreasuresPlate.recipeThumbKey), findsOneWidget);
+      expect(find.byKey(TreasuresPlate.cardThumbKey('dragon')), findsNothing);
+    });
+  });
+
+  /// Two cards taken, "I'm done" tapped, the plate on screen.
+  Future<_Rig> toPlate(WidgetTester tester, {Size size = _laptop}) async {
+    final rig = await _pump(tester, size: size, stars: 290);
+    if (size.width < 600 || size.height < 600) {
+      await _toBook(tester);
+      await _dropOn(tester, _leaf);
+      await _advance(tester, 7000);
+      await _advance(tester, 20000);
+      await _advance(tester, 2500);
+    } else {
+      await _toCards(tester);
+    }
+    await _take(tester, 'dragon');
+    await _take(tester, 'crossroads');
+    await tester.tap(find.byKey(AcademyReturnScreen.imDoneKey));
+    await _advance(tester, 300);
+    // The farewell may be long on a narrow screen: wait for the plate.
+    var ms = 0;
+    while (find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty &&
+        ms < 40000) {
+      await _advance(tester, 100);
+      ms += 100;
+    }
+    await _advance(tester, 800);
+    expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+    return rig;
+  }
+
+  testWidgets('the plate shows the recipe and each taken card', (tester) async {
+    await quietFonts(() async {
+      await toPlate(tester);
+      expect(find.text('Your treasures'), findsOneWidget);
+      expect(find.textContaining('Everything you earned on the road'),
+          findsOneWidget);
+      expect(find.byKey(TreasuresPlate.recipeThumbKey), findsOneWidget);
+      expect(find.byKey(TreasuresPlate.cardThumbKey('dragon')), findsOneWidget);
+      expect(
+          find.byKey(TreasuresPlate.cardThumbKey('crossroads')), findsOneWidget);
+      expect(find.byKey(TreasuresPlate.cardThumbKey('mage')), findsNothing);
+      expect(find.text('Will you walk the road again for more cards?'),
+          findsOneWidget);
+    });
+  });
+
+  testWidgets('Save all saves the recipe and every taken card', (tester) async {
+    await quietFonts(() async {
+      final rig = await toPlate(tester);
+      await tester.tap(find.byKey(TreasuresPlate.saveAllKey));
+      await _until(tester, () => rig.saved.length >= 3);
+      expect(rig.saved.toSet(), {
+        'vodyanoy_morning_elixir.png',
+        'hex_and_herb_dragon.png',
+        'hex_and_herb_crossroads.png',
+      });
+    });
+  });
+
+  testWidgets('Print all prints one page per item, the recipe first',
+      (tester) async {
+    await quietFonts(() async {
+      final rig = await toPlate(tester);
+      await tester.tap(find.byKey(TreasuresPlate.printAllKey));
+      await _until(tester, () => rig.printed.isNotEmpty);
+      expect(rig.printed.length, 1);
+      final html = rig.printed.single;
+      expect('class="page"'.allMatches(html).length, 3);
+      expect(html.indexOf('data:image/png;base64,'),
+          lessThan(html.indexOf('card_')));
+      expect(html, contains('card_dragon.webp'));
+      expect(html, contains('card_crossroads.webp'));
+    });
+  });
+
+  testWidgets("the cross closes the plate; I'm done opens it again at once",
+      (tester) async {
+    await quietFonts(() async {
+      await toPlate(tester);
+      await tester.tap(find.byKey(TreasuresPlate.closeKey));
+      await _advance(tester, 300);
+      expect(find.byKey(TreasuresPlate.plateKey), findsNothing);
+      // The desk and the cards can still be looked at.
+      expect(find.byKey(CardTable.stackKey), findsOneWidget);
+      await tester.tap(find.byKey(AcademyReturnScreen.imDoneKey));
+      await _advance(tester, 300);
+      expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+      // And no second plate arrives later by itself.
+      await _advance(tester, 3000);
+      expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+    });
+  });
+
+  testWidgets('Play again on the plate resets and goes to the title',
+      (tester) async {
+    await quietFonts(() async {
+      await toPlate(tester);
+      await tester.tap(find.byKey(AcademyReturnScreen.playAgainKey));
+      await _until(tester,
+          () => find.byKey(const ValueKey('title_probe')).evaluate().isNotEmpty);
+      expect(find.byKey(const ValueKey('title_probe')), findsOneWidget);
+      // The stars were forgotten (the progress was reset).
+      expect(JournalState.instance.score, 0);
+    });
+  });
+
+  testWidgets('Finish on the plate opens the last scene', (tester) async {
+    await quietFonts(() async {
+      final rig = await toPlate(tester);
+      await tester.tap(find.byKey(TreasuresPlate.finishKey));
+      await _advance(tester, 500);
+      expect(rig.routes, contains('/the-end'));
+      expect(find.byKey(const ValueKey('the_end_probe')), findsOneWidget);
+      // Nothing was reset: the cards are still taken.
+      expect(rig.cards.taken, isNotEmpty);
+    });
+  });
+
+  for (final size in const [Size(390, 844), Size(844, 390), Size(1280, 800)]) {
+    testWidgets(
+        'rubber ${size.width.toInt()}x${size.height.toInt()}: plate, buttons, Print/Save fit',
+        (tester) async {
+      await quietFonts(() async {
+        await _pump(tester, size: size, stars: 290);
+        await _toBook(tester);
+        await _dropOn(tester, _leaf);
+        await _advance(tester, 7000);
+        await _advance(tester, 20000);
+        await _advance(tester, 2500);
+        await _take(tester, 'dragon');
+        await _take(tester, 'crossroads');
+        // Print and Save under the recipe and under My cards.
+        for (final k in [
+          CardTable.sheetPrintKey,
+          CardTable.sheetSaveKey,
+          CardTable.stackPrintKey,
+          CardTable.stackSaveKey,
+        ]) {
+          final r = tester.getRect(find.byKey(k));
+          expect(_onScreen(r, size), isTrue, reason: '$k $r');
+          expect(r.width, greaterThanOrEqualTo(43.5), reason: '$k');
+          expect(r.height, greaterThanOrEqualTo(43.5), reason: '$k');
+        }
+        expect(
+            tester
+                .getRect(find.byKey(CardTable.sheetPrintKey))
+                .overlaps(tester.getRect(find.byKey(CardTable.stackPrintKey))),
+            isFalse);
+        expect(
+            _onScreen(
+                tester.getRect(find.byKey(AcademyReturnScreen.imDoneKey)), size),
+            isTrue);
+        // Nothing is affordable now: the plate comes by itself.
+        var ms = 0;
+        while (find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty &&
+            ms < 40000) {
+          await _advance(tester, 100);
+          ms += 100;
+        }
+        await _advance(tester, 800);
+        final plate = tester.getRect(find.byKey(TreasuresPlate.plateKey));
+        expect(_onScreen(plate, size), isTrue, reason: 'plate $plate');
+        for (final k in [
+          TreasuresPlate.saveAllKey,
+          TreasuresPlate.printAllKey,
+          TreasuresPlate.playAgainKey,
+          TreasuresPlate.finishKey,
+          TreasuresPlate.closeKey,
+        ]) {
+          final r = tester.getRect(find.byKey(k));
+          expect(_onScreen(r, size), isTrue, reason: '$k $r');
+          expect(plate.inflate(1).contains(r.center), isTrue, reason: '$k');
+          expect(r.width, greaterThanOrEqualTo(43.5), reason: '$k $r');
+          expect(r.height, greaterThanOrEqualTo(43.5), reason: '$k $r');
+        }
+        for (final k in [
+          TreasuresPlate.recipeThumbKey,
+          TreasuresPlate.cardThumbKey('dragon'),
+          TreasuresPlate.cardThumbKey('crossroads'),
+        ]) {
+          expect(_onScreen(tester.getRect(find.byKey(k)), size), isTrue);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
 
   for (final size in const [Size(390, 844), Size(844, 390)]) {
     final phone = size.width < size.height ? 'portrait' : 'landscape';

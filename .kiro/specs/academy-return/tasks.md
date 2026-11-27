@@ -15,3 +15,4 @@
 - [x] 13. A taken card slides to "My cards", the fan closes the gap; viewer with "Print my cards"; Crossroads line
 - [x] 14. Three real shelf places, plates leaf/moon/skull, no bobbing (`bobAmp` 0)
 - [x] 15. Rubber view: pan arrows and drag, places/spine/bubbles glued to the picture, glide to the desk; tests at 390 x 844 and 844 x 390
+- [x] 16. Print/Save buttons, "I'm done" and the treasures plate (27 Nov, spec `the-end`)

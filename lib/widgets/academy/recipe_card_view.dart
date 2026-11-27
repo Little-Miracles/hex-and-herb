@@ -134,7 +134,7 @@ class RecipeMiniCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onOpen,
         child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(child: _GoldFrame(radius: w * 0.08, line: w * 0.025)),
+          Positioned.fill(child: GoldFrame(radius: w * 0.08, line: w * 0.025)),
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.all(w * 0.1),
@@ -221,7 +221,7 @@ class RecipeCardView extends StatelessWidget {
       if (printMode) {
         return Stack(children: [
           Positioned.fill(
-              child: _GoldFrame(radius: s.px(18), line: s.px(4))),
+              child: GoldFrame(radius: s.px(18), line: s.px(4))),
           Padding(
             padding: EdgeInsets.all(pad),
             child: _content(s, w - 2 * pad),
@@ -229,7 +229,7 @@ class RecipeCardView extends StatelessWidget {
         ]);
       }
       return Stack(children: [
-        Positioned.fill(child: _GoldFrame(radius: s.px(18), line: s.px(4))),
+        Positioned.fill(child: GoldFrame(radius: s.px(18), line: s.px(4))),
         Positioned.fill(
           child: Padding(
             padding: EdgeInsets.fromLTRB(pad, pad, pad, pad * 0.6),
@@ -617,9 +617,10 @@ class RecipeCardView extends StatelessWidget {
 }
 
 /// Parchment with a double gold frame around its edge: a thick outer line
-/// and a thin inner one (point 3 of 26 Nov).
-class _GoldFrame extends StatelessWidget {
-  const _GoldFrame({required this.radius, required this.line});
+/// and a thin inner one (point 3 of 26 Nov). Shared by the recipe card and
+/// the treasures plate.
+class GoldFrame extends StatelessWidget {
+  const GoldFrame({super.key, required this.radius, required this.line});
 
   final double radius;
   final double line;

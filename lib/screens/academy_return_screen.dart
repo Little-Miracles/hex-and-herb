@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../data/academy_return_config.dart';
 import '../data/progress_reset.dart';
@@ -21,9 +22,11 @@ import '../theme.dart';
 import '../widgets/academy/card_table.dart';
 import '../widgets/academy/recipe_card_view.dart';
 import '../widgets/academy/shelf_game.dart';
+import '../widgets/academy/treasures_plate.dart';
 import '../widgets/bevel_button.dart';
 import '../widgets/book_button.dart';
 import '../widgets/cover_frames.dart';
+import '../widgets/finale/download_service.dart';
 import '../widgets/finale/print_page.dart';
 import '../widgets/finale/print_service.dart';
 import '../widgets/ingredient_image.dart';
@@ -64,6 +67,7 @@ class AcademyReturnScreen extends StatefulWidget {
     this.config,
     this.cards,
     this.printer,
+    this.saver,
   });
 
   /// Tests pass a seeded one: it decides which place has the leaf.
@@ -80,7 +84,18 @@ class AcademyReturnScreen extends StatefulWidget {
   /// Prints a page; the app uses [PrintService.print].
   final Future<bool> Function(String page)? printer;
 
-  static const Key playAgainKey = ValueKey('academy_play_again');
+  /// Saves a picture ([fileName], PNG data URL); the app uses
+  /// [DownloadService.save].
+  final Future<bool> Function(String fileName, String dataUrl)? saver;
+
+  /// The file name of the saved recipe card.
+  static const String recipeFileName = 'vodyanoy_morning_elixir.png';
+
+  /// The file name of a saved card.
+  static String cardFileName(String id) => 'hex_and_herb_$id.png';
+
+  static const Key playAgainKey = TreasuresPlate.playAgainKey;
+  static const Key imDoneKey = ValueKey('academy_im_done');
   static const Key printKey = CardTable.printKey;
   static const Key printMessageKey = ValueKey('academy_print_message');
   static const Key arrowLeftKey = ValueKey('academy_arrow_left');
@@ -126,9 +141,12 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   bool _deal = false;
   bool _bookPlaced = false;
   bool _farewellSaid = false;
-  bool _printMessage = false;
+  String? _messageKey;
   bool _leaving = false;
+  bool _working = false;
+  bool _plateOn = false;
   Timer? _messageTimer;
+  Timer? _plateTimer;
 
   @override
   void initState() {
@@ -140,6 +158,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   @override
   void dispose() {
     _messageTimer?.cancel();
+    _plateTimer?.cancel();
     _arrowHold?.cancel();
     _panGlide?.dispose();
     _pulseClock.dispose();
@@ -258,10 +277,31 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   /// When nothing more can be afforded (or every card is taken) the ghost
   /// says goodbye once.
   void _checkEnd() {
-    if (_nothingAffordable && !_farewellSaid) {
-      _farewellSaid = true;
-      _say('librarian', _cfg!.text('farewell')).ignore();
+    if (_nothingAffordable) _farewell();
+  }
+
+  /// The ghost's goodbye, once; 2 seconds after its bubble closes the
+  /// treasures plate floats in.
+  void _farewell() {
+    if (_farewellSaid) return;
+    _farewellSaid = true;
+    _say('librarian', _cfg!.text('farewell')).then((_) {
+      if (!mounted) return;
+      _plateTimer?.cancel();
+      _plateTimer = PausableTimer(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _plateOn = true);
+      });
+    });
+  }
+
+  /// "I'm done": the same goodbye; once it was said the plate opens at once.
+  void _imDone() {
+    if (!_farewellSaid) {
+      _farewell();
+      return;
     }
+    _plateTimer?.cancel();
+    setState(() => _plateOn = true);
   }
 
   /// Width of the card drawn for printing, in logical pixels; it is saved
@@ -276,7 +316,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     final paths = <String>[
       data.text(_kRecipeId, 'image'),
       for (final ing in data.ingredients(_kRecipeId))
-        if (ing.icon == null) IngredientImage.assetOf(ing.id),
+        if (ing.icon == null && IngredientImage.hasFile(ing.id))
+          IngredientImage.assetOf(ing.id),
     ];
     for (final p in paths) {
       if (!mounted) return null;
@@ -348,13 +389,18 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     if (!ok) _showPrintMessage();
   }
 
-  Future<void> _printCards() async {
-    final pages = <CardPrintPage>[
-      for (final c in _cfg!.cards)
-        if (_store.has(c.id))
+  /// The cards the player took, in the order of the fan.
+  List<AcademyCardDef> get _takenCards =>
+      [for (final c in _cfg!.cards) if (_store.has(c.id)) c];
+
+  List<CardPrintPage> get _cardPages => [
+        for (final c in _takenCards)
           CardPrintPage(
               imageUrl: Uri.base.resolve('assets/${c.image}').toString()),
-    ];
+      ];
+
+  Future<void> _printCards() async {
+    final pages = _cardPages;
     var ok = false;
     try {
       ok = await _printPage(buildCardsPrintHtml(pages));
@@ -367,14 +413,120 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   Future<bool> _printPage(String html) =>
       (widget.printer ?? PrintService.print)(html);
 
-  void _showPrintMessage() {
+  void _showPrintMessage() => _showMessage('print_unavailable');
+
+  /// A short note under the top bar ([key] is a text of the data file).
+  void _showMessage(String key) {
     if (!mounted) return;
-    setState(() => _printMessage = true);
+    setState(() => _messageKey = key);
     _messageTimer?.cancel();
     _messageTimer = PausableTimer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _printMessage = false);
+      if (mounted) setState(() => _messageKey = null);
     });
   }
+
+  /// One print or save at a time (the card is drawn on one shared canvas).
+  Future<void> _guarded(Future<void> Function() run) async {
+    if (_working) return;
+    _working = true;
+    try {
+      await run();
+    } finally {
+      _working = false;
+    }
+  }
+
+  // ── Saving ───────────────────────────────────────────────────────────────
+
+  Future<bool> _trySave(String fileName, String? dataUrl) async {
+    if (dataUrl == null) return false;
+    try {
+      return await (widget.saver ?? DownloadService.save)(fileName, dataUrl);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String?> _recipePng() async {
+    try {
+      return await _captureCard()
+          .timeout(const Duration(seconds: 8), onTimeout: () => null);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A card picture as a PNG data URL: the asset is decoded and encoded
+  /// again, so the file opens (and works as a wallpaper) everywhere.
+  Future<String?> _cardPng(AcademyCardDef card) async {
+    ui.Codec? codec;
+    try {
+      final data = await rootBundle.load(card.image);
+      codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      final bytes =
+          await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      frame.image.dispose();
+      if (bytes == null) return null;
+      return 'data:image/png;base64,'
+          '${base64Encode(bytes.buffer.asUint8List())}';
+    } catch (_) {
+      return null;
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  Future<bool> _saveCardFiles() async {
+    var ok = true;
+    for (final c in _takenCards) {
+      if (!await _trySave(
+          AcademyReturnScreen.cardFileName(c.id), await _cardPng(c))) {
+        ok = false;
+      }
+    }
+    return ok;
+  }
+
+  Future<void> _saveRecipe() => _guarded(() async {
+        final ok = await _trySave(
+            AcademyReturnScreen.recipeFileName, await _recipePng());
+        if (!ok) _showMessage('save_unavailable');
+      });
+
+  Future<void> _saveCards() => _guarded(() async {
+        if (!await _saveCardFiles()) _showMessage('save_unavailable');
+      });
+
+  Future<void> _saveAll() => _guarded(() async {
+        var ok = true;
+        if (_hasCard &&
+            !await _trySave(
+                AcademyReturnScreen.recipeFileName, await _recipePng())) {
+          ok = false;
+        }
+        if (!await _saveCardFiles()) ok = false;
+        if (!ok) _showMessage('save_unavailable');
+      });
+
+  /// One print: the recipe card picture first, then every taken card.
+  Future<void> _printAll() => _guarded(() async {
+        final pages = <CardPrintPage>[];
+        if (_hasCard) {
+          final card = await _recipePng();
+          if (card != null) pages.add(CardPrintPage(imageUrl: card));
+        }
+        pages.addAll(_cardPages);
+        var ok = false;
+        if (pages.isNotEmpty) {
+          try {
+            ok = await _printPage(buildCardsPrintHtml(pages));
+          } catch (_) {
+            ok = false;
+          }
+        }
+        if (!ok) _showPrintMessage();
+      });
 
   // ── The view (same as Baba Yaga's hut and the Wizard's lab) ──────────────
 
@@ -536,8 +688,11 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                         stars: _journal.score,
                         onTake: _take,
                         onPrint: _printCards,
+                        onSave: _saveCards,
+                        onSheetPrint: () => _guarded(_printRecipe),
+                        onSheetSave: _saveRecipe,
                         deal: _deal,
-                        header: _deal ? _playAgainRow(cfg) : null,
+                        header: _deal ? _doneRow(cfg) : null,
                         sheet: _sheetOn && _hasCard
                             ? RecipeMiniCard(
                                 key: AcademyReturnScreen.recipeMiniKey,
@@ -587,7 +742,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                     ),
                   ),
                 if (_recipeOpen && _hasCard) _recipeCard(size, topInset, cfg),
-                if (_printMessage) _printNote(size, topInset, cfg),
+                if (_plateOn) _plate(size, topInset, cfg),
+                if (_messageKey != null) _printNote(size, topInset, cfg),
                 const TopBar(bookButton: BookButton()),
               ],
             ),
@@ -597,20 +753,66 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     );
   }
 
-  /// "Play again", under the top bar (nothing of the game UI sits at the
-  /// bottom). It shows once a card is taken or nothing more can be afforded.
-  Widget _playAgainRow(AcademyReturnConfig cfg) {
-    if (_store.taken.isEmpty && !_nothingAffordable) {
-      return const SizedBox.shrink();
-    }
-    return Center(
-      child: BevelButton(
-        key: AcademyReturnScreen.playAgainKey,
-        compact: true,
-        label: cfg.text('play_again'),
-        onPressed: _playAgain,
+  /// "I'm done", under the top bar (nothing of the game UI sits at the
+  /// bottom). It shows once the cards are dealt and ends the visit.
+  Widget _doneRow(AcademyReturnConfig cfg) => Center(
+        child: BevelButton(
+          key: AcademyReturnScreen.imDoneKey,
+          compact: true,
+          label: cfg.text('im_done'),
+          onPressed: _imDone,
+        ),
+      );
+
+  /// The treasures plate over a dimmed desk. It takes the screen under the
+  /// top bar; the plate scales as a whole, so nothing is cut.
+  Widget _plate(Size size, double top, AcademyReturnConfig cfg) {
+    final availH = size.height - top - size.height * 0.03;
+    final availW0 = size.width * 0.94;
+    final wide = TreasuresPlate.isWide(Size(availW0, availH));
+    final availW = math.min(availW0, wide ? 900.0 : 560.0);
+    return Positioned.fill(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) => Stack(children: [
+          Positioned.fill(
+            child: GestureDetector(
+              key: TreasuresPlate.dimKey,
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: ColoredBox(color: Colors.black.withOpacity(0.6 * t)),
+            ),
+          ),
+          Positioned(
+            top: top + (1 - t) * size.height * 0.05,
+            left: (size.width - availW) / 2,
+            width: availW,
+            height: availH,
+            child: Opacity(opacity: t, child: child),
+          ),
+        ]),
+        child: TreasuresPlate(
+          config: cfg,
+          recipeImage: _hasCard ? _cardData!.text(_kRecipeId, 'image') : null,
+          cards: _takenCards,
+          onSaveAll: _saveAll,
+          onPrintAll: _printAll,
+          onPlayAgain: _playAgain,
+          onFinish: _finish,
+          onClose: () => setState(() => _plateOn = false),
+        ),
       ),
     );
+  }
+
+  /// "Finish": the last scene.
+  Future<void> _finish() async {
+    if (_leaving) return;
+    _leaving = true;
+    await Navigator.pushNamed(context, Routes.theEnd);
+    _leaving = false;
   }
 
   bool get _hasCard =>
@@ -643,7 +845,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
             data: _cardData!,
             recipeId: _kRecipeId,
             printLabel: cfg.text('print_recipe'),
-            onPrint: _printRecipe,
+            onPrint: () => _guarded(_printRecipe),
             onClose: () => setState(() => _recipeOpen = false),
           ),
         ),
@@ -665,7 +867,7 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
             color: Colors.black.withOpacity(0.75),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(cfg.text('print_unavailable'),
+          child: Text(cfg.text(_messageKey ?? 'print_unavailable'),
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: HexColors.silverBright,

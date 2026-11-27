@@ -35,6 +35,9 @@ class IngredientImage extends StatelessWidget {
   final bool glow;
   final Color glowColor;
 
+  /// False for the two ingredients that are drawn in code (no picture file).
+  static bool hasFile(String id) => id != 'marjoram' && id != 'flaxseed_oil';
+
   static String assetOf(String id) =>
       'assets/images/ingredients/${kIngredientFiles[id] ?? id}.webp';
 

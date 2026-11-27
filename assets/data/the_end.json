@@ -1,0 +1,42 @@
+{
+  "clip": {
+    "dir": "assets/images/the_end",
+    "prefix": "pen_write",
+    "frames": 96,
+    "fps": 12,
+    "skipAfterMs": 2000,
+    "preloadMaxMs": 5000
+  },
+  "parchment": {
+    "image": "assets/images/the_end/parchment_scroll.webp",
+    "fadeMs": 800,
+    "area": { "x0": 0.27, "x1": 0.73, "y0": 0.20, "y1": 0.72 },
+    "paddingFraction": 0.02,
+    "fontFraction": 0.055
+  },
+  "lines": [
+    "Apprentice, this was only the first page of the book.",
+    "Beyond the crossroads new roads are waiting — forests that whisper, seas that sing, mountains that keep their secrets.",
+    "New guests will knock at your door, new herbs will ask for your hands, new recipes are waiting to be written.",
+    "The Academy keeps your page. Come back — the story is not finished yet."
+  ],
+  "timings": {
+    "lineFadeMs": 600,
+    "lineGapMs": 1400,
+    "holdMs": 8000,
+    "collapseMs": 1600,
+    "collapseTurns": 1.5,
+    "blinkMs": 1000,
+    "blinks": 2,
+    "toBeFadeMs": 900,
+    "dotMs": 400,
+    "dots": 3,
+    "buttonsDelayMs": 3000,
+    "buttonsFadeMs": 600
+  },
+  "texts": {
+    "to_be_continued": "To be continued",
+    "play_again": "Play again",
+    "back_to_title": "Back to title"
+  }
+}
