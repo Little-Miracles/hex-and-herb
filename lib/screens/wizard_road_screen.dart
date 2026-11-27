@@ -42,6 +42,7 @@ import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tower_cards.dart';
 import '../widgets/yaga_kick_view.dart';
+import '../game/points_rules.dart';
 
 export '../game/wizard_return_plan.dart' show WizardExit;
 export '../game/wizard_road_order.dart' show WizardStage;
@@ -498,14 +499,14 @@ class _WizardRoadScreenState extends State<WizardRoadScreen>
         // point, once per card (author, 20 Nov).
         if (_wrongCards.add(card)) {
           (widget.ledger ?? JournalState.instance)
-              .deduct(1, reason: 'spell_wrong');
+              .deduct(PointsRules.wrongChoice, reason: 'spell_wrong');
         }
         setState(() {});
         _play(_Snd.spellWrong);
       case TowerTap.right:
         // A right spell earns what a wrong one costs (27 Nov).
         (widget.ledger ?? JournalState.instance)
-            .award(1, reason: 'spell_right');
+            .award(PointsRules.rightChoice, reason: 'spell_right');
         setState(() => _chosen = card);
         final cfg = _cfg;
         if (cfg != null) unawaited(_runRightWords(cfg));

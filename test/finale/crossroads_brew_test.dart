@@ -552,6 +552,8 @@ void main() {
       }
       await pumpFor(tester, 500);
       expect(find.byKey(StirPad.padKey), findsNothing);
+      // 27 Nov: the three circles pay 5 once.
+      expect(w.journal.entry('finale_stir')!.points, 5);
 
       // The pouch: tap it, it opens; a crystal is refused, nothing is lost
       // but a point.
@@ -580,7 +582,7 @@ void main() {
       await pumpFor(tester, 300);
       expect(w.journal.entry('finale_elixir')!.points, 10);
       expect(w.journal.entry('finale_elixir')!.text, 'The elixir is ready');
-      expect(w.journal.score, 5 + 3 * 3 + 10 - 1);
+      expect(w.journal.score, 5 + 5 + 3 * 3 + 10 - 1);
       expect(has(w, 'elixir'), isTrue);
       expect(has(w, 'flaxseed_oil_spoon'), isTrue);
       expect(has(w, 'herbal_base'), isFalse);

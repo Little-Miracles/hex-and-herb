@@ -5,3 +5,7 @@
 - `AcademyReturnScreen`: `saver` (like `printer`), `_farewell` (once, then a 2 s `PausableTimer` after the bubble closes), `_imDone`, `_saveRecipe/_saveCards/_saveAll/_printAll`, `_guarded` (one capture at a time), `_messageKey` (print and save notes).
 - `lib/screens/the_end_screen.dart`, `lib/data/the_end_config.dart`, `assets/data/the_end.json`: phases video, scroll, collapse, point, ending. The manuscript box uses `CoverMapper`, intersected with the screen, in a `FittedBox(scaleDown)`. Each line is revealed by a moving `ShaderMask`. The collapse is `Transform.scale` + `Transform.rotate` + `ColorFiltered`. The point is a `CustomPainter` (additive radial glow).
 - Route `Routes.theEnd`. New asset folder `assets/images/the_end/` in `pubspec.yaml`.
+## Changes of 27 November
+- `TheEndConfig.wordEnds(line)`: the index after each word (`\S+`), so a typed prefix is always the start of the line itself. `lineEndMs(shown, i)` and `writingFor(shown)` time the typing from the lines actually shown (translated), not the English ones.
+- `the_end_screen.dart`: the typewriter replaces the `ShaderMask` reveal; the quill loop uses `AudioService.loopLayer` / `stopLayerLoop`.
+- `title_screen.dart`: a `FrameAnimation` of the cover frames over the cover; the buttons sit in an `AnimatedOpacity` that keeps their layout.

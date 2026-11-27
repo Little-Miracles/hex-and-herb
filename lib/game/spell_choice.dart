@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'rope_round.dart' show PointsLedger;
+import 'points_rules.dart';
 
 /// The four spell cards at the hut. Exactly one is right.
 enum SpellCardId { right, wrongFront, wrongMoon, wrongHop }
@@ -52,11 +53,11 @@ class SpellChoice {
     if (card == SpellCardId.right) {
       _done = true;
       _rightTaps++;
-      ledger.award(1, reason: 'Right spell card');
+      ledger.award(PointsRules.rightChoice, reason: 'Right spell card');
       return SpellTap.right;
     }
     _faded.add(card);
-    _lost += ledger.deduct(1, reason: 'Wrong spell card');
+    _lost += ledger.deduct(PointsRules.wrongChoice, reason: 'Wrong spell card');
     return SpellTap.wrong;
   }
 }

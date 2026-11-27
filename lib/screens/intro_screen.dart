@@ -39,6 +39,7 @@ import '../widgets/story_bubble.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
 import 'crossroads_screen.dart';
+import '../game/points_rules.dart';
 
 // ── Firefly data ─────────────────────────────────────────────────────────────
 const List<_FireflyDef> _kFireflies = [
@@ -516,13 +517,15 @@ class _IntroScreenState extends State<IntroScreen>
       onPick: (id) {
         if (id == 'candle') {
           JournalState.instance
-              .record('found_candle', text: 'Found the candle', points: 5);
+              .record('found_candle',
+                  text: 'Found the candle', points: PointsRules.introRightItem);
           final found = _candleFound;
           if (found != null && !found.isCompleted) found.complete();
           return null;
         }
         // One action, one number (27 Nov): the right item +5, a wrong -5.
-        JournalState.instance.deduct(5, reason: 'Wrong item');
+        JournalState.instance
+            .deduct(PointsRules.introWrongItem, reason: 'Wrong item');
         final label = StoreroomState.instance.itemById(id)?.label ?? '';
         return '$label — ${story.line('satchel_wrong')}';
       },
@@ -551,7 +554,8 @@ class _IntroScreenState extends State<IntroScreen>
     if (_step != IntroStep.candle || !_hintShown || _candleLit) return;
     setState(() => _candleLit = true);
     JournalState.instance
-        .record('candle_lit', text: 'Lit the candle', points: 1);
+        .record('candle_lit',
+            text: 'Lit the candle', points: PointsRules.candleLit);
     JournalState.instance
         .open('spell'); // the task appears when the candle is lit
     _flash.forward(from: 0.0);
@@ -705,11 +709,13 @@ class _IntroScreenState extends State<IntroScreen>
       onPick: (id) {
         if (id == 'crossroads_spell') {
           JournalState.instance
-              .record('found_spell', text: 'Found the spell', points: 5);
+              .record('found_spell',
+                  text: 'Found the spell', points: PointsRules.introRightItem);
           if (mounted) setState(() => _scrollOpen = true);
           return null;
         }
-        JournalState.instance.deduct(5, reason: 'Wrong item');
+        JournalState.instance
+            .deduct(PointsRules.introWrongItem, reason: 'Wrong item');
         if (id == 'scroll_2') return story.line('spell_satchel_scroll_2');
         final label = StoreroomState.instance.itemById(id)?.label ?? '';
         return '$label — ${story.line('spell_satchel_wrong')}';

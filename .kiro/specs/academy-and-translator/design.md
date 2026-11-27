@@ -271,19 +271,19 @@ class Language {
 /// Exactly ten languages, in the fixed order required by 10.3.
 const List<Language> kLanguages = [
   Language(code: 'en', englishName: 'English',    nativeName: 'English',     flag: '🇬🇧'),
-  Language(code: 'uk', englishName: 'Ukrainian',  nativeName: 'Українська',  flag: '🇺🇦'),
+  Language(code: 'uk', englishName: 'Ukrainian',  nativeName: '<native name>',  flag: '🇺🇦'),
   Language(code: 'pl', englishName: 'Polish',     nativeName: 'Polski',      flag: '🇵🇱'),
   Language(code: 'de', englishName: 'German',     nativeName: 'Deutsch',     flag: '🇩🇪'),
   Language(code: 'es', englishName: 'Spanish',    nativeName: 'Español',     flag: '🇪🇸'),
   Language(code: 'fr', englishName: 'French',     nativeName: 'Français',    flag: '🇫🇷'),
   Language(code: 'it', englishName: 'Italian',    nativeName: 'Italiano',    flag: '🇮🇹'),
   Language(code: 'pt', englishName: 'Portuguese', nativeName: 'Português',   flag: '🇵🇹'),
-  Language(code: 'bg', englishName: 'Bulgarian',  nativeName: 'Български',   flag: '🇧🇬'),
+  Language(code: 'bg', englishName: 'Bulgarian',  nativeName: '<native name>', flag: '🇧🇬'),
   Language(code: 'sr', englishName: 'Serbian',    nativeName: 'Srpski',      flag: '🇷🇸'),
 ];
 ```
 
-The native names "Українська" and "Български" contain Cyrillic — explicitly
+The native names of Ukrainian and Bulgarian contain Cyrillic — explicitly
 permitted by Requirement 14.5 (picker language names and runtime translations).
 No other Cyrillic appears in code/comments/asset names.
 

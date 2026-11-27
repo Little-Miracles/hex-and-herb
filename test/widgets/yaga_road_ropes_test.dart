@@ -169,7 +169,7 @@ void main() {
       await _pumpFor(tester, 1000); // the rings reveal the glade
       expect(_glade, findsOneWidget);
       expect(round.gladeSignals, 1);
-      expect(ledger.score, 3, reason: 'a right pull costs nothing');
+      expect(ledger.score, 4, reason: 'a right pull pays 1 (27 Nov)');
       await _dispose(tester);
     });
   }

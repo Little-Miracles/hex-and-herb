@@ -44,8 +44,8 @@ invented, shortened, or paraphrased.
     - Define the immutable `Language` value object with `code`, `englishName`,
       `nativeName`, `flag`
     - Define `const List<Language> kLanguages` with exactly ten entries in the
-      fixed order: English, Українська (uk), Polski (pl), Deutsch (de), Español
-      (es), Français (fr), Italiano (it), Português (pt), Български (bg), Srpski
+      fixed order: English, Ukrainian (uk), Polski (pl), Deutsch (de), Español
+      (es), Français (fr), Italiano (it), Português (pt), Bulgarian (bg), Srpski
       (sr), each with flag + native name; English (`en`) first as the default
     - The only Cyrillic allowed in the codebase is in the native names here
     - _Requirements: 10.3, 10.6, 14.5_

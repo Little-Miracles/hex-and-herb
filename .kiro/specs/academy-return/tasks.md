@@ -16,3 +16,8 @@
 - [x] 14. Three real shelf places, plates leaf/moon/skull, no bobbing (`bobAmp` 0)
 - [x] 15. Rubber view: pan arrows and drag, places/spine/bubbles glued to the picture, glide to the desk; tests at 390 x 844 and 844 x 390
 - [x] 16. Print/Save buttons, "I'm done" and the treasures plate (27 Nov, spec `the-end`)
+- [x] 17. Shelf: golden breathing frames instead of signs, `find_place` caption, new ghost lines (Claude)
+- [x] 18. Prices 100 / 40, shelf -10, desk buttons off by data (Claude); tests updated (Kiro)
+- [x] 19. No black gap after the drop; Academy sounds on the effect layer; voices loaded (Claude)
+- [x] 20. Plate: `stars_left` line; moved to the right column on wide screens (buttons were 36 px at 844 x 390); `left` clamped at 0 (Kiro)
+- [x] 21. Tests: `academy_return_test` numbers, `treasures_plate_test`, `star_bank_test` (Kiro)

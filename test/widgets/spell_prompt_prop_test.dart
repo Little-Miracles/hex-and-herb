@@ -152,10 +152,16 @@ void main() {
     final taps = List.generate(
         gen.intInRange(1, 20), (_) => gen.pick(WizardChoice.values));
     final first = taps.first;
+    // 27 Nov: back to Baba Yaga pays 1, the crossroads costs 1, going on
+    // costs nothing yet. Only the first tap acts.
+    final afterChoice = first == WizardChoice.backToYaga
+        ? afterWrongPull + 1
+        : first == WizardChoice.crossroads
+            ? afterWrongPull - (afterWrongPull > 0 ? 1 : 0)
+            : afterWrongPull;
     for (final c in taps) {
       if (guard.tryAct()) round.wizardChoose(c);
-      // Choosing never takes points by itself.
-      expect(ledger.score, afterWrongPull);
+      expect(ledger.score, afterChoice);
     }
 
     switch (first) {

@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'rope_round.dart' show PointsLedger;
 import 'yaga_trip.dart';
+import 'points_rules.dart';
 
 enum Gate { moon, star, comet }
 
@@ -123,7 +124,7 @@ class RoundLogic {
       roundsCompleted++;
       if (dest == GateDestination.wizard) {
         _phase = GatePhase.opened;
-        ledger.award(1, reason: 'Right gate');
+        ledger.award(PointsRules.rightChoice, reason: 'Right gate');
         return HoldEvent.completedRight;
       }
       _phase = GatePhase.wrongOutcome;
@@ -136,7 +137,7 @@ class RoundLogic {
       } else {
         _outcome = GateOutcome.crossroads;
       }
-      lastDeducted = ledger.deduct(1, reason: 'Wrong gate');
+      lastDeducted = ledger.deduct(PointsRules.wrongChoice, reason: 'Wrong gate');
       return HoldEvent.completedWrong;
     }
     _percent = min(100, (_holdMs ~/ stepMs) * percentStep);

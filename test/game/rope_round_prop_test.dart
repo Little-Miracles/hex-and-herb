@@ -14,12 +14,16 @@ RopeRound _make(MemoryLedger ledger, Random random) =>
 /// True when the last [_randomEvent] was a `wizardAngerDone` call.
 bool _lastWasAnger = false;
 
+/// The Wizard-menu choice made by the last [_randomEvent], if any.
+WizardChoice? _lastChoice;
+
 /// Applies one random event. Returns the pull result when the event was a
 /// drag, otherwise null.
 PullResult? _randomEvent(RopeRound r, Random random) {
   final g = Gen(random);
   final c = g.pick(Creature.values);
   _lastWasAnger = false;
+  _lastChoice = null;
   switch (random.nextInt(8)) {
     case 0:
       r.startRound();
@@ -43,7 +47,8 @@ PullResult? _randomEvent(RopeRound r, Random random) {
       return null;
     default:
       if (random.nextBool()) {
-        r.wizardChoose(g.pick(WizardChoice.values));
+        _lastChoice = g.pick(WizardChoice.values);
+        r.wizardChoose(_lastChoice!);
       } else {
         _lastWasAnger = true;
         r.wizardAngerDone();
@@ -89,8 +94,10 @@ void main() {
       }
     });
 
-    // Feature: yaga-road, Property 3: Points never negative and deductions exact
-    propTest('Property 3: points never negative and deductions exact',
+    // Feature: yaga-road, Property 3: Points never negative and every change
+    // exact. 27 Nov: a right pull and "back to Baba Yaga" pay 1; a wrong
+    // pull, the anger and "to the crossroads" cost 1.
+    propTest('Property 3: points never negative and every change exact',
         (random) {
       final g = Gen(random);
       final ledger = MemoryLedger(g.intInRange(0, 6));
@@ -100,14 +107,19 @@ void main() {
         final before = ledger.score;
         final wrongBefore = r.wrongPulls;
         final phaseBefore = r.phase;
-        _randomEvent(r, random);
-        final spent = before - ledger.score;
+        final res = _randomEvent(r, random);
         expect(ledger.score, greaterThanOrEqualTo(0));
         final wrongNow = r.wrongPulls - wrongBefore;
         final angerDone =
             _lastWasAnger && phaseBefore == RoundPhase.wizardAngry;
-        final expected = min(before, wrongNow + (angerDone ? 1 : 0));
-        expect(spent, expected, reason: 'event $i');
+        final inMenu = phaseBefore == RoundPhase.wizardMenu;
+        final gain = (res == PullResult.right ? 1 : 0) +
+            (inMenu && _lastChoice == WizardChoice.backToYaga ? 1 : 0);
+        final cost = wrongNow +
+            (angerDone ? 1 : 0) +
+            (inMenu && _lastChoice == WizardChoice.crossroads ? 1 : 0);
+        expect(ledger.score, before + gain - min(before, cost),
+            reason: 'event $i');
       }
     }, iterations: 40);
 

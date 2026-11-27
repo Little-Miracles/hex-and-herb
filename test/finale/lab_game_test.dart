@@ -28,6 +28,7 @@ void main() {
     final game = make(ledger, recipes);
     final taps = random.nextInt(51);
     var foundBefore = <String>{};
+    final wrongTakes = <String, int>{};
     for (var i = 0; i < taps; i++) {
       // Mostly real ids, sometimes an unknown one.
       final id =
@@ -35,6 +36,9 @@ void main() {
       final eventsBefore = ledger.events.length;
       final wasGathering = game.stage == LabStage.gathering;
       final r = game.take(id);
+      if (r == GatherResult.wrong || r == GatherResult.wrongAgain) {
+        wrongTakes[id] = (wrongTakes[id] ?? 0) + 1;
+      }
       if (!wasGathering) {
         expect(r, GatherResult.ignored);
         expect(ledger.events.length, eventsBefore,
@@ -47,9 +51,11 @@ void main() {
       expect(game.stage == LabStage.gathering,
           !cfg.required.every(game.found.contains));
     }
+    // Every wrong take is one event (27 Nov), so the counts match.
     for (final w in wrong) {
-      expect(ledger.events.where((e) => e.id == 'lab_wrong_$w').length,
-          lessThanOrEqualTo(1));
+      final own = RegExp('^lab_wrong_${w}_\\d+\$');
+      expect(ledger.events.where((e) => own.hasMatch(e.id)).length,
+          wrongTakes[w] ?? 0);
     }
     for (final r in cfg.required) {
       expect(ledger.events.where((e) => e.id == 'lab_got_$r').length,
@@ -74,13 +80,14 @@ void main() {
     expect(r.isTicked('vodyanoy_elixir', 'lemon'), isTrue);
   });
 
-  test('wrong item costs 1 once with Not this one: name', () {
-    final l = MemoryKitchenLedger(3);
+  test('a wrong item costs 5 on every take, with Not this one: name', () {
+    final l = MemoryKitchenLedger(20);
     final g = make(l, RecipeStore.forTesting());
     expect(g.take('lime'), GatherResult.wrong);
     expect(g.take('lime'), GatherResult.wrongAgain);
-    expect(l.events.single.text, 'Not this one: Lime');
-    expect(l.score, 2);
+    expect(l.events.length, 2);
+    expect(l.events.every((e) => e.text == 'Not this one: Lime'), isTrue);
+    expect(l.score, 10);
   });
 
   test('the stage ends with the third right item; the vial then fills once',

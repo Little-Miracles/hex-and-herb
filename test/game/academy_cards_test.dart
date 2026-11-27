@@ -112,11 +112,11 @@ void main() {
       expect(cfg.bobAmp, 0);
     });
 
-    test('6 cards, no recipe card; heroes 150, the Crossroads card 50', () {
+    test('6 cards, no recipe card; heroes 100, the Crossroads card 40', () {
       expect(cfg.cards.map((c) => c.id).toList(),
           ['crossroads', 'vodyanoy', 'leshy', 'dragon', 'mage', 'yaga']);
       for (final c in cfg.cards) {
-        expect(c.price, c.id == 'crossroads' ? 50 : 150, reason: c.id);
+        expect(c.price, c.id == 'crossroads' ? 40 : 100, reason: c.id);
       }
       expect(cfg.debugStars, 300);
     });

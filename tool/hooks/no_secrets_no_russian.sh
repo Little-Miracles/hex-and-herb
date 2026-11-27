@@ -17,6 +17,7 @@ cd "$repo_root" || exit 0
 
 roots=(lib assets web .kiro)
 
+# Cyrillic is matched with perl: BSD grep on macOS has no -P.
 # Build a file list, skipping binaries and known-safe files.
 list_files() {
   for r in "${roots[@]}"; do
@@ -63,7 +64,7 @@ while IFS= read -r f; do
   esac
   while IFS= read -r line; do
     [ -n "$line" ] && cyrillic_hits+=("$f:$line")
-  done < <(grep -nP '[\x{0400}-\x{04FF}]' "$f" 2>/dev/null)
+  done < <(perl -CSD -ne 'print "$.:$_" if /[\x{0400}-\x{04FF}]/' "$f" 2>/dev/null)
 done < <(list_files)
 
 # -- report -----------------------------------------------------------------

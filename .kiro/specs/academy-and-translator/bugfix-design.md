@@ -216,7 +216,7 @@ a `Transform`), so the "same widget as Play" requirement holds (2.9).
 
 In `book_overlay.dart` `_RibbonTab`, remove `maxLines: 1` +
 `TextOverflow.ellipsis` and wrap the label in a `FittedBox(fit: BoxFit.scaleDown)`
-so a long translated label (e.g. "Сьогодні ввечері") scales the font down
+so a long translated label (e.g. a long Ukrainian "tonight" label) scales the font down
 instead of being clipped, and let the tab's own width grow with its content.
 
 Concretely:

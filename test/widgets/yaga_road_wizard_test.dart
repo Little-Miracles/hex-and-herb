@@ -322,7 +322,7 @@ void main() {
     await _dispose(tester);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
-  testWidgets('"Back to the crossroads": crossroads, points unchanged',
+  testWidgets('"Back to the crossroads": crossroads, one point taken',
       (tester) async {
     await _setSize(tester, const Size(1280, 800));
     final rig = await _rig(tester, points: 5);
@@ -334,11 +334,12 @@ void main() {
     expect(find.byType(YagaRoadScreen), findsNothing);
     expect(find.byType(WizardView), findsNothing);
     expect(find.byType(CrossroadsScreen), findsOneWidget);
-    expect(rig.ledger.score, 4);
+    // 27 Nov: running off to the crossroads costs 1.
+    expect(rig.ledger.score, 3);
     await _dispose(tester);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
-  testWidgets('"Back to Baba Yaga": ropes again, points unchanged',
+  testWidgets('"Back to Baba Yaga": ropes again, one point paid',
       (tester) async {
     await _setSize(tester, const Size(1280, 800));
     final rig = await _rig(tester, points: 5);
@@ -350,7 +351,8 @@ void main() {
     expect(find.byType(YagaRoadScreen), findsOneWidget);
     expect(find.byType(WizardView), findsNothing);
     expect(find.byKey(const Key('road_ropes')), findsOneWidget);
-    expect(rig.ledger.score, 4);
+    // 27 Nov: going back to Baba Yaga is the right choice: +1.
+    expect(rig.ledger.score, 5);
     await _dispose(tester);
   }, timeout: const Timeout(Duration(minutes: 3)));
 

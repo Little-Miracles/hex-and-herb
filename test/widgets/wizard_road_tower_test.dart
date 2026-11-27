@@ -237,7 +237,8 @@ void main() {
     await tester.tap(_card(TowerCard.wrongHide));
     await pumpFor(tester, 800, step: 50);
     expect(castleDoor(), findsNothing);
-    expect(rig.ledger.score, 9, reason: 'a wrong spell costs one point');
+    // 10 at the start, +1 for the right gate, -1 for the wrong spell.
+    expect(rig.ledger.score, 10, reason: 'a wrong spell costs one point');
 
     // The right words: pop, the Wizard hides, the door blinks.
     await tester.tap(_card(TowerCard.right), warnIfMissed: false);

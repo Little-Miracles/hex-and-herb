@@ -57,7 +57,7 @@ the book overlay).
 
 1.8 WHEN a ribbon tab (`_RibbonTab` in `book_overlay.dart`) shows a translated
 label that is wider than the tab THEN `TextOverflow.ellipsis` clips it (e.g.
-Ukrainian "Сьогодні ввечері" is cut to "Сьогодні …").
+a long Ukrainian "tonight" label is cut with an ellipsis).
 
 ### Expected Behavior (Correct)
 

@@ -825,7 +825,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
           recipeImage: _hasCard ? _cardData!.text(_kRecipeId, 'image') : null,
           cards: _takenCards,
           spent: _spent,
-          left: _journal.score,
+          // The bank keeps at least 0; the plate says the same (the score
+          // itself may have gone below 0 with many mistakes).
+          left: _journal.score < 0 ? 0 : _journal.score,
           onSaveAll: _saveAll,
           onPrintAll: _printAll,
           onPlayAgain: _playAgain,

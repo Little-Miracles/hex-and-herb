@@ -1,6 +1,8 @@
 import 'package:hex_and_herb/game/rope_round.dart';
 
-/// A points ledger in memory, for tests. Never goes below 0.
+/// A points ledger in memory, for tests. It stops at 0, unlike the real
+/// `JournalState` (which may go below 0): tests that count penalties exactly
+/// start with enough points.
 class MemoryLedger implements PointsLedger {
   MemoryLedger([this._score = 0]);
 

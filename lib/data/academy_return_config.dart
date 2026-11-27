@@ -117,7 +117,7 @@ class AcademyReturnConfig {
   double get hitSlop => _d(_shelf, 'hitSlop', 0.012);
 
   int get leafPoints => ((_shelf['leafPoints'] as num?) ?? 10).toInt();
-  int get wrongPenalty => ((_shelf['wrongPenalty'] as num?) ?? 1).toInt();
+  int get wrongPenalty => ((_shelf['wrongPenalty'] as num?) ?? 10).toInt();
   int get returnMs => ((_shelf['returnMs'] as num?) ?? 450).toInt();
   int get settleMs => ((_shelf['settleMs'] as num?) ?? 260).toInt();
 

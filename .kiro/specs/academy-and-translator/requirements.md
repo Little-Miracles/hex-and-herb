@@ -191,7 +191,7 @@ All assets and sounds named in this document already exist in the repository. Th
 
 1. THE App SHALL render the Globe_Button from a single shared widget positioned within 16 pixels of the Sound_Toggle in a screen corner on every screen, with a minimum tap target of 44 by 44 pixels.
 2. WHEN the player taps the Globe_Button, THE App SHALL open the Language_Picker within 300 milliseconds.
-3. THE Language_Picker SHALL list exactly ten options in this order, each with its flag and name: English, Українська, Polski, Deutsch, Español, Français, Italiano, Português, Български, and Srpski.
+3. THE Language_Picker SHALL list exactly ten options in this order, each with its flag and name: English, Ukrainian, Polski, Deutsch, Español, Français, Italiano, Português, Bulgarian, and Srpski (each in its own native name).
 4. WHEN the player selects a language from the Language_Picker, THE App SHALL set the Display_Language to the selected language, persist the selection in shared_preferences, and close the Language_Picker.
 5. WHEN the App starts, THE App SHALL restore the previously persisted Display_Language.
 6. IF no persisted Display_Language exists when the App starts, THEN THE App SHALL default the Display_Language to English.
@@ -263,7 +263,7 @@ All assets and sounds named in this document already exist in the repository. Th
 2. THE App SHALL retain the SDK constraint exactly as `>=3.1.5 <4.0.0` without modification.
 3. THE App SHALL NOT use any Dart language feature introduced after Dart version 3.1.
 4. THE App SHALL NOT add any package beyond the currently approved set (`google_fonts`, `shared_preferences`, `audioplayers`, `http`) without the project owner's approval.
-5. THE Academy_Screen and Translation_Service source files, image assets, JSON data files, asset file names, code comments, and Git commit messages SHALL contain English-language text only in these locations and SHALL NOT contain any Cyrillic characters, except that the Language_Picker's visible language names (for example "Українська", "Български", "Srpski") and translations produced at runtime by the Translation_Service are explicitly permitted.
+5. THE Academy_Screen and Translation_Service source files, image assets, JSON data files, asset file names, code comments, and Git commit messages SHALL contain English-language text only in these locations and SHALL NOT contain any Cyrillic characters, except that the Language_Picker's visible language names (for example the native names of Ukrainian, Bulgarian and Serbian) and translations produced at runtime by the Translation_Service are explicitly permitted.
 6. WHEN a `flutter analyze` run completes on the feature code, THE project SHALL report zero errors and zero warnings.
 7. WHILE the Academy_Screen image assets are loading, THE App SHALL display a loading indicator.
 8. WHEN all Academy_Screen image assets have finished preloading, THE App SHALL remove the loading indicator and render the Academy_Screen.

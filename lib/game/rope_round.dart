@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'points_rules.dart';
 
 /// The three creatures that hang on the ropes.
 enum Creature { spider, bat, ghost }
@@ -16,7 +17,8 @@ enum WizardChoice { goOn, crossroads, backToYaga }
 abstract class PointsLedger {
   int get score;
 
-  /// Takes up to [amount] points away (never below 0). Returns the points
+  /// Takes [amount] points away (the real journal may go below 0; the
+  /// tests' fake ledgers stop at 0). Returns the points
   /// really taken.
   int deduct(int amount, {String reason = ''});
 
@@ -97,13 +99,13 @@ class RopeRound {
     if (c == _right) {
       _phase = RoundPhase.glade;
       _gladeSignals = 1;
-      ledger.award(1, reason: 'Right rope');
+      ledger.award(PointsRules.rightChoice, reason: 'Right rope');
       return PullResult.right;
     }
     _phase = RoundPhase.wrongPending;
     _lastWrong = c;
     _wrongPulls++;
-    ledger.deduct(1, reason: 'Wrong rope');
+    ledger.deduct(PointsRules.wrongChoice, reason: 'Wrong rope');
     return PullResult.wrong;
   }
 
@@ -135,17 +137,19 @@ class RopeRound {
     return route;
   }
 
-  /// One of the three buttons on the Wizard's road. No points change here.
+  /// One of the three buttons on the Wizard's road. Back to Baba Yaga pays 1,
+  /// the crossroads costs 1; going on costs its point when he throws the
+  /// apprentice back ([wizardAngerDone]).
   void wizardChoose(WizardChoice c) {
     if (_phase != RoundPhase.wizardMenu) return;
     switch (c) {
       case WizardChoice.goOn:
         _phase = RoundPhase.wizardAngry;
       case WizardChoice.crossroads:
-        ledger.deduct(1, reason: 'Ran off to the crossroads');
+        ledger.deduct(PointsRules.wrongChoice, reason: 'Ran off to the crossroads');
         _phase = RoundPhase.idle;
       case WizardChoice.backToYaga:
-        ledger.award(1, reason: 'Back to Baba Yaga');
+        ledger.award(PointsRules.rightChoice, reason: 'Back to Baba Yaga');
         _phase = RoundPhase.idle;
         startRound();
     }

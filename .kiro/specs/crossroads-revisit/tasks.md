@@ -8,6 +8,6 @@
   - _Requirements: 2, 3, 4, 5, 7_
 - [x] 4. Widget tests (one road done; both done, score and satchel unchanged)
   - _Requirements: 8.2, 8.3_
-- [ ] 5. `flutter analyze lib` and the crossroads tests only; commit
+- [x] 5. `flutter analyze lib` and the crossroads tests only; commit
   - _Requirements: 7_
-  - Analyze clean, own tests pass. Commit waits for the author: `crossroads_screen.dart`, `story_data.dart` and `crossroads_story.json` also hold her uncommitted work.
+  - Analyze clean, own tests pass. Committed in f5ece05 ("Crossroads revisit: dragon scold, Leshy laugh, silent bubbles; ...").

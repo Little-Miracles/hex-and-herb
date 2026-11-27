@@ -15,11 +15,11 @@ All done by hand by Claude and tested by the author after each step (14–15 Nov
 - [x] 12. Points marked provisional (req 12). `devpost/build-log.md`, this spec.
 - [x] 13. Review checks (15 Nov). `flutter analyze` clean; hooks "No secrets, no Russian": clean; no new widget import in `lib/game` or `lib/data`; four property tests added.
 
-## Open findings (not fixed, by the review rule)
-- [ ] F1. `lib/game/journal_state.dart:92`: the class comment says "the score only ever goes up"; it can now go down.
-- [ ] F2. `lib/game/journal_state.dart:67-68` and `:205`: comments say a penalty "the score could not pay" stops at 0; `record` no longer clamps, so the text is stale.
-- [ ] F3. `lib/game/yaga_kitchen.dart:4`: comment says the score "never goes below 0".
-- [ ] F4. `test/widgets/yaga_spell_cards_test.dart:136`: test "points never go below 0" passes only because its fake ledger clamps; the real `JournalState` does not. The name and the fake no longer match the game.
-- [ ] F5. `lib/game/journal_state.dart` (`deduct`, ~line 214): `deduct` changes the score but writes no entry, so "score equals the sum of the entries" holds only for `record`/`complete`. Check that this is wanted.
-- [ ] F6. `lib/widgets/storeroom_window.dart:160-175`: the +5/−5 rule lives in the widget, not in `StoreroomState`, so only a widget test can guard it.
-- [ ] F7. Asset budget hook: `yaga_hut_inside.webp` 172 KB, `hut_front_spare.webp` 196 KB, `wizard_lab_inside.webp` 162 KB exceed 150 KB (not changed in this polish).
+## Open findings (closed 27 Nov by Kiro)
+- [x] F1. `lib/game/journal_state.dart:92`: the class comment said "the score only ever goes up". Fixed: it now says the score goes up and down and may go below 0.
+- [x] F2. `lib/game/journal_state.dart:67-68` and `:205`: the stale "stops at 0" comments are rewritten (only the tests' fake ledgers stop at 0). Same fix in the `PointsLedger.deduct` comment, `lib/game/rope_round.dart:20`.
+- [x] F3. `lib/game/yaga_kitchen.dart:4`: fixed, the comment says the real journal may go below 0.
+- [x] F4. `test/widgets/yaga_spell_cards_test.dart:136`: the test is now "each wrong card costs exactly 1; the right card still works" and starts with 10 points, so the clamp of the fake never decides it; `test/helpers/memory_ledger.dart` says that the fake stops at 0 and the real journal does not.
+- [x] F5. `deduct` writing no entry is wanted: small-game mistakes (a wrong rope, a missed cauldron) show only the floating "-N", the book lists the events. The "sum of the entries" property is stated for `record`/`complete` only, as its test does.
+- [x] F6. Kept in the widget on purpose: the entry needs the item label and the giggle sound of the window; the amounts come from `storeroom.json` and their symmetry is now checked from the data in `test/game/points_balance_test.dart`.
+- [x] F7. Pictures over 150 KB accepted: `yaga_hut_inside.webp` (172 KB) and `wizard_lab_inside.webp` (162 KB) are backdrops, so the 400 KB background budget applies; `hut_front_spare.webp` (196 KB) is the author's spare art, not used by the game, left for her to keep or delete.

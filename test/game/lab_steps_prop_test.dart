@@ -25,7 +25,7 @@ void main() {
 
   // Feature: play-clear, Property 5: Laboratory steps and decoy items
   // **Validates: Requirements 17.2, 18.6, 18.7, 18.8, 18.9, 18.11, 26.3, 26.4**
-  propTest('table ends exactly at three needed items; decoys cost at most 1',
+  propTest('table ends exactly at three needed items; every decoy take costs its own penalty',
       (random) {
     final gen = Gen(random);
     final ledger = MemoryKitchenLedger(gen.intInRange(0, 30));
@@ -55,10 +55,13 @@ void main() {
       expect(ledger.score, greaterThanOrEqualTo(0));
     }
     final lost = ledger.events.where((e) => e.points < 0).toList();
-    expect(lost.length, lessThanOrEqualTo(decoys.length));
-    // A decoy costs its own penalty (1, the twin jar 3), at most once.
+    // 27 Nov: every wrong take costs its penalty (5), not only the first.
+    // The test ledger cuts a loss at the score left, so the amount may be
+    // smaller, never larger.
     for (final e in lost) {
-      final item = cfg.item(e.id.replaceFirst('lab_wrong_', ''))!;
+      final item = cfg.item(
+          RegExp(r'^lab_wrong_(.+)_\d+$').firstMatch(e.id)!.group(1)!)!;
+      expect(decoys, contains(item.id));
       expect(e.points, inInclusiveRange(-(item.penalty ?? cfg.pointsWrong), 0));
     }
     expect(steps.exitResult,

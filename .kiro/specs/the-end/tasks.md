@@ -8,3 +8,6 @@
 - [x] 7. `TheEndScreen`: clip, parchment, manuscript, collapse, point, "To be continued", buttons
 - [x] 8. Tests: Academy (buttons, saver, I'm done, plate, rubber), `the_end_test.dart` (phases, skip, buttons, rubber)
 - [x] 9. Build log, analyze clean, full run
+- [x] 10. Quill clip cut to 54 frames; typewriter of translated words; sounds on the layer (Claude)
+- [x] 11. Living cover on the title, skip by tap (Claude)
+- [x] 12. Tests: `the_end_typewriter_prop_test` (words never cut, line timing), `the_end_test` timings (Kiro)

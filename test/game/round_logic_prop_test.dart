@@ -83,7 +83,7 @@ void main() {
         case Gate.star:
           expect(ev, HoldEvent.completedRight);
           expect(l.phase, GatePhase.opened);
-          expect(ledger.score, before);
+          expect(ledger.score, before + 1, reason: 'the right gate pays 1');
         case Gate.comet:
           expect(ev, HoldEvent.completedWrong);
           expect(l.outcome, GateOutcome.crossroads);
@@ -250,7 +250,7 @@ void main() {
     final phase = right ? GatePhase.opened : GatePhase.wrongOutcome;
     expect(l.phase, phase);
     final score = l.ledger.score;
-    expect(score, right ? 5 : 4);
+    expect(score, right ? 6 : 4);
     for (var i = 0; i < 60; i++) {
       switch (g.intInRange(0, 4)) {
         case 0:

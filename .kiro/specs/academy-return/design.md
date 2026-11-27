@@ -16,3 +16,9 @@
 - `academy_cards.dart`: `canTakeCard(card, taken, stars)`; `chargeFor`, `reservedFor` and the recipe flag are gone; `ShelfSign` has no mushroom.
 - View: `CoverMapper(size, pan:)` and `CoverFrames(alignment:)` take the view (0 left .. 1 right; 0.5 = the old centred cover). `AcademyReturnScreen` has `_pos`, `_panArrows`, `_arrowStep`, `_arrowDown`, a drag (same code as `yaga_hut_screen.dart`), and glides to `cards.deskView`. `ShelfGame(pan:, dragging:)` and `BubbleStage(pan:)` follow the view; no clamp. The drag does not pan while the book is dragged. On a portrait screen the waiting book stands lower (`book.yPortrait`) so it does not cover the places.
 - Flow: right drop, "There...", sheet + gift line, count line, cards deal.
+## Changes of 27 November
+- `shelf_game.dart`: `_GlowFrame` per place (code-drawn gold frame, breathing opacity) replaces the brass plates and signs; `ShelfGame.frameKey(i)`.
+- `academy_return_config.dart`: `deskButtons` (default false) and `withDeskButtons` for tests; `wrongPenalty` default 10, matching the data.
+- `treasures_plate.dart`: `spent`, `left`, `starsLeftKey`, `_starsLine()` (left column on one-column plates, right column on two-column plates). The screen passes `left` clamped at 0.
+- `academy_return_screen.dart`: `StarBank.instance.keep(score)` when the plate opens and before "Play again"; effects through `AudioService.playLayer`.
+- `main.dart`: `Routes.academyReturn` is built with a `PageRouteBuilder` without a transition.

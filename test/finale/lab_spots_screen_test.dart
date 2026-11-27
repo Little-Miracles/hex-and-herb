@@ -134,15 +134,15 @@ void main() {
     await leaveWizard(tester);
   });
 
-  testWidgets('the twin jar explodes once: -3, sooty Wizard, his line, saved',
+  testWidgets('the twin jar explodes: -5, sooty Wizard, his line, saved',
       (tester) async {
     final lab = await _pump(tester);
     await _toRoom(tester);
     expect(find.byKey(const Key('lab_wizard_sprite')), findsOneWidget);
     tester.widget<GestureDetector>(_spot('honey_twin')).onTap!();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(lab.ledger.events.single.id, 'lab_wrong_honey_twin');
-    expect(lab.ledger.events.single.points, -3);
+    expect(lab.ledger.events.single.id, 'lab_wrong_honey_twin_1');
+    expect(lab.ledger.events.single.points, -5);
     // The first blast: he reads a smoking book (24 Nov frames).
     expect(find.byKey(const Key('lab_wizard_sooty_read')), findsOneWidget);
     expect(_spot('honey_twin'), findsNothing, reason: 'the jar is gone');

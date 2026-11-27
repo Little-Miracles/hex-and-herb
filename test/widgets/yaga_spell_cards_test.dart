@@ -76,6 +76,7 @@ void main() {
   testWidgets('the right card glows, the other three fade, then the hut turns',
       (tester) async {
     final rig = await _toCards(tester);
+    final base = rig.ledger.score; // the right rope already paid 1
     await tester.tap(cardFinder(SpellCardId.right));
     await tester.pump();
     expect(_turn, findsNothing, reason: 'the turn waits for the glow');
@@ -88,16 +89,17 @@ void main() {
     expect(_turn, findsOneWidget);
     expect(rig.sounds, contains('assets/audio/hut_stomp.mp3'));
     expect(rig.sounds.where((p) => p.endsWith('hut_stomp.mp3')), hasLength(1));
-    expect(rig.ledger.score, 10, reason: 'the right card costs nothing');
+    expect(rig.ledger.score, base + 1, reason: 'the right card pays 1');
     await leaveRoad(tester);
   });
 
   testWidgets('a wrong card costs exactly 1 point and keeps the glade',
       (tester) async {
     final rig = await _toCards(tester);
+    final base = rig.ledger.score;
     await tester.tap(cardFinder(_someWrong));
     await pumpFor(tester, 100);
-    expect(rig.ledger.score, 9);
+    expect(rig.ledger.score, base - 1);
     expect(_glade, findsOneWidget);
     expect(_turn, findsNothing);
     // The wrong card fades away, the other three stay.
@@ -123,18 +125,23 @@ void main() {
 
   testWidgets('the same wrong card cannot be tapped twice', (tester) async {
     final rig = await _toCards(tester);
+    final base = rig.ledger.score;
     await tester.tap(cardFinder(_someWrong));
     await pumpFor(tester, 600);
     await tester.tap(cardFinder(_someWrong), warnIfMissed: false);
     await tester.tap(cardFinder(_someWrong), warnIfMissed: false);
     await pumpFor(tester, 600);
-    expect(rig.ledger.score, 9, reason: 'a card costs a point once');
+    expect(rig.ledger.score, base - 1, reason: 'a card costs a point once');
     expect(rig.ledger.taken, [1]);
     await leaveRoad(tester);
   });
 
-  testWidgets('points never go below 0', (tester) async {
-    final rig = await _toCards(tester, points: 1);
+  // The real journal lets the score go below 0; the test ledger stops at 0,
+  // so this test starts high enough that no penalty is cut.
+  testWidgets('each wrong card costs exactly 1; the right card still works',
+      (tester) async {
+    final rig = await _toCards(tester, points: 10);
+    final base = rig.ledger.score;
     for (final id in [
       SpellCardId.wrongFront,
       SpellCardId.wrongMoon,
@@ -143,8 +150,8 @@ void main() {
       await tester.tap(cardFinder(id));
       await pumpFor(tester, 500);
     }
-    expect(rig.ledger.score, 0);
-    expect(rig.ledger.taken, [1]);
+    expect(rig.ledger.score, base - 3);
+    expect(rig.ledger.taken, [1, 1, 1]);
     // The right card still works.
     await tester.tap(cardFinder(SpellCardId.right));
     await pumpFor(tester, rig.cfg.glade.spellCards.glowMs + 800);
@@ -206,7 +213,8 @@ void main() {
       await pumpFor(tester, rig.cfg.glade.spellCards.glowMs + 800);
       expect(_turn, findsOneWidget);
       expect(rig.sounds.where((p) => p.endsWith('hut_stomp.mp3')), hasLength(1));
-      expect(rig.ledger.score, start - wrongBefore.length);
+      // The right rope paid 1 before the cards, the right card pays 1.
+      expect(rig.ledger.score, start + 1 - wrongBefore.length + 1);
       await leaveRoad(tester);
     });
   }

@@ -2,60 +2,83 @@
 
 ![Hex & Herb cover](devpost/images/cover.jpg)
 
-A cozy Halloween brewing game: choose Baba Yaga's forest hut or the Wizard's
-star workshop, gather herbs, brew potions — and take home a real recipe you
-can make yourself.
+A cozy Halloween brewing game for **Kiroween 2026** (Costume Contest).
 
-Built for **Kiroween 2026** on Devpost. Work in progress.
+**In 30 seconds.** You are an apprentice of a magic Academy. At a Halloween
+crossroads you choose Baba Yaga's forest hut or the Wizard's star tower,
+search the room for the right ingredients (decoys cost stars), brew an
+elixir for a shivering Water Spirit, and take home a **real, simple recipe**
+you can make in your kitchen. It is for adults who like cozy games, herbs and
+a little Halloween magic, never horror. The spooky game is the costume; the
+recipe card at the end is the real value.
 
-- Scope (draft): [devpost/scope.md](devpost/scope.md)
-- Build log: [devpost/build-log.md](devpost/build-log.md)
+## Play
+- In the browser, nothing to install: _link added on 2 December_.
+- English by default; the globe button translates every text on the fly
+  (kept in memory only, no translation files, no key).
+- Progress is saved only on your device. No accounts, no tracking, no ads.
 
-## How it is built
+## Run locally
+Flutter 3.13.9 (Dart 3.1), Chrome.
 
-The app is built with **Kiro**, from specs to code: the scope becomes Kiro
-requirements and design specs, the author's design rules live in steering
-docs, and hooks run the checks. All code is written during the hackathon
-(from 30 October 2026).
+```sh
+flutter pub get
+flutter run -d chrome          # debug
+flutter test                   # all tests
+flutter analyze                # must be clean
+flutter build web --release --base-href /hex-and-herb/
+```
 
-**Why not Kiro alone.** The game is big and full of small details: dozens
-of scenes, hundreds of animation frames, sounds, texts in many languages and
-a lot of fine-tuning after every playthrough. The hackathon gave us a fixed
-budget of Kiro credits, and a Kiro spec run for one changed number would
-spend credits and half an hour of waiting on something that takes a minute
-by hand. So we split the work:
+## How Kiro built it
+All code was written during the hackathon (from 30 October 2026) with Kiro.
+Every new screen, mechanic and system went in as a **spec** (requirements →
+design → tasks, all ticked), with tests; the author's rules live in
+**steering** files; four **hooks** guard the rules while we work.
 
-- **Kiro** builds the game: every new screen, mechanic and system goes in as
-  a spec (requirements → design → tasks) with tests, and Kiro updates the
-  specs when we change our minds.
-- **By hand** (the author with an AI assistant): tuning numbers in the scene
-  files, preparing pictures and sounds (cut-outs, frames, sizes), moving a
-  bubble, removing a stray glow. Every such fix is listed in
-  `devpost/build-log.md`.
-- **Other tools** for what Kiro is not made for: pictures, animation and
-  sounds (see below).
+**Specs** (`.kiro/specs/`, one per feature):
+- `game-start` — the title screen, the crossroads intro sequence and the first path choice, light enough for an old laptop.
+- `academy-and-translator` — the Academy screen and the on-the-fly translator on every screen (plus a bugfix spec for five Academy defects).
+- `crossroads-intro-and-spell` — the dark crossroads and the candle spell mini-game.
+- `satchel-and-candle` — the satchel, gathering things in the Academy, lighting the candle at the crossroads.
+- `book-journal-artifacts` — the book: Tonight (journal and points), Artifacts, Recipes.
+- `rules-and-first-guest` — the rules scene, the first guest, voice sounds for every speaker.
+- `guest-card-and-voices` — Vodyanoy in frames, his guest card, the Dragon's answer, his waiting place, voice sounds.
+- `recipe-and-path-choice` — the Morning Elixir written into the book, then the free choice of road with the author's clips.
+- `yaga-road` — Baba Yaga's road: fog, ropes, the hut spell cards.
+- `yaga-kitchen` — the hut: herb hunt, decoys, mortar, Baba Yaga as a guide.
+- `wizard-road` — the Wizard's road: fixed star gates, the tower, the spell cards.
+- `wizard-lab-play` — the lab as a search game, the telescope with a timer, trap jars.
+- `play-clear` — every room says its goal, shows the next thing, hints when idle and says when it is done.
+- `storeroom-bubbles-polish` — the Academy storeroom and speech bubbles after a full playthrough.
+- `playthrough-polish` — the author's 14–15 Nov playthrough, fixed by hand and recorded.
+- `pause-save-revisits` — pause, Continue, short revisits of finished scenes.
+- `crossroads-revisit` — the road keepers turn the player away from a road already done.
+- `finale-vodyanoy` — the first guest's story to its end: the lab tasks, the brew at the crossroads, the recipe card.
+- `academy-return` — the Academy after the quest: the book onto its shelf, cards bought with stars.
+- `the-end` — keepsakes (print, save), the treasures plate, the last scene with the typed manuscript.
+- `points-balance` — one action, one number; stars carried to the next journey; the best run (278).
+- `exit-door` — leave from any scene, with or without the progress.
 
-This keeps the credits for the work that needs Kiro, and lets us use Kiro
-the way a real team would: as the builder, not as a remote control for
-every small change.
+**Hooks** (`.kiro/hooks/`, report-only; scripts in `tool/hooks/`):
+- `author-text-guard` — on saving `assets/data/*.json`: valid JSON, no Cyrillic, no player-facing text changed against the last commit (the texts are the author's, word for word).
+- `analyze-on-save` — on saving a Dart file in `lib/`: `flutter analyze`.
+- `asset-budget-check` — on adding or changing an image: backgrounds ≤ 400 KB, sprites and frames ≤ 150 KB, WebP/PNG/JPEG (the game must run on a 2014 laptop).
+- `no-secrets-no-russian` — on demand: no API keys or tokens and no Cyrillic in `lib/`, `assets/`, `web/`, `.kiro/` (language names in the picker allowed). On 27 Nov we found that macOS `grep` has no `-P`, so the Cyrillic check had silently found nothing; it now uses `perl` and really scans.
 
-**What the code looks like.** Every scene follows the same split:
+**Steering** (`.kiro/steering/`): `product.md` (the game, the recipe rules, the author's texts are never rewritten), `tech.md` (stack, performance, safety rules), `structure.md` (folders, naming, art ownership), `scene-layout.md` (square backdrops, anchors, four layouts, rubber panels), `dialogue.md` (bubbles, voice blips, one speaker at a time), `drawing.md` (one light source, gradients, highlight, rim, shadow for code-drawn objects), `no-secrets-no-russian.md` (the manual scan).
 
-- **Rules without a screen** live in `lib/game/` (for example
-  `yaga_kitchen.dart`: what is gathered, what a mistake costs, chopping, the
-  vessels). They are plain Dart, so they are tested without a screen.
-- **Numbers, positions and the author's texts** live in `assets/data/*.json`
-  (for example `yaga_kitchen.json`: the 18 hanging bundles as rectangles in
-  picture pixels, the points, the timings). A text the author has not written
-  yet reads `TODO: text from author`; we never invent it.
-- **Screens and widgets** (`lib/screens/`, `lib/widgets/`) only draw what the
-  rules say. Taps on a picture are mapped back through the same transform the
-  picture is drawn with (`lib/game/hut_hit.dart`), so they stay correct on a
-  phone, on a laptop and while the picture glides.
-- **Vessels, jars, the board and bottles are drawn in code**
-  (`lib/widgets/kitchen_vessels.dart`), so both kitchens share one set and no
-  picture is needed. Every event of the game is one journal entry
-  (`JournalState.record`).
+**Tests**: 164 test files; **63 of them are property-based** (172 properties), written with a tiny helper (`test/helpers/prop_test.dart`: each property runs many seeded iterations and names the seed that fails; no extra package). They guard the rules that are easy to break by accident: points (every pair symmetric, every touch counts, the score equals the journal, stars carried once), the translator (English is identity, sentences stay whole, a failure falls back to English), bubbles (never overlap, never cover a face, stay on screen, stay 5 s), sound (one voice at a time, sound off means silence, an effect never cuts a voice), the road and lab rules (one right creature, fixed gates, a right item pays once), scene mapping on every screen shape, and the data files (round trips, no `TODO` left, the author's texts kept).
+
+**Who did what**
+- **Kiro**: the specs, the systems (rules in `lib/game/`, data loading, screens), the tests and the reviews.
+- **Claude** (an AI assistant, by hand): small fixes after each playthrough, the sounds (synthesised in code), preparing the pictures and frames, and planning the Kiro tasks. Every hand fix is in `devpost/build-log.md`.
+- **The author**: the story, the characters, the game design and art direction, the texts, the pictures (Gemini and ChatGPT from her descriptions) and their animation in Canva, and every playthrough.
+
+The code follows one split everywhere: rules without a screen in `lib/game/`
+(plain Dart, tested without a screen), numbers, positions and the author's
+texts in `assets/data/*.json`, and screens that only draw what the rules say.
+
+More: [the build log](devpost/build-log.md), [how we used Kiro](devpost/kiro_usage.md), [the scope](devpost/scope.md).
 
 ## Pre-existing work
 
@@ -113,115 +136,6 @@ Thank you, Kiroween. Without this brief, this game would not exist.
 - **AI assistant (Claude):** helped me plan the story, write the Kiro task
   texts, prepare assets, test the game in Chrome, and made a few small
   manual code fixes. Every manual fix is listed in `devpost/build-log.md`.
-
-## Kiro agent hooks
-
-Four Kiro agent hooks live in `.kiro/hooks/` and show up in the Agent Hooks
-panel. They are report-only guards: they describe problems in the chat but
-never change files or texts. The command hooks call small shell scripts in
-`tool/hooks/`.
-
-- **Author text guard** — runs when a file in `assets/data/` (`*.json`) is
-  saved. Checks that the JSON is valid, that it contains no Cyrillic
-  characters, and that no player-facing text changed versus the last git
-  commit. We use it because the game texts are the author's and must not be
-  edited, shortened or paraphrased by mistake.
-- **Analyze on save** — runs when a Dart file in `lib/` is saved. Runs
-  `flutter analyze` and reports any errors or warnings. We use it so analysis
-  stays clean as the code grows, without remembering to run it by hand.
-- **Asset budget check** — runs when an image under `assets/images/` is added
-  or changed. Checks the size limits from `tech.md` (backgrounds ≤ 400 KB,
-  sprites/frames ≤ 150 KB) and the WebP/PNG/JPEG format. We use it to keep
-  the game light on an old laptop and the repo small.
-- **No secrets, no Russian** — an on-demand scan of `lib/`, `assets/`, `web/`
-  and `.kiro/` for API keys/tokens and for Cyrillic text (the language-picker
-  names in `lib/data/languages.dart` and runtime translations are allowed).
-  We use it to enforce two hard safety rules: no secrets in the app, and no
-  Russian text anywhere. It is also available as the `/no-secrets-no-russian`
-  slash command.
-
-## Property-based testing
-
-Alongside the example-based unit tests, some behaviour is checked with
-property-based tests: a small helper (`test/helpers/prop_test.dart`,
-`propTest(name, body, {iterations = 100, seed = 42})`) runs each check many
-times with a fresh seeded `Random`, and reports the failing iteration and the
-seed that reproduces it. It uses only `dart:math` and `flutter_test` — no
-extra packages.
-
-Property-based test files (one line each; each runs 100 seeded iterations):
-
-**Translator and text**
-
-- `test/services/translation_service_prop_test.dart` — English is identity with no network call; the brand name survives; paragraphs keep their order; an all-caps label stays all-caps; bad responses fall back to English.
-- `test/widgets/typewriter_prop_test.dart` — a typewriter text always ends equal to its full target, at any speed.
-- `test/data/dialogue_fallback_prop_test.dart` — a label never shows a raw key.
-
-**Data files**
-
-- `test/data/academy_prefs_prop_test.dart` — the Academy-completed flag is monotonic.
-- `test/data/recipe_data_prop_test.dart` — recipe page lines come only from the data.
-- `test/data/scene_paths_prop_test.dart` — frame patterns expand to the numbered files.
-- `test/data/yaga_road_config_prop_test.dart` — the Yaga road config round-trips, names a broken field, and keeps the author's texts.
-- `test/data/wizard_road_config_prop_test.dart` — the same for the Wizard road config, including non-JSON content.
-
-**Journal, recipe and items**
-
-- `test/game/journal_state_prop_test.dart` — the score never goes down; each entry is added once; the spell gives 30 / 20 / 10.
-- `test/game/journal_tasks_prop_test.dart` — the two recipe tasks are added once and announced once.
-- `test/game/recipe_store_prop_test.dart` — ticks survive a restart and a replay, change only their id, and bad saved data gives an empty store.
-- `test/game/artifacts_state_prop_test.dart` — nothing is collected twice or lost; Continue never appears too early.
-- `test/game/storeroom_state_prop_test.dart` — the satchel check, Continue and the item guard behave for any sequence of moves.
-
-**Speech, sound and layout**
-
-- `test/game/bubble_layout_prop_test.dart` — bubbles stay 5 s or more, never overlap, never cover a face and stay on screen.
-- `test/game/pull_bubble_place_prop_test.dart` — a "pull me" bubble sits beside its creature, off the rope.
-- `test/game/voice_service_prop_test.dart` — at most one voice plays; sound off means silence; a loop never outlives its bubble.
-- `test/game/road_sfx_prop_test.dart` — sounds on the Yaga road obey the sound toggle.
-- `test/game/cover_mapping_prop_test.dart` — a picture drawn to cover the screen keeps one scale, covers it, and maps points back and forth.
-- `test/game/ambient_rules_prop_test.dart` — ambient winks come every 6–10 s and run only when no clip or book is open.
-- `test/game/star_layout_prop_test.dart` — the star layout always fits the screen.
-
-**Crossroads and signs**
-
-- `test/game/path_choice_prop_test.dart` — exactly one path, one clip and one route; taps are ignored until the story unlocks the choice.
-- `test/game/path_choice_shortcut_prop_test.dart` — the Baba Yaga shortcut starts exactly one route and the other signs stay quiet.
-- `test/game/path_choice_wizard_shortcut_prop_test.dart` — the same for the Wizard's shortcut.
-
-**Baba Yaga's road**
-
-- `test/game/road_plans_prop_test.dart` — walking steps, fog, hand prints and lightning plans stay inside their limits.
-- `test/game/rope_body_prop_test.dart` — rope bodies stay on their rope and climb smoothly; three different lengths.
-- `test/game/rope_hint_prop_test.dart` — the hint appears only after enough wrong pulls and marks the right rope.
-- `test/game/rope_round_prop_test.dart` — one right creature per round; points never negative; the glade opens at most once.
-- `test/game/spell_game_prop_test.dart` — spell progress, decoys, the seven shown lines and the candle penalty.
-- `test/game/spell_choice_prop_test.dart` — random card taps: one turn only after the right card, exact loss.
-- `test/game/kick_plan_prop_test.dart` — Baba Yaga's kick timeline, pop scale, burst rays and jolt.
-- `test/game/yaga_trip_prop_test.dart` — on one trip the Moon gate reaches Baba Yaga's hut at most once, and every wrong gate is counted for the whole trip.
-
-**The Wizard's road and lab**
-
-- `test/game/round_logic_prop_test.dart` — the gates are fixed (Star opens the castle, Moon goes to Baba Yaga at most once per trip, Comet to the crossroads, every wrong hold costs exactly 1, for any order of holds), and hold progress follows time.
-- `test/game/tower_spell_choice_prop_test.dart` — the tower spell choice rules.
-- `test/widgets/wizard_road_tower_test.dart` — the order of the Wizard's road (veil, footprints, star space, castle and spell cards, door, lab) is pinned; the veil covers every point of the castle on every screen shape; the door can be tapped only after the right words.
-- `test/widgets/yaga_road_walk_fixes_test.dart` — for any number of steps the fog strength never goes up; at the start the fog fully covers the far part of the road.
-- `test/game/lab_plans_prop_test.dart` — bat flights and pumpkin hops never overlap; hop pose and ping-pong frames stay in range.
-- `test/game/wizard_return_plan_prop_test.dart` — the helper and the line belong to the exit.
-- `test/widgets/spell_prompt_prop_test.dart` — first-tap and busy guards let exactly one action through.
-
-**Baba Yaga's kitchen**
-- `test/game/kitchen_guide_prop_test.dart` — the guide's steps only move forward and in order for any taps; the glow of each step; ginger and turmeric land on two different places every visit; each bundle sways 2–4 s a swing; no `TODO: text from author` is left in any JSON.
-- `test/widgets/score_counter_test.dart` — the top-bar counter equals the journal score after any events, on every game screen.
-
-- `test/game/yaga_kitchen_prop_test.dart` — for any order of taps a wrong item is paid once and the gathered set only grows; save and restore give the same kitchen; the smaller overlapping hit area wins; the picture map round-trips on any screen.
-- `test/game/journal_record_test.dart` — for any events the score never goes below zero and equals the sum of the entries; life pauses and skeleton peeks stay in their limits.
-**Game start (the first spec)**
-- `test/data/dialogue_service_test.dart` — a stored text is always returned; a missing key gives the fallback and never the key; broken or missing `dialogue.json` leaves the game in English.
-- `test/game/audio_state_test.dart` — toggling twice leaves the sound setting unchanged; the setting survives a restart; sound is on by default.
-- `test/game/audio_service_test.dart` — nothing plays before Play is tapped or while sound is off (20 iterations); a playback error is caught and does not crash.
-- `test/screens/intro_screen_test.dart` — Skip is present and tappable in every step the intro reaches and leads to the crossroads; the party animation lasts at least 3500 ms.
-- `test/widgets/sound_toggle_test.dart` — the sound toggle is present on every screen with the top bar: title, intro, Academy, crossroads, Yaga road, Yaga hut, Wizard road and lab.
 
 ## License
 

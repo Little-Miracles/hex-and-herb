@@ -164,13 +164,13 @@ void main() {
   });
 
   for (final id in ['olive_oil', 'lime', 'maple_syrup']) {
-    testWidgets('decoy $id: -1 once, its own line, no close button',
+    testWidgets('decoy $id: -5 per take, its own line, no close button',
         (tester) async {
       final lab = await _pump(tester);
       await _toTable(tester);
       final line = lab.cfg.text(lab.cfg.item(id)!.lineKey!);
       await _tapItem(tester, id);
-      expect(lab.ledger.events.single.points, -1);
+      expect(lab.ledger.events.single.points, -5);
       await pumpFor(tester, 300, step: 50);
       // The remark takes the place of the table line: one Wizard bubble.
       expect(_bubbleTexts(tester), [line]);
@@ -182,13 +182,15 @@ void main() {
           lab.cfg.wrongBubbleMs + 6000,
           step: 50);
       expect(bubbleEntries(tester), isEmpty);
-      // Again: the line again, no second penalty. The screen drops a second
+      // Again: the line again and the same cost (27 Nov: every take counts).
+      // The screen drops a second
       // report of one tap within 400 ms of the real clock (23 Nov).
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 450)));
       await _tapItem(tester, id);
       await pumpFor(tester, 300, step: 50);
-      expect(lab.ledger.events.length, 1);
+      expect(lab.ledger.events.length, 2);
+      expect(lab.ledger.events.last.points, -5);
       expect(_bubbleTexts(tester), [line]);
       await leaveWizard(tester);
     });

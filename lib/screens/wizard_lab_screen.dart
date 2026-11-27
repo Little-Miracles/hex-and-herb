@@ -63,6 +63,7 @@ import '../widgets/story_bubble.dart';
 import '../widgets/exit_question.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/tr_text.dart';
+import '../game/points_rules.dart';
 
 /// Text keys of the lines and the hint (the texts are in the config file).
 abstract class _Key {
@@ -1251,7 +1252,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
     if (!_go || lab == null) return;
     final id = _stoneIds[i];
     _journal.record('lab_stone_$id',
-        text: lab.text('stone_caught_$id'), points: 5);
+        text: lab.text('stone_caught_$id'), points: PointsRules.crystalCaught);
     final to = _stoneSlotCenter(id) ?? Offset(_screen.width / 2, 120);
     setState(() {
       _stonesGot.add(i);
@@ -1266,7 +1267,7 @@ class _WizardLabScreenState extends State<WizardLabScreen>
   void _stoneMissed() {
     final lab = _lab;
     if (!_go || lab == null) return;
-    _journal.deduct(5);
+    _journal.deduct(PointsRules.crystalMissed);
     _remarkLine(lab.text('stone_missed'), _wrongTurnMs);
   }
 

@@ -218,14 +218,14 @@ void main() {
     });
   });
 
-  testWidgets('a drop on a false plate: back to the start and -1',
+  testWidgets('a drop on a false plate: back to the start and -10',
       (tester) async {
     await quietFonts(() async {
       await _pump(tester, stars: 20);
       await _toBook(tester);
       final start = tester.getCenter(find.byKey(ShelfGame.bookKey));
       await _dropOn(tester, _fake);
-      expect(JournalState.instance.score, 19);
+      expect(JournalState.instance.score, 10);
       await _advance(tester, 700);
       expect(tester.getCenter(find.byKey(ShelfGame.bookKey)).dx,
           closeTo(start.dx, 1));
@@ -362,15 +362,15 @@ void main() {
         expect(find.byKey(CardTable.cardKey(id)), findsOneWidget);
         expect(find.byKey(CardTable.tagKey(id)), findsOneWidget);
       }
-      expect(find.text('150 ★'), findsNWidgets(5));
-      expect(find.text('50 ★'), findsOneWidget);
+      expect(find.text('100 ★'), findsNWidgets(5));
+      expect(find.text('40 ★'), findsOneWidget);
       expect(JournalState.instance.score, 300);
     });
   });
 
   testWidgets('a card the stars do not reach has a dimmed tag', (tester) async {
     await quietFonts(() async {
-      await _pump(tester, stars: 90); // 100 in all
+      await _pump(tester, stars: 40); // 50 in all
       await _toCards(tester);
       double opacityOf(String id) => tester
           .widget<Opacity>(find.descendant(
@@ -388,7 +388,7 @@ void main() {
       final rig = await _pump(tester, stars: 290);
       await _toCards(tester);
       await _take(tester, 'vodyanoy');
-      expect(JournalState.instance.score, 150);
+      expect(JournalState.instance.score, 200);
       expect(rig.cards.has('vodyanoy'), isTrue);
       expect(find.byKey(CardTable.stackedKey('vodyanoy')), findsOneWidget);
       expect(find.byKey(CardTable.cardKey('vodyanoy')), findsNothing);
@@ -428,7 +428,7 @@ void main() {
   testWidgets('a card that costs more than the stars cannot be taken',
       (tester) async {
     await quietFonts(() async {
-      final rig = await _pump(tester, stars: 90); // 100 stars in all
+      final rig = await _pump(tester, stars: 40); // 50 stars in all
       await _toCards(tester);
       await tester.tap(find.byKey(CardTable.cardKey('mage')));
       await _advance(tester, 600);
@@ -438,7 +438,7 @@ void main() {
               .onPressed,
           isNull);
       expect(rig.cards.has('mage'), isFalse);
-      expect(JournalState.instance.score, 100);
+      expect(JournalState.instance.score, 50);
       await tester.tapAt(const Offset(30, 500));
       await _advance(tester, 600);
       // The cheap Crossroads card can still be taken; the line is shown.
@@ -447,7 +447,7 @@ void main() {
       expect(find.byKey(CardTable.crossroadsLineKey), findsOneWidget);
       await tester.tap(find.byKey(CardTable.takeKey));
       await _advance(tester, 1000);
-      expect(JournalState.instance.score, 50);
+      expect(JournalState.instance.score, 10);
       expect(rig.cards.has('crossroads'), isTrue);
     });
   });
@@ -749,7 +749,7 @@ void main() {
         'rubber ${size.width.toInt()}x${size.height.toInt()}: plate, buttons, Print/Save fit',
         (tester) async {
       await quietFonts(() async {
-        await _pump(tester, size: size, stars: 290, deskButtons: true);
+        await _pump(tester, size: size, stars: 220, deskButtons: true);
         await _toBook(tester);
         await _dropOn(tester, _leaf);
         await _advance(tester, 7000);

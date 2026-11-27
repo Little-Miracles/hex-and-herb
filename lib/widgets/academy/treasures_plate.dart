@@ -91,6 +91,9 @@ class TreasuresPlate extends StatelessWidget {
       _title(),
       const SizedBox(height: 8),
       _body(),
+      // In the two-column layout the stars line goes to the shorter right
+      // column, so the whole plate is not scaled down below 44 px buttons.
+      if (!wide) ...[const SizedBox(height: 8), _starsLine()],
       const SizedBox(height: 14),
       _thumbs(),
     ];
@@ -127,6 +130,7 @@ class TreasuresPlate extends StatelessWidget {
             fontSize: 18,
             onPressed: onFinish),
       ),
+      if (wide) ...[const SizedBox(height: 12), _starsLine()],
     ];
     return Stack(children: [
       const Positioned.fill(child: GoldFrame(radius: 22, line: 4.5)),
@@ -173,27 +177,21 @@ class TreasuresPlate extends StatelessWidget {
                 fontSize: 32, fontWeight: FontWeight.w900, height: 1.1)),
       );
 
-  Widget _body() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(config.text('treasures_text'),
-              style: HexColors.inkText(
-                  fontSize: 17, fontWeight: FontWeight.w700, height: 1.25)),
-          const SizedBox(height: 8),
-          Text(
-              config
-                  .text('stars_left')
-                  .replaceAll('{spent}', '$spent')
-                  .replaceAll('{left}', '$left'),
-              key: starsLeftKey,
-              style: HexColors.inkText(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  height: 1.25,
-                  color: const Color(0xFF2F5D2A))),
-        ],
-      );
+  Widget _body() => Text(config.text('treasures_text'),
+      style: HexColors.inkText(
+          fontSize: 17, fontWeight: FontWeight.w700, height: 1.25));
+
+  Widget _starsLine() => Text(
+      config
+          .text('stars_left')
+          .replaceAll('{spent}', '$spent')
+          .replaceAll('{left}', '$left'),
+      key: starsLeftKey,
+      style: HexColors.inkText(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          height: 1.25,
+          color: const Color(0xFF2F5D2A)));
 
   Widget _thumbs() {
     const h = 74.0;

@@ -47,7 +47,8 @@ void main() {
     final expectedLoss =
         wrongBefore.length < start ? wrongBefore.length : start;
     expect(choice.pointsLost, expectedLoss);
-    expect(ledger.score, start - expectedLoss);
+    // 27 Nov: the right card pays 1.
+    expect(ledger.score, start - expectedLoss + (rightSeen ? 1 : 0));
     expect(ledger.score, greaterThanOrEqualTo(0));
     expect(choice.faded, wrongBefore);
   }, iterations: 500);

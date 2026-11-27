@@ -64,9 +64,9 @@ enum AwardKind { points, newTask, taskDone }
 
 /// "+10" floating near the book button. [points] is what really changed the
 /// score; a negative value is points taken away. [shown] is what the player
-/// is told: the same number, except for a penalty the score could not pay in
-/// full (the score stops at 0). [text] is the reason the event was recorded
-/// with. The old two-argument form still works.
+/// is told: normally the same number; a ledger that stops at 0 (the tests'
+/// fakes) may show the full penalty while taking less. [text] is the reason
+/// the event was recorded with. The old two-argument form still works.
 @immutable
 class PointsAward {
   const PointsAward(this.serial, this.points,
@@ -89,7 +89,8 @@ class TaskDone {
 }
 
 /// The journal on the Tonight page: entries appear as the player progresses,
-/// each at most once, and the score only ever goes up. Saved locally.
+/// each at most once. The score goes up and down (every mistake costs, and
+/// may take it below 0). Saved locally.
 class JournalState extends ChangeNotifier
     implements PointsLedger, KitchenLedger {
   JournalState();
@@ -202,8 +203,7 @@ class JournalState extends ChangeNotifier
         JournalEntry(def, done: true, points: earned, penalty: points < 0));
     _score += earned;
     _changed();
-    // A penalty the score could not pay is still announced, with its
-    // original number.
+    // The number shown is the one recorded (the score may go below 0).
     if (points != 0) {
       lastAward.value =
           PointsAward(++_serial, earned, text: text, shown: points);

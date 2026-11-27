@@ -526,6 +526,7 @@ void main() {
       await quietFonts(() async {
         final rig = await _pumpHut(tester, _laptop);
         await _settle(tester, 4500);
+        rig.ledger.score = 50;
         final before = rig.ledger.score;
         for (final id in ['dill', 'garlic', 'hops', 'wormwood']) {
           await _tapMouse(tester, _zoneAt(tester, _laptop, rig, id));
@@ -536,11 +537,12 @@ void main() {
           expect(talk.single.autoCloseMs, 2000);
           // The next tap lands at once and replaces the bubble.
         }
-        expect(rig.ledger.score, before - 4);
-        // The same decoy again: the bubble shows again, no further point.
+        // 27 Nov: every decoy touch costs 5, the same as a right herb pays.
+        expect(rig.ledger.score, before - 20);
+        // The same decoy again: the bubble shows again and costs 5 again.
         await _tapMouse(tester, _zoneAt(tester, _laptop, rig, 'dill'));
         expect(_talk(tester).single.text, _decoyText['dill']);
-        expect(rig.ledger.score, before - 4);
+        expect(rig.ledger.score, before - 25);
 
         // It closes by itself after 2 s (plus or minus 0.2 s).
         var ms = 0;
@@ -763,7 +765,7 @@ void main() {
               hasLength(1));
           await tester.pump(const Duration(milliseconds: 1000));
           // Baba Yaga gives the yarn ball; it stays in the palms until the
-          // apprentice taps it (19 Nov): +10, all done.
+          // apprentice taps it (19 Nov): all done (0 points).
           final yarn = _talk(tester).where((e) => e.text.contains('yarn ball'));
           expect(yarn, hasLength(1));
           yarn.single.onDone();
@@ -785,8 +787,18 @@ void main() {
               matching: find.byKey(ExitDoorButton.buttonKey)));
           expect(door.dx, inInclusiveRange(0, size.width));
           expect(door.dy, inInclusiveRange(0, size.height));
+          // 27 Nov: the yarn ball is only a thanks (0); each gift paid +1.
           expect(rig.ledger.events.firstWhere((e) => e.id == 'yaga_yarn').points,
-              10);
+              0);
+          expect(
+              rig.ledger.events
+                  .where((e) => const [
+                        'yaga_got_ginger',
+                        'yaga_got_turmeric',
+                        'yaga_got_aloe'
+                      ].contains(e.id))
+                  .map((e) => e.points),
+              [1, 1, 1]);
           expect(find.byKey(TaskNote.cardKey), findsNothing,
               reason: 'going back is not a task');
           expect(find.byKey(const Key('hut_door_arrow')), findsOneWidget);

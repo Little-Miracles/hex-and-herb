@@ -37,7 +37,7 @@ void main() {
       final twin = cfg.item('honey_twin')!;
       expect(twin.name, 'Honey?');
       expect(twin.trap, isTrue);
-      expect(twin.penalty, 3);
+      expect(twin.penalty, 5);
       expect(twin.correct, isFalse);
       // Since 24 Nov the twin stands in the row of honey jars, next to the
       // real honey and a second skull trap.
@@ -45,7 +45,7 @@ void main() {
       expect(cfg.item('honey')!.group, 'honey');
       final skull = cfg.item('honey_skull')!;
       expect(skull.trap, isTrue);
-      expect(skull.penalty, 3);
+      expect(skull.penalty, 5);
       expect(skull.group, 'honey');
       expect(cfg.explosion, [
         '*cough* ... Look closer next time, apprentice. Honey does not wear a skull.',
@@ -62,7 +62,7 @@ void main() {
       expect(cfg.wizardSooty, 'assets/images/wizard_road/wizard_sooty.webp');
       expect(File(cfg.wizardSooty).existsSync(), isTrue);
       expect(rules.timeMs, 45000);
-      expect(rules.fastMs, 20000);
+      expect(rules.fastMs, 45000, reason: 'as long as the round: always paid');
       expect(cfg.hintAfterMs, 30000);
     });
 
@@ -104,17 +104,20 @@ void main() {
   });
 
   group('twin-jar trap', () {
-    test('penalised once by 3, sooty, saved and restored', () {
+    test('every take costs 5, sooty, saved and restored', () {
       final l = MemoryKitchenLedger(10);
       final g = LabGame(cfg, l, RecipeStore.forTesting());
       expect(g.sooty, isFalse);
       expect(g.take('honey_twin'), GatherResult.wrong);
       expect(g.sooty, isTrue);
-      expect(l.events.single.id, 'lab_wrong_honey_twin');
+      expect(l.events.single.id, 'lab_wrong_honey_twin_1');
       expect(l.events.single.text, 'Not this one: Honey?');
-      expect(l.events.single.points, -3);
+      expect(l.events.single.points, -5);
+      // 27 Nov: one action, one number. The second take costs 5 again.
       expect(g.take('honey_twin'), GatherResult.wrongAgain);
-      expect(l.events.length, 1);
+      expect(l.events.length, 2);
+      expect(l.events.last.id, 'lab_wrong_honey_twin_2');
+      expect(l.events.last.points, -5);
       expect(g.toJson()['sooty'], isTrue);
       final back = LabGame(cfg, MemoryKitchenLedger(), RecipeStore.forTesting())
         ..restore(g.toJson());
@@ -126,17 +129,17 @@ void main() {
       final l = MemoryKitchenLedger(10);
       final g = LabGame(cfg, l, RecipeStore.forTesting());
       expect(g.take('honey_skull'), GatherResult.wrong);
-      expect(l.events.single.points, -3);
+      expect(l.events.single.points, -5);
       expect(g.sooty, isTrue);
       expect(g.take('lemon'), GatherResult.right);
       expect(g.sooty, isFalse);
     });
 
-    test('other decoys still cost 1 and leave the Wizard clean', () {
+    test('other decoys cost 5 too and leave the Wizard clean', () {
       final l = MemoryKitchenLedger(10);
       final g = LabGame(cfg, l, RecipeStore.forTesting());
       g.take('lime');
-      expect(l.events.single.points, -1);
+      expect(l.events.single.points, -5);
       expect(g.sooty, isFalse);
     });
 
@@ -148,7 +151,7 @@ void main() {
   });
 
   group('telescope timer', () {
-    test('solved under 20 s pays the fast bonus once', () {
+    test('solved quickly pays the bonus once', () {
       final l = MemoryKitchenLedger();
       final r = round(l)..start();
       r.advance(10000);
@@ -161,13 +164,15 @@ void main() {
       expect(l.events.single.points, 5);
     });
 
-    test('solved after 20 s, in time: no bonus', () {
+    test('solved in time at any moment: the bonus is always paid (fast_ms '
+        'equals the 45 s round)', () {
       final l = MemoryKitchenLedger();
       final r = round(l)..start();
       r.advance(25000);
       r.game.setRing(0, 0);
       r.game.setRing(1, 0);
-      expect(l.events.where((e) => e.id == 'lab_telescope_fast'), isEmpty);
+      expect(l.events.where((e) => e.id == 'lab_telescope_fast').length, 1);
+      expect(l.events.single.points, 5);
     });
 
     test('time up: -2, numbered, rings jump, new 45 s', () {
@@ -264,18 +269,21 @@ void main() {
   // Feature: wizard-lab-play, Property 1: takes never pay twice
   // **Validates: Requirements A.4, B.3**
   propTest(
-      'any take sequence pays a right item at most once and loses at '
-      'most the sum of all penalties', (random) {
+      'any take sequence pays a right item at most once and every wrong '
+      'take costs its full penalty', (random) {
     const start = 1000;
     final l = MemoryKitchenLedger(start);
     final g = LabGame(cfg, l, RecipeStore.forTesting());
     final ids = [for (final i in cfg.items) i.id, 'nothing'];
-    final maxLoss = cfg.items
-        .where((i) => !i.correct)
-        .fold<int>(0, (s, i) => s + (i.penalty ?? cfg.pointsWrong));
+    var expectedLoss = 0;
     final n = random.nextInt(60);
     for (var k = 0; k < n; k++) {
-      g.take(ids[random.nextInt(ids.length)]);
+      final id = ids[random.nextInt(ids.length)];
+      final item = cfg.item(id);
+      final res = g.take(id);
+      if (res == GatherResult.wrong || res == GatherResult.wrongAgain) {
+        expectedLoss += item!.penalty ?? cfg.pointsWrong;
+      }
       for (final id in cfg.required) {
         expect(l.events.where((e) => e.id == 'lab_got_$id').length,
             lessThanOrEqualTo(1));
@@ -286,9 +294,9 @@ void main() {
       final lost = l.events
           .where((e) => e.points < 0)
           .fold<int>(0, (s, e) => s - e.points);
-      expect(lost, lessThanOrEqualTo(maxLoss));
+      expect(lost, expectedLoss);
       expect(paid, lessThanOrEqualTo(cfg.required.length * cfg.pointsRight));
-      expect(l.score, greaterThanOrEqualTo(start - maxLoss));
+      expect(l.score, start + paid - expectedLoss);
       // Sooty only after a trap; a right find wipes the soot (24 Nov).
       if (g.sooty) {
         expect(g.penalised.any((id) => cfg.item(id)!.trap), isTrue);

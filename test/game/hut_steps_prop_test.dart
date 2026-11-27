@@ -1,4 +1,6 @@
 // Property tests for the hut quest rules (pure Dart).
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hex_and_herb/game/hut_steps.dart';
@@ -183,10 +185,10 @@ void main() {
     expect(c.step, HutStep.herbHunt);
   });
 
-  // Feature: play-clear, Property 4: A decoy bundle costs at most one point and
-  // herbs pay once
+  // Feature: play-clear, Property 4: every decoy touch costs one decoy price
+  // (5 since 27 Nov) and herbs pay once
   // **Validates: Requirements 12.3, 12.5, 13.6, 13.7, 13.8, 13.10, 26.3**
-  propTest('decoys cost at most 1 each, herbs pay 5 once, never below 0',
+  propTest('every decoy touch costs 5, herbs pay 5 once, never below 0',
       (random) {
     final gen = Gen(random);
     final start = gen.intInRange(0, 30);
@@ -195,6 +197,7 @@ void main() {
     final decoyIds = cfg.zones.where((z) => !z.right).map((z) => z.id).toSet();
     final decoyTapped = <String>{};
     final rightTapped = <String>{};
+    var decoyTouches = 0;
     final count = gen.intInRange(1, 60);
     for (var i = 0; i < count; i++) {
       final id = gen.pick(zoneIds);
@@ -209,9 +212,10 @@ void main() {
       } else if (decoyIds.contains(id)) {
         expect(result,
             decoyTapped.contains(id) ? BundleTap.decoyAgain : BundleTap.decoyFirst);
-        if (decoyTapped.contains(id)) expect(ledger.score, before);
         decoyTapped.add(id);
-        expect(before - ledger.score, inInclusiveRange(0, 1));
+        decoyTouches++;
+        // The same cost on the first and on every later touch.
+        expect(before - ledger.score, math.min(cfg.pointsDecoy, before));
       } else if (rightTapped.contains(id)) {
         expect(ledger.score, before);
         expect(result, isNot(BundleTap.found));
@@ -222,9 +226,9 @@ void main() {
       }
     }
     final lost = ledger.events.where((e) => e.points < 0).toList();
-    expect(lost.length, lessThanOrEqualTo(4));
+    expect(lost.length, lessThanOrEqualTo(decoyTouches));
     for (final e in lost) {
-      expect(e.points, inInclusiveRange(-1, 0));
+      expect(e.points, inInclusiveRange(-cfg.pointsDecoy, 0));
     }
     expect(ledger.events.where((e) => e.points == 5).length, rightTapped.length);
   }, iterations: 200);
@@ -265,25 +269,30 @@ void main() {
     }
     steps.payDoneRewards();
     final score = ledger.score;
+    var paidGifts = 0;
     final ids = [...cfg.doneItems, 'nope'];
     for (var i = 0; i < 12; i++) {
       final id = ids[random.nextInt(ids.length)];
       final before = steps.gifts.length;
       final took = steps.takeGift(id);
       expect(took, steps.gifts.length == before + 1);
+      if (took) paidGifts++;
       if (!steps.giftsDone) {
         expect(steps.giveYarn(), isFalse);
         expect(steps.finished, isFalse);
       }
     }
     for (final id in cfg.doneItems) {
-      steps.takeGift(id);
+      if (steps.takeGift(id)) paidGifts++;
     }
-    expect(ledger.score, score, reason: 'gifts give no points');
+    // 27 Nov: each gift pays +1 once, the yarn ball is only a thanks.
+    expect(paidGifts, cfg.doneItems.length);
+    expect(ledger.score - score, cfg.doneItems.length * cfg.pointsGift);
+    final afterGifts = ledger.score;
     expect(steps.giveYarn(), isTrue);
     expect(steps.giveYarn(), isFalse);
     expect(steps.finished, isTrue);
-    expect(ledger.score - score, cfg.pointsYarn);
+    expect(ledger.score - afterGifts, cfg.pointsYarn);
     // It survives a reload.
     final again = HutSteps(cfg, MemoryKitchenLedger())
       ..restore(steps.toJson(), baseTaskDone: true);
