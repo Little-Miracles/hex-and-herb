@@ -72,8 +72,24 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   }
 
-  testWidgets('the finale book opens on Recipes and prints with a message',
+  testWidgets('by default the finale book has no print button (1 Dec)',
       (tester) async {
+    await quietFonts(() async {
+      await tester.runAsync(() async {
+        await JournalState.instance.reset();
+        await JournalState.instance.load();
+        JournalState.instance.complete('guest_vodyanoy');
+      });
+      await openBook(tester, finale: true, onClosed: () {});
+      expect(find.byType(RecipesTab), findsOneWidget);
+      expect(find.byKey(kBookPrintButtonKey), findsNothing);
+    });
+  });
+
+  testWidgets('the finale book opens on Recipes and prints with a message '
+      '(when switched on)', (tester) async {
+    BookOverlay.printInBook = true;
+    addTearDown(() => BookOverlay.printInBook = false);
     await quietFonts(() async {
       await tester.runAsync(() async {
         await JournalState.instance.reset();
@@ -106,6 +122,8 @@ void main() {
   });
 
   testWidgets('no print button before the guest task is done', (tester) async {
+    BookOverlay.printInBook = true;
+    addTearDown(() => BookOverlay.printInBook = false);
     await quietFonts(() async {
       await tester.runAsync(() async {
         await JournalState.instance.reset();

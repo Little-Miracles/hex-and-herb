@@ -49,6 +49,13 @@ class BookOverlay {
   /// Mirrors [isOpen] so other screens (ambient life) can listen.
   static final ValueNotifier<bool> isOpenNotifier = ValueNotifier<bool>(false);
 
+  /// "Print / Save as PDF" in the finished book. Off since 1 Dec (the
+  /// author): the text-only page is not needed — the recipe card and the
+  /// cards are saved and printed on the treasures plate at the end. Closing
+  /// the browser's print dialog from here also left a grey game screen.
+  /// The code is kept; tests switch it on.
+  static bool printInBook = false;
+
   /// Opens the overlay as a modal layer above the current screen with a short
   /// fade (7.1). No-op when one is already open (9.6). Closing the overlay
   /// (via ✕) always persists the completed flag (best-effort). The Continue
@@ -110,7 +117,7 @@ class BookOverlay {
           initialTab: initialTab,
           findThem: findThem,
           tour: tour,
-          printLabel: brew?.text('print_button'),
+          printLabel: printInBook ? brew?.text('print_button') : null,
           printUnavailable: brew?.text('print_unavailable'),
         );
       },
