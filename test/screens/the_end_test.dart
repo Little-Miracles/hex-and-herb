@@ -7,7 +7,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hex_and_herb/data/demo_done.dart';
 import 'package:hex_and_herb/data/the_end_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hex_and_herb/game/academy_cards.dart';
 import 'package:hex_and_herb/game/language_state.dart';
+import 'package:hex_and_herb/game/treasure_vault.dart';
 import 'package:hex_and_herb/screens/the_end_screen.dart';
 
 import '../helpers/quiet_fonts.dart';
@@ -124,7 +126,8 @@ void main() {
       expect(has(TheEndScreen.collapseKey), isFalse);
       expect(has(TheEndScreen.toBeKey), isFalse);
       // 6. "To be continued" fades in, then the dots one by one.
-      await at('to be continued', collapse + 2600, () => has(TheEndScreen.toBeKey));
+      await at(
+          'to be continued', collapse + 2600, () => has(TheEndScreen.toBeKey));
       expect(has(TheEndScreen.pointKey), isFalse);
       expect(find.text('To be continued'), findsOneWidget);
       expect([dot(0), dot(1), dot(2)], [0, 0, 0]);
@@ -170,7 +173,9 @@ void main() {
       // It shrinks to the centre point while it spins.
       // (The corner of the picture moves towards the centre.)
       const centre = Offset(640, 400);
-      double corner() => (tester.getTopLeft(find.byKey(TheEndScreen.parchmentKey)) - centre).distance;
+      double corner() =>
+          (tester.getTopLeft(find.byKey(TheEndScreen.parchmentKey)) - centre)
+              .distance;
       final a = corner();
       await _advance(tester, 900);
       expect(corner(), lessThan(a * 0.8));
@@ -186,6 +191,31 @@ void main() {
     });
   });
 
+  testWidgets('the first last scene fills the vault; a replay never changes it',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AcademyCardsStore.instance;
+    await tester.runAsync(store.reset);
+    await tester.runAsync(() => store.add('dragon'));
+    await tester.runAsync(() => store.add('yaga'));
+    addTearDown(() => store.reset());
+    await quietFonts(() async {
+      await _pump(tester);
+      await _advance(tester, 300);
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      expect(await tester.runAsync(TreasureVault.load), {'dragon', 'yaga'});
+      await tester.pumpWidget(const SizedBox());
+      // The replay: other cards (none) are taken, the last scene opens again.
+      await tester.runAsync(store.reset);
+      await tester.runAsync(() => store.add('mage'));
+      await _pump(tester);
+      await _advance(tester, 300);
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      expect(await tester.runAsync(TreasureVault.load), {'dragon', 'yaga'});
+    });
+  });
   testWidgets('by default there is no Play again', (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester);
@@ -194,13 +224,13 @@ void main() {
     });
   });
 
-  testWidgets('Play again (when switched on) is left of Back to title, '
+  testWidgets(
+      'Play again (when switched on) is left of Back to title, '
       'resets and goes to the title', (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester, playAgain: true);
       await _toButtons(tester, rig);
-      expect(
-          tester.getCenter(find.byKey(TheEndScreen.playAgainKey)).dx,
+      expect(tester.getCenter(find.byKey(TheEndScreen.playAgainKey)).dx,
           lessThan(tester.getCenter(find.byKey(TheEndScreen.backKey)).dx));
       expect(find.text('Play again'), findsOneWidget);
       await tester.tap(find.byKey(TheEndScreen.playAgainKey));

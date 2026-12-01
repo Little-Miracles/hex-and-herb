@@ -4,6 +4,8 @@
 const Map<String, String> kDialogueFallbacks = {
   'title.play_button': 'Play',
   'title.continue_button': 'Continue',
+  'title.my_treasures': 'My treasures',
+  'title.replay_demo': 'Replay the demo',
   'title.demo_complete': 'The demo is complete. The full story is coming soon…',
   'intro.skip_button': 'Skip',
   'placeholder.back_button': 'Back',

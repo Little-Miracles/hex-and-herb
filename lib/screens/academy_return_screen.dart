@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../data/academy_return_config.dart';
 import '../data/progress_reset.dart';
 import '../data/recipe_data.dart';
+import '../data/replay_mode.dart';
 import '../data/story_data.dart' show SpeakerAnchor;
 import '../game/academy_cards.dart';
 import '../game/audio_service.dart';
@@ -18,6 +19,7 @@ import '../game/frame_cache.dart';
 import '../game/journal_state.dart';
 import '../game/pause_controller.dart';
 import '../game/star_bank.dart';
+import '../game/treasure_vault.dart';
 import '../game/voice_service.dart';
 import '../main.dart' show Routes;
 import '../theme.dart';
@@ -46,7 +48,7 @@ const String _kShuffleSound = 'assets/audio/cards_rustle.mp3';
 const String _kAliveSound = 'assets/audio/academy_alive.mp3';
 const String _kRecipeId = 'vodyanoy_elixir';
 
-enum _Phase { loading, clip, book, cards }
+enum _Phase { loading, clip, book, cards, treasures }
 
 class _Bubble {
   _Bubble(this.id, this.who, this.text, this.anchor);
@@ -72,6 +74,9 @@ class AcademyReturnScreen extends StatefulWidget {
     this.cards,
     this.printer,
     this.saver,
+    this.treasuresOnly = false,
+    this.replay,
+    this.vault,
   });
 
   /// Tests pass a seeded one: it decides which place has the leaf.
@@ -97,6 +102,16 @@ class AcademyReturnScreen extends StatefulWidget {
 
   /// The file name of a saved card.
   static String cardFileName(String id) => 'hex_and_herb_$id.png';
+
+  /// "My treasures" (1 Dec): no clip, no shelf, no cards. Only the plate with
+  /// the recipe and the cards of the first run, over the library picture.
+  final bool treasuresOnly;
+
+  /// A replay of the demo: the shop is closed. Null reads [ReplayMode].
+  final bool? replay;
+
+  /// The cards of the first run. Null reads [TreasureVault].
+  final Set<String>? vault;
 
   static const Key playAgainKey = TreasuresPlate.playAgainKey;
   static const Key imDoneKey = ValueKey('academy_im_done');
@@ -150,6 +165,12 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   bool _leaving = false;
   bool _working = false;
   bool _plateOn = false;
+
+  /// A replay of the demo: the card shop is closed.
+  bool _replay = false;
+
+  /// The cards earned in the first run (shown as owned in a replay).
+  Set<String> _vault = const {};
   Timer? _messageTimer;
   Timer? _plateTimer;
 
@@ -181,6 +202,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     // (the debug button, a reload) nothing else has loaded them.
     await VoiceService.instance.load();
     await _store.load();
+    _replay = widget.replay ?? await ReplayMode.isOn();
+    _vault = widget.vault ?? await TreasureVault.load();
     try {
       await RecipeData.instance.load();
     } catch (_) {/* the sheet is simply left out */}
@@ -188,6 +211,14 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
       _cardData = await RecipeCardData.load();
     } catch (_) {/* the recipe card is simply left out */}
     _cfg = cfg;
+    if (widget.treasuresOnly) {
+      if (!mounted) return;
+      setState(() {
+        _phase = _Phase.treasures;
+        _plateOn = true;
+      });
+      return;
+    }
     // The clip starts centred, exactly as the crossroads drop showed its
     // first frame; when it ends the view glides to the shelves.
     _pos.value = 0.5;
@@ -261,7 +292,12 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
         _glideTo(cfg.deskView);
         await _say('librarian', cfg.text('recipe_gift'));
         if (!mounted) return;
-        await _say('librarian', cfg.text('count', n: _journal.score));
+        // In a replay the shop is closed: no count, no cards to buy.
+        await _say(
+            'librarian',
+            _replay
+                ? cfg.text('shop_closed')
+                : cfg.text('count', n: _journal.score));
         if (!mounted) return;
         _effect(_kShuffleSound);
         setState(() => _deal = true);
@@ -278,11 +314,14 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   // ── The cards ────────────────────────────────────────────────────────────
 
   /// True when no card in the fan can be taken with the stars left.
-  bool get _nothingAffordable =>
-      _cfg!.cards.every((c) => !canTakeCard(c, _store.taken, _journal.score));
+  bool get _nothingAffordable => _cfg!.cards.every((c) => !_canTake(c));
+
+  /// The one place that asks the rule: a replay closes the shop.
+  bool _canTake(AcademyCardDef c) =>
+      canTakeCard(c, _store.taken, _journal.score, shopClosed: _replay);
 
   void _take(AcademyCardDef card) {
-    if (!canTakeCard(card, _store.taken, _journal.score)) return;
+    if (!_canTake(card)) return;
     _journal.spend(card.price);
     _store.add(card.id);
     _checkEnd();
@@ -321,7 +360,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   /// The treasures plate; the stars left are kept for the next journey.
   void _openPlate() {
     setState(() => _plateOn = true);
-    StarBank.instance.keep(_journal.score).ignore();
+    // The stars of a replay are not carried anywhere.
+    if (!_replay) StarBank.instance.keep(_journal.score).ignore();
   }
 
   /// Stars spent on the cards of this journey.
@@ -413,8 +453,14 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
   }
 
   /// The cards the player took, in the order of the fan.
-  List<AcademyCardDef> get _takenCards =>
-      [for (final c in _cfg!.cards) if (_store.has(c.id)) c];
+  List<AcademyCardDef> get _takenCards => [
+        for (final c in _cfg!.cards)
+          if (_treasuresShown ? _vault.contains(c.id) : _store.has(c.id)) c
+      ];
+
+  /// The plate shows the vault (not this run's cards) in a replay and in
+  /// "My treasures".
+  bool get _treasuresShown => _replay || widget.treasuresOnly;
 
   List<CardPrintPage> get _cardPages => [
         for (final c in _takenCards)
@@ -642,6 +688,13 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
     );
   }
 
+  /// "My treasures": back to the title (the vault is not touched).
+  void _toTitle() {
+    if (_leaving) return;
+    _leaving = true;
+    Navigator.pushNamedAndRemoveUntil(context, Routes.title, (_) => false);
+  }
+
   Future<void> _playAgain() async {
     if (_leaving) return;
     _leaving = true;
@@ -673,7 +726,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
         final topInset =
             MediaQuery.of(context).padding.top + TopBar.barHeight + 4;
         return IdleHintLayer(
-          targetRect: inBook ? ShelfGame.startBookRect(size, cfg, _pos.value) : null,
+          targetRect:
+              inBook ? ShelfGame.startBookRect(size, cfg, _pos.value) : null,
           onSpeak: () {},
           helperBubbleOpen: _bubbles.isNotEmpty,
           active: inBook,
@@ -683,17 +737,20 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ValueListenableBuilder<double>(
-                  valueListenable: _pos,
-                  builder: (_, pos, __) => CoverFrames(
-                    key: const ValueKey('academy_alive_clip'),
-                    frames: _frames,
-                    fps: cfg.clipFps,
-                    onComplete: _clipDone,
-                    alignment: Alignment(2 * pos - 1, 0),
+                if (_phase == _Phase.treasures)
+                  const CoverImage(path: '$_kAliveDir/academy_alive_01.webp')
+                else
+                  ValueListenableBuilder<double>(
+                    valueListenable: _pos,
+                    builder: (_, pos, __) => CoverFrames(
+                      key: const ValueKey('academy_alive_clip'),
+                      frames: _frames,
+                      fps: cfg.clipFps,
+                      onComplete: _clipDone,
+                      alignment: Alignment(2 * pos - 1, 0),
+                    ),
                   ),
-                ),
-                if (_phase != _Phase.clip)
+                if (_phase != _Phase.clip && _phase != _Phase.treasures)
                   Positioned.fill(
                     child: ShelfGame(
                       config: cfg,
@@ -719,11 +776,12 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                         onSheetSave: cfg.deskButtons ? _saveRecipe : null,
                         deal: _deal,
                         header: _deal ? _doneRow(cfg) : null,
+                        shopClosed: _replay,
+                        owned: _vault,
                         sheet: _sheetOn && _hasCard
                             ? RecipeMiniCard(
                                 key: AcademyReturnScreen.recipeMiniKey,
-                                image: _cardData!
-                                    .text(_kRecipeId, 'image'),
+                                image: _cardData!.text(_kRecipeId, 'image'),
                                 label: cfg.text('my_recipe'),
                                 onOpen: () =>
                                     setState(() => _recipeOpen = true),
@@ -732,7 +790,8 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                       ),
                     ),
                   ),
-                if (_phase != _Phase.clip) _panArrows(size),
+                if (_phase != _Phase.clip && _phase != _Phase.treasures)
+                  _panArrows(size),
                 if (inBook) _findPlaceCaption(size, topInset, cfg),
                 if (_bubbles.isNotEmpty)
                   ValueListenableBuilder<double>(
@@ -771,7 +830,9 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
                 if (_recipeOpen && _hasCard) _recipeCard(size, topInset, cfg),
                 if (_plateOn) _plate(size, topInset, cfg),
                 if (_messageKey != null) _printNote(size, topInset, cfg),
-                const TopBar(bookButton: BookButton()),
+                TopBar(
+                    bookButton:
+                        _phase == _Phase.treasures ? null : const BookButton()),
               ],
             ),
           ),
@@ -828,11 +889,15 @@ class _AcademyReturnScreenState extends State<AcademyReturnScreen>
           // The bank keeps at least 0; the plate says the same (the score
           // itself may have gone below 0 with many mistakes).
           left: _journal.score < 0 ? 0 : _journal.score,
+          showStars: !_treasuresShown,
+          onBackToTitle: widget.treasuresOnly ? _toTitle : null,
           onSaveAll: _saveAll,
           onPrintAll: _printAll,
           onPlayAgain: _playAgain,
           onFinish: _finish,
-          onClose: () => setState(() => _plateOn = false),
+          onClose: widget.treasuresOnly
+              ? _toTitle
+              : () => setState(() => _plateOn = false),
         ),
       ),
     );

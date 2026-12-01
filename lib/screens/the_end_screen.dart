@@ -7,12 +7,14 @@ import 'package:flutter/widgets.dart' as w show Text;
 import '../data/demo_done.dart';
 import '../data/progress_reset.dart';
 import '../data/the_end_config.dart';
+import '../game/academy_cards.dart';
 import '../game/audio_service.dart';
 import '../game/audio_state.dart';
 import '../game/frame_cache.dart';
 import '../game/language_state.dart';
 import '../services/translation_service.dart';
 import '../game/pause_controller.dart';
+import '../game/treasure_vault.dart';
 import '../main.dart' show Routes;
 import '../theme.dart';
 import '../widgets/bevel_button.dart';
@@ -114,6 +116,8 @@ class _TheEndScreenState extends State<TheEndScreen>
     super.initState();
     // The demo is one run: from here on the title has no Play.
     DemoDone.mark();
+    // The cards of the first run are kept apart (written once, never again).
+    TreasureVault.fillOnce(AcademyCardsStore.instance.taken).ignore();
     _fade.addStatusListener((s) {
       if (s != AnimationStatus.completed || !mounted) return;
       setState(() => _videoGone = true);

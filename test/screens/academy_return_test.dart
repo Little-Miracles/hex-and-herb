@@ -11,6 +11,7 @@ import 'package:hex_and_herb/data/recipe_data.dart';
 import 'package:hex_and_herb/game/academy_cards.dart';
 import 'package:hex_and_herb/game/audio_state.dart';
 import 'package:hex_and_herb/game/journal_state.dart';
+import 'package:hex_and_herb/game/star_bank.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/game/voice_service.dart';
 import 'package:hex_and_herb/screens/academy_return_screen.dart';
@@ -50,8 +51,8 @@ Future<void> _advance(WidgetTester tester, int ms) async {
 /// decoded) until [done], pumping between the waits.
 Future<void> _until(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 80 && !done(); i++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 50));
   }
   expect(done(), isTrue);
@@ -61,7 +62,10 @@ Future<_Rig> _pump(WidgetTester tester,
     {Size size = _laptop,
     int stars = 0,
     bool deskButtons = false,
-    bool playAgain = false}) async {
+    bool playAgain = false,
+    bool treasuresOnly = false,
+    bool? replay,
+    Set<String>? vault}) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   SharedPreferences.setMockInitialValues({});
   await tester.binding.setSurfaceSize(size);
@@ -90,6 +94,9 @@ Future<_Rig> _pump(WidgetTester tester,
                 preload: false,
                 config: cfg,
                 cards: rig.cards,
+                treasuresOnly: treasuresOnly,
+                replay: replay,
+                vault: vault,
                 printer: (html) async {
                   rig.printed.add(html);
                   return rig.printOk;
@@ -498,7 +505,8 @@ void main() {
     });
   });
 
-  testWidgets('the recipe has Print and Save always; My cards only after a card',
+  testWidgets(
+      'the recipe has Print and Save always; My cards only after a card',
       (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester, stars: 290, deskButtons: true);
@@ -541,7 +549,8 @@ void main() {
     });
   });
 
-  testWidgets('by default no Print/Save on the desk: the treasures plate does it',
+  testWidgets(
+      'by default no Print/Save on the desk: the treasures plate does it',
       (tester) async {
     await quietFonts(() async {
       await _pump(tester, stars: 290);
@@ -565,14 +574,18 @@ void main() {
       await _toCards(tester);
       rig.saveOk = false;
       await tester.tap(find.byKey(CardTable.sheetSaveKey));
-      await _until(tester,
-          () => find.byKey(AcademyReturnScreen.printMessageKey).evaluate().isNotEmpty);
-      expect(
-          find.text(rig.cfg.text('save_unavailable')), findsOneWidget);
+      await _until(
+          tester,
+          () => find
+              .byKey(AcademyReturnScreen.printMessageKey)
+              .evaluate()
+              .isNotEmpty);
+      expect(find.text(rig.cfg.text('save_unavailable')), findsOneWidget);
     });
   });
 
-  testWidgets("I'm done shows after the deal; the farewell, then 2 s, then the plate",
+  testWidgets(
+      "I'm done shows after the deal; the farewell, then 2 s, then the plate",
       (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester, stars: 290);
@@ -609,7 +622,8 @@ void main() {
     });
   });
 
-  testWidgets('nothing affordable: the plate comes by itself after the farewell',
+  testWidgets(
+      'nothing affordable: the plate comes by itself after the farewell',
       (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester, stars: 0); // 10 from the leaf
@@ -652,8 +666,8 @@ void main() {
     await _advance(tester, 300);
     // The farewell may be long on a narrow screen: wait for the plate.
     var ms = 0;
-    while (find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty &&
-        ms < 40000) {
+    while (
+        find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty && ms < 40000) {
       await _advance(tester, 100);
       ms += 100;
     }
@@ -670,8 +684,8 @@ void main() {
           findsOneWidget);
       expect(find.byKey(TreasuresPlate.recipeThumbKey), findsOneWidget);
       expect(find.byKey(TreasuresPlate.cardThumbKey('dragon')), findsOneWidget);
-      expect(
-          find.byKey(TreasuresPlate.cardThumbKey('crossroads')), findsOneWidget);
+      expect(find.byKey(TreasuresPlate.cardThumbKey('crossroads')),
+          findsOneWidget);
       expect(find.byKey(TreasuresPlate.cardThumbKey('mage')), findsNothing);
       // The demo is one run (1 Dec): no "Play again", only "Finish".
       expect(find.text('The night is over. Shall we close the book?'),
@@ -728,15 +742,18 @@ void main() {
     });
   });
 
-  testWidgets('Play again on the plate (when switched on) resets and goes '
+  testWidgets(
+      'Play again on the plate (when switched on) resets and goes '
       'to the title', (tester) async {
     await quietFonts(() async {
       await toPlate(tester, playAgain: true);
       expect(find.text('Will you walk the road again for more cards?'),
           findsOneWidget);
       await tester.tap(find.byKey(AcademyReturnScreen.playAgainKey));
-      await _until(tester,
-          () => find.byKey(const ValueKey('title_probe')).evaluate().isNotEmpty);
+      await _until(
+          tester,
+          () =>
+              find.byKey(const ValueKey('title_probe')).evaluate().isNotEmpty);
       expect(find.byKey(const ValueKey('title_probe')), findsOneWidget);
       // The stars were forgotten (the progress was reset).
       expect(JournalState.instance.score, 0);
@@ -786,8 +803,8 @@ void main() {
                 .overlaps(tester.getRect(find.byKey(CardTable.stackPrintKey))),
             isFalse);
         expect(
-            _onScreen(
-                tester.getRect(find.byKey(AcademyReturnScreen.imDoneKey)), size),
+            _onScreen(tester.getRect(find.byKey(AcademyReturnScreen.imDoneKey)),
+                size),
             isTrue);
         // Nothing is affordable now: the plate comes by itself.
         var ms = 0;
@@ -852,7 +869,8 @@ void main() {
 
         await _dropOn(tester, _leaf);
         await _advance(tester, 7000);
-        final sheet = tester.getRect(find.byKey(AcademyReturnScreen.recipeMiniKey));
+        final sheet =
+            tester.getRect(find.byKey(AcademyReturnScreen.recipeMiniKey));
         expect(_onScreen(sheet, size), isTrue, reason: 'sheet $sheet');
         await _advance(tester, 20000);
         await _advance(tester, 2500);
@@ -884,6 +902,255 @@ void main() {
       expect(after.dx, lessThan(before.dx - 50));
       expect(after.dy, closeTo(before.dy, 0.5));
       expect(find.byKey(AcademyReturnScreen.arrowLeftKey), findsOneWidget);
+    });
+  });
+
+  // ── The end of the demo (1 Dec) ──────────────────────────────────────────
+
+  group('My treasures', () {
+    testWidgets('shows exactly the vault cards and the recipe', (tester) async {
+      await quietFonts(() async {
+        final rig =
+            await _pump(tester, treasuresOnly: true, vault: {'dragon', 'yaga'});
+        await _advance(tester, 1000);
+        expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+        expect(find.byKey(TreasuresPlate.recipeThumbKey), findsOneWidget);
+        for (final id in _ids) {
+          expect(find.byKey(TreasuresPlate.cardThumbKey(id)),
+              {'dragon', 'yaga'}.contains(id) ? findsOneWidget : findsNothing,
+              reason: id);
+        }
+        // One button instead of the question and "Finish"; nothing to buy.
+        expect(find.byKey(TreasuresPlate.backKey), findsOneWidget);
+        expect(find.byKey(TreasuresPlate.finishKey), findsNothing);
+        expect(find.byKey(TreasuresPlate.playAgainKey), findsNothing);
+        expect(find.text(rig.cfg.text('end_question')), findsNothing);
+        expect(find.byKey(TreasuresPlate.starsLeftKey), findsNothing);
+        expect(find.byKey(CardTable.takeKey), findsNothing);
+        expect(find.byKey(ShelfGame.bookKey), findsNothing);
+      });
+    });
+
+    testWidgets('an empty vault shows the recipe only', (tester) async {
+      await quietFonts(() async {
+        await _pump(tester, treasuresOnly: true, vault: <String>{});
+        await _advance(tester, 1000);
+        expect(find.byKey(TreasuresPlate.recipeThumbKey), findsOneWidget);
+        for (final id in _ids) {
+          expect(find.byKey(TreasuresPlate.cardThumbKey(id)), findsNothing);
+        }
+      });
+    });
+
+    testWidgets('Back to title goes to the title', (tester) async {
+      await quietFonts(() async {
+        await _pump(tester, treasuresOnly: true, vault: {'mage'});
+        await _advance(tester, 1000);
+        await tester.tap(find.byKey(TreasuresPlate.backKey));
+        await _advance(tester, 500);
+        expect(find.byKey(const ValueKey('title_probe')), findsOneWidget);
+      });
+    });
+
+    testWidgets('the cross goes to the title too', (tester) async {
+      await quietFonts(() async {
+        await _pump(tester, treasuresOnly: true, vault: {'mage'});
+        await _advance(tester, 1000);
+        await tester.tap(find.byKey(TreasuresPlate.closeKey));
+        await _advance(tester, 500);
+        expect(find.byKey(const ValueKey('title_probe')), findsOneWidget);
+      });
+    });
+
+    testWidgets('Save all saves the recipe and the vault cards',
+        (tester) async {
+      await quietFonts(() async {
+        final rig =
+            await _pump(tester, treasuresOnly: true, vault: {'dragon', 'yaga'});
+        await _advance(tester, 1000);
+        await tester.tap(find.byKey(TreasuresPlate.saveAllKey));
+        await _until(tester, () => rig.saved.length >= 3);
+        expect(rig.saved.toSet(), {
+          'vodyanoy_morning_elixir.png',
+          'hex_and_herb_dragon.png',
+          'hex_and_herb_yaga.png',
+        });
+      });
+    });
+
+    for (final size in const [
+      Size(360, 640),
+      Size(390, 844),
+      Size(844, 390),
+      Size(1280, 800)
+    ]) {
+      testWidgets('rubber ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+        await quietFonts(() async {
+          await _pump(tester,
+              size: size,
+              treasuresOnly: true,
+              vault: {'crossroads', 'dragon', 'mage', 'yaga'});
+          await _advance(tester, 1000);
+          final plate = tester.getRect(find.byKey(TreasuresPlate.plateKey));
+          expect(_onScreen(plate, size), isTrue, reason: 'plate $plate');
+          for (final k in [
+            TreasuresPlate.saveAllKey,
+            TreasuresPlate.printAllKey,
+            TreasuresPlate.backKey,
+            TreasuresPlate.closeKey,
+          ]) {
+            final r = tester.getRect(find.byKey(k));
+            expect(_onScreen(r, size), isTrue, reason: '$k $r');
+            expect(r.width, greaterThanOrEqualTo(43.5), reason: '$k $r');
+            expect(r.height, greaterThanOrEqualTo(43.5), reason: '$k $r');
+          }
+          expect(tester.takeException(), isNull);
+        });
+      });
+    }
+  });
+
+  group('Replay of the demo: the shop is closed', () {
+    /// Plays to the dealt fan of a replay and returns the rig.
+    Future<_Rig> toReplayFan(WidgetTester tester,
+        {Size size = _laptop, int stars = 290}) async {
+      final rig = await _pump(tester,
+          size: size, stars: stars, replay: true, vault: {'dragon', 'mage'});
+      await _toBook(tester);
+      await _dropOn(tester, _leaf);
+      final said = find.textContaining('The Academy has already paid you');
+      var ms = 0, seen = false;
+      while (find.byKey(CardTable.tagKey('dragon')).evaluate().isEmpty &&
+          ms < 60000) {
+        await _advance(tester, 100);
+        ms += 100;
+        if (said.evaluate().isNotEmpty) seen = true;
+        // The count line of the open shop must never be said.
+        expect(find.textContaining('You earned'), findsNothing);
+      }
+      expect(seen, isTrue, reason: 'the shop_closed line was said');
+      await _advance(tester, 1500); // the last card lands
+      expect(find.byKey(CardTable.tagKey('dragon')), findsOneWidget);
+      return rig;
+    }
+
+    testWidgets('the fan shows every card; the vault ones are owned, no price',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await toReplayFan(tester);
+        for (final id in _ids) {
+          expect(find.byKey(CardTable.cardKey(id)), findsOneWidget, reason: id);
+        }
+        for (final id in ['dragon', 'mage']) {
+          expect(find.byKey(CardTable.tagKey(id)), findsOneWidget);
+          expect(
+              find.descendant(
+                  of: find.byKey(CardTable.tagKey(id)),
+                  matching: find.text(rig.cfg.text('owned'))),
+              findsOneWidget);
+        }
+        for (final id in ['crossroads', 'vodyanoy', 'leshy', 'yaga']) {
+          expect(find.byKey(CardTable.tagKey(id)), findsNothing, reason: id);
+        }
+        expect(find.textContaining('★'), findsNothing);
+        expect(rig.cards.taken, isEmpty);
+      });
+    });
+
+    testWidgets('no card can be taken: there is no take button',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await toReplayFan(tester);
+        for (final id in ['dragon', 'crossroads']) {
+          await tester.tap(find.byKey(CardTable.cardKey(id)));
+          await _advance(tester, 600);
+          expect(find.byKey(CardTable.takeKey), findsNothing, reason: id);
+          await tester.tapAt(const Offset(20, 780)); // the dim puts it back
+          await _advance(tester, 600);
+        }
+        expect(rig.cards.taken, isEmpty);
+        for (final c in rig.cfg.cards) {
+          expect(
+              canTakeCard(c, rig.cards.taken, JournalState.instance.score,
+                  shopClosed: true),
+              isFalse);
+        }
+      });
+    });
+
+    testWidgets(
+        'the visit ends at once: farewell, then the plate with the '
+        'vault cards, the question and Finish; no stars are carried',
+        (tester) async {
+      await quietFonts(() async {
+        final rig = await toReplayFan(tester);
+        final farewell = find.text(rig.cfg.text('farewell'));
+        var ms = 0, seen = false;
+        while (find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty &&
+            ms < 60000) {
+          await _advance(tester, 100);
+          ms += 100;
+          if (farewell.evaluate().isNotEmpty) seen = true;
+        }
+        await _advance(tester, 800);
+        expect(seen, isTrue);
+        expect(find.byKey(TreasuresPlate.recipeThumbKey), findsOneWidget);
+        for (final id in _ids) {
+          expect(find.byKey(TreasuresPlate.cardThumbKey(id)),
+              {'dragon', 'mage'}.contains(id) ? findsOneWidget : findsNothing,
+              reason: id);
+        }
+        expect(find.text(rig.cfg.text('end_question')), findsOneWidget);
+        expect(find.byKey(TreasuresPlate.finishKey), findsOneWidget);
+        expect(find.byKey(TreasuresPlate.backKey), findsNothing);
+        expect(find.byKey(TreasuresPlate.starsLeftKey), findsNothing);
+        final prefs = await tester.runAsync(SharedPreferences.getInstance);
+        expect(prefs!.getInt(StarBank.prefsKey), isNull);
+        await tester.tap(find.byKey(TreasuresPlate.finishKey));
+        await _advance(tester, 500);
+        expect(rig.routes, contains('/the-end'));
+      });
+    });
+
+    testWidgets('the same journey with the shop open still keeps the stars',
+        (tester) async {
+      await quietFonts(() async {
+        await toPlate(tester);
+        final prefs = await tester.runAsync(SharedPreferences.getInstance);
+        expect(prefs!.getInt(StarBank.prefsKey), isNotNull);
+      });
+    });
+
+    testWidgets('property: any vault and stars, a replay takes no card',
+        (tester) async {
+      await quietFonts(() async {
+        final random = Random(1201);
+        for (var run = 0; run < 3; run++) {
+          final vault = {
+            for (final id in _ids)
+              if (random.nextBool()) id
+          };
+          final rig = await _pump(tester,
+              stars: random.nextInt(600), replay: true, vault: vault);
+          await _toBook(tester);
+          await _dropOn(tester, _leaf);
+          var ms = 0;
+          while (find.byKey(TreasuresPlate.plateKey).evaluate().isEmpty &&
+              ms < 90000) {
+            await _advance(tester, 100);
+            ms += 100;
+            expect(find.byKey(CardTable.takeKey), findsNothing);
+          }
+          expect(find.byKey(TreasuresPlate.plateKey), findsOneWidget);
+          expect(rig.cards.taken, isEmpty);
+          for (final id in _ids) {
+            expect(find.byKey(TreasuresPlate.cardThumbKey(id)),
+                vault.contains(id) ? findsOneWidget : findsNothing);
+          }
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
     });
   });
 }

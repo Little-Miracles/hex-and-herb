@@ -5,7 +5,8 @@ import 'package:flutter/widgets.dart' as w;
 import '../data/academy_return_config.dart';
 import '../data/demo_done.dart';
 import '../data/dialogue_service.dart';
-import '../data/progress_reset.dart' show DebugKeepProgress;
+import '../data/progress_reset.dart' show DebugKeepProgress, resetAll;
+import '../data/replay_mode.dart';
 import '../data/yaga_kitchen_config.dart';
 import '../game/academy_cards.dart';
 import '../game/artifacts_state.dart';
@@ -19,6 +20,7 @@ import '../game/recipe_store.dart';
 import '../game/finale/finale_debug.dart';
 import '../game/journal_state.dart';
 import '../game/rope_hint.dart';
+import '../game/star_bank.dart';
 import '../game/storeroom_state.dart';
 import '../game/yaga_trip.dart';
 import '../main.dart';
@@ -27,6 +29,7 @@ import '../widgets/bevel_button.dart';
 import '../widgets/dialogue_label.dart';
 import '../widgets/globe_button.dart';
 import '../widgets/placeholder_asset.dart';
+import 'academy_return_screen.dart';
 import 'crossroads_screen.dart';
 import 'wizard_lab_screen.dart' show LabArgs;
 import 'wizard_road_screen.dart' show WizardRoadArgs;
@@ -42,6 +45,10 @@ class TitleScreen extends StatefulWidget {
 
   /// The golden line shown instead of Play once the demo is complete.
   static const Key demoDoneKey = ValueKey('title_demo_done');
+
+  /// After the demo: "My treasures" (main) and "Replay the demo" (quiet).
+  static const Key myTreasuresKey = ValueKey('title_my_treasures');
+  static const Key replayKey = ValueKey('title_replay_demo');
 
   /// Debug row: the crossroads, the hut, the laboratory and the brew show
   /// (23 Nov; the brew since 25 Nov). Tests of the other jumps turn the rest on.
@@ -140,6 +147,32 @@ class _TitleScreenState extends State<TitleScreen>
   }
 
   bool _leaving = false;
+
+  /// "My treasures": the recipe and the cards of the first run, over the
+  /// library picture. Nothing new can be taken there.
+  void _onMyTreasures() {
+    if (_playing) return;
+    AudioService.instance.allowPlayback();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const AcademyReturnScreen(treasuresOnly: true),
+    ));
+  }
+
+  /// "Replay the demo": the progress is reset like the old Play again did,
+  /// the replay flag is set (the Academy shop is closed) and the carried
+  /// stars go to 0, so the replay does not start richer. The vault of the
+  /// first run is not touched.
+  Future<void> _onReplay() async {
+    if (_playing || _replaying) return;
+    _replaying = true;
+    await resetAll();
+    await StarBank.instance.keep(0);
+    await ReplayMode.set(true);
+    _replaying = false;
+    if (mounted) _onPlay();
+  }
+
+  bool _replaying = false;
 
   Future<void> _toAcademy() async {
     if (!mounted || !_playing || _leaving) return;
@@ -399,6 +432,61 @@ class _TitleScreenState extends State<TitleScreen>
         () => _openCrossroads(openFinaleBook: true),
       );
 
+  Widget _afterDemo(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final gap = size.height * 0.012;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, gap, 16, size.height * 0.03),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DialogueLabel(
+            textKey: 'title.demo_complete',
+            builder: (_, t) => w.Text(
+              t,
+              key: TitleScreen.demoDoneKey,
+              textAlign: TextAlign.center,
+              style: HexColors.inkText(
+                  fontSize: (size.width * 0.04).clamp(13.0, 18.0),
+                  fontWeight: FontWeight.w700,
+                  color: HexColors.goldenGlow,
+                  height: 1.2),
+            ),
+          ),
+          SizedBox(height: gap),
+          DialogueLabel(
+            textKey: 'title.my_treasures',
+            builder: (_, t) => _fadeWhilePlaying(BevelButton(
+              key: TitleScreen.myTreasuresKey,
+              label: t,
+              compact: size.height < 500,
+              onPressed: _onMyTreasures,
+            )),
+          ),
+          SizedBox(height: gap),
+          DialogueLabel(
+            textKey: 'title.replay_demo',
+            builder: (_, t) => _fadeWhilePlaying(TextButton(
+              key: TitleScreen.replayKey,
+              onPressed: _onReplay,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                foregroundColor: HexColors.silverMid,
+              ),
+              child: w.Text(t,
+                  textAlign: TextAlign.center,
+                  style: HexColors.inkText(
+                      fontSize: (size.width * 0.04).clamp(14.0, 18.0),
+                      fontWeight: FontWeight.w600,
+                      color: HexColors.silverMid,
+                      height: 1.2)),
+            )),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
@@ -423,26 +511,9 @@ class _TitleScreenState extends State<TitleScreen>
                   ),
                 ),
 
-                // The demo is complete: a golden line instead of the buttons.
-                if (_demoDone)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                    child: Center(
-                      child: DialogueLabel(
-                        textKey: 'title.demo_complete',
-                        builder: (_, t) => w.Text(
-                          t,
-                          key: TitleScreen.demoDoneKey,
-                          textAlign: TextAlign.center,
-                          style: HexColors.inkText(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: HexColors.goldenGlow,
-                              height: 1.2),
-                        ),
-                      ),
-                    ),
-                  ),
+                // The demo is complete (1 Dec): the golden line, "My treasures"
+                // and, quieter, "Replay the demo". Sizes follow the screen.
+                if (_demoDone) _afterDemo(context),
 
                 // Continue — above Play, only when a place is saved.
                 if (!_demoDone && PlaceStore.instance.place != null)

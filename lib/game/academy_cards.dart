@@ -24,9 +24,11 @@ class AcademyCardDef {
 }
 
 /// True when [card] can be taken with [stars] stars: not taken yet and
-/// paid in full. The stars never go below 0.
-bool canTakeCard(AcademyCardDef card, Set<String> taken, int stars) =>
-    !taken.contains(card.id) && stars >= card.price;
+/// paid in full. The stars never go below 0. In a replay of the demo the
+/// shop is closed ([shopClosed]): no card can be taken, whatever the stars.
+bool canTakeCard(AcademyCardDef card, Set<String> taken, int stars,
+        {bool shopClosed = false}) =>
+    !shopClosed && !taken.contains(card.id) && stars >= card.price;
 
 // ── The taken cards ──────────────────────────────────────────────────────────
 

@@ -23,6 +23,8 @@ class TreasuresPlate extends StatelessWidget {
     required this.cards,
     this.spent = 0,
     this.left = 0,
+    this.showStars = true,
+    this.onBackToTitle,
     required this.onSaveAll,
     required this.onPrintAll,
     required this.onPlayAgain,
@@ -41,6 +43,14 @@ class TreasuresPlate extends StatelessWidget {
   /// Stars spent on the cards, and the stars left (kept for next time).
   final int spent, left;
 
+  /// False in a replay: its stars are not carried anywhere, so the plate
+  /// does not talk about them.
+  final bool showStars;
+
+  /// "My treasures" (1 Dec): when set, the plate shows only this button
+  /// ("Back to title") instead of the question and "Finish".
+  final VoidCallback? onBackToTitle;
+
   static const Key starsLeftKey = ValueKey('treasures_stars_left');
 
   final VoidCallback onSaveAll;
@@ -55,6 +65,7 @@ class TreasuresPlate extends StatelessWidget {
   static const Key printAllKey = ValueKey('academy_treasures_print_all');
   static const Key playAgainKey = ValueKey('academy_treasures_play_again');
   static const Key finishKey = ValueKey('academy_treasures_finish');
+  static const Key backKey = ValueKey('academy_treasures_back');
   static const Key closeKey = ValueKey('academy_treasures_close');
   static const Key recipeThumbKey = ValueKey('academy_treasures_recipe');
   static Key cardThumbKey(String id) => ValueKey('academy_treasures_card_$id');
@@ -93,7 +104,7 @@ class TreasuresPlate extends StatelessWidget {
       _body(),
       // In the two-column layout the stars line goes to the shorter right
       // column, so the whole plate is not scaled down below 44 px buttons.
-      if (!wide) ...[const SizedBox(height: 8), _starsLine()],
+      if (!wide && showStars) ...[const SizedBox(height: 8), _starsLine()],
       const SizedBox(height: 14),
       _thumbs(),
     ];
@@ -113,28 +124,39 @@ class TreasuresPlate extends StatelessWidget {
             onPressed: onPrintAll),
       ),
       const SizedBox(height: 18),
-      Text(config.text(config.playAgain ? 'again_question' : 'end_question'),
-          textAlign: TextAlign.center,
-          style: HexColors.inkText(
-              fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
-      const SizedBox(height: 10),
-      if (config.playAgain)
-        _pair(
-          GoldButton(
-              key: playAgainKey,
-              label: config.text('play_again'),
-              fontSize: 18,
-              onPressed: onPlayAgain),
-          _finish(),
-        )
-      else
-        // The demo is one run (1 Dec): only "Finish", in the middle.
-        Row(children: [
-          const Spacer(),
-          Expanded(flex: 2, child: SizedBox(height: 54, child: _finish())),
-          const Spacer(),
-        ]),
-      if (wide) ...[const SizedBox(height: 12), _starsLine()],
+      if (onBackToTitle != null)
+        _centred(GoldButton(
+            key: backKey,
+            label: config.text('back_to_title'),
+            fontSize: 18,
+            onPressed: onBackToTitle!))
+      else ...[
+        Text(config.text(config.playAgain ? 'again_question' : 'end_question'),
+            textAlign: TextAlign.center,
+            style: HexColors.inkText(
+                fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
+        const SizedBox(height: 10),
+        if (config.playAgain)
+          _pair(
+            GoldButton(
+                key: playAgainKey,
+                label: config.text('play_again'),
+                fontSize: 18,
+                onPressed: onPlayAgain),
+            _finish(),
+          )
+        else
+          // The demo is one run (1 Dec): only "Finish", in the middle.
+          Row(children: [
+            const Spacer(),
+            Expanded(flex: 2, child: SizedBox(height: 54, child: _finish())),
+            const Spacer(),
+          ]),
+      ],
+      if (wide && showStars) ...[
+        const SizedBox(height: 12),
+        _starsLine()
+      ],
     ];
     return Stack(children: [
       const Positioned.fill(child: GoldFrame(radius: 22, line: 4.5)),
@@ -234,6 +256,12 @@ class TreasuresPlate extends StatelessWidget {
       ],
     );
   }
+
+  Widget _centred(Widget button) => Row(children: [
+        const Spacer(),
+        Expanded(flex: 2, child: SizedBox(height: 54, child: button)),
+        const Spacer(),
+      ]);
 
   Widget _finish() => GoldButton(
       key: finishKey,

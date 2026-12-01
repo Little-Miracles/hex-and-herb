@@ -108,6 +108,8 @@ class CardTable extends StatefulWidget {
     this.deal = true,
     this.sheet,
     this.header,
+    this.shopClosed = false,
+    this.owned = const {},
   });
 
   final AcademyReturnConfig config;
@@ -138,6 +140,11 @@ class CardTable extends StatefulWidget {
   /// A row under the top bar ("Play again"); it stays under the dim layer.
   final Widget? header;
 
+  /// A replay of the demo (1 Dec): every card stays in the fan, the [owned]
+  /// ones are marked, the others are dimmed, and nothing can be taken.
+  final bool shopClosed;
+  final Set<String> owned;
+
   static Key cardKey(String id) => ValueKey('academy_card_$id');
   static Key tagKey(String id) => ValueKey('academy_card_tag_$id');
   static Key stackedKey(String id) => ValueKey('academy_stacked_$id');
@@ -165,7 +172,7 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
   late final List<AcademyCardDef> _cards = widget.config.cards;
   late List<String> _fan = [
     for (final c in _cards)
-      if (!widget.taken.contains(c.id)) c.id
+      if (widget.shopClosed || !widget.taken.contains(c.id)) c.id
   ];
   late List<String> _oldFan = List.of(_fan);
   late final List<String> _stackOrder = [
@@ -198,6 +205,9 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
   AcademyCardDef _def(String id) => _cards.firstWhere((c) => c.id == id);
 
   bool get _introDone => _intro.isCompleted;
+
+  /// A replay dims the cards that are not owned.
+  bool _dimmed(String id) => widget.shopClosed && !widget.owned.contains(id);
 
   @override
   void initState() {
@@ -373,7 +383,7 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
             layers.add(
                 Positioned(top: top, left: 0, right: 0, child: widget.header!));
           }
-          layers.addAll(_stackLayers(layout));
+          if (!widget.shopClosed) layers.addAll(_stackLayers(layout));
 
           // The fan, then the price tags, then the cards in flight.
           Widget? pickedCard;
@@ -409,7 +419,7 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
               width: cardW,
               height: cardH,
               child: Opacity(
-                opacity: raw == 0 ? 0 : 1,
+                opacity: raw == 0 ? 0 : (_dimmed(id) ? 0.4 : 1),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _tapCard(card),
@@ -428,7 +438,14 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
                 // The tag hangs under the card's bottom edge.
                 final bottom = centre.translate(
                     -math.sin(angle) * h / 2, math.cos(angle) * h / 2);
-                tags.add(_tag(card, bottom, w, stars >= card.price));
+                if (widget.shopClosed) {
+                  if (widget.owned.contains(id)) {
+                    tags.add(_tag(card, bottom, w, true,
+                        text: widget.config.text('owned')));
+                  }
+                } else {
+                  tags.add(_tag(card, bottom, w, stars >= card.price));
+                }
               }
             }
           }
@@ -468,7 +485,8 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
 
   /// The small tag with the price under a card; dimmed when the stars do not
   /// reach it.
-  Widget _tag(AcademyCardDef card, Offset bottom, double cardW, bool can) {
+  Widget _tag(AcademyCardDef card, Offset bottom, double cardW, bool can,
+      {String? text}) {
     final tagW = cardW * 0.52;
     final tagH = cardW * 0.2;
     return Positioned(
@@ -498,7 +516,7 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    widget.config.text('price_tag', n: card.price),
+                    text ?? widget.config.text('price_tag', n: card.price),
                     maxLines: 1,
                     style: TextStyle(
                         color: HexColors.goldenGlow,
@@ -679,7 +697,8 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
 
   Widget _pickedActions(Size size, AcademyCardDef card) {
     final big = _bigRect(size);
-    final can = canTakeCard(card, widget.taken, widget.stars);
+    final can = canTakeCard(card, widget.taken, widget.stars,
+        shopClosed: widget.shopClosed);
     final fontSize = math.min(size.width * 0.05, size.height * 0.032) * 1.0;
     final font = math.max(fontSize, 14.0);
     return _underCard(
@@ -696,29 +715,43 @@ class _CardTableState extends State<CardTable> with TickerProviderStateMixin {
                 child: _line(size, widget.config.text('crossroads_line'),
                     key: CardTable.crossroadsLineKey),
               ),
-            Material(
-              color: Colors.transparent,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                child: ElevatedButton(
-                  key: CardTable.takeKey,
-                  onPressed: (can && _pick.isCompleted)
-                      ? () => widget.onTake(card)
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: HexColors.goldenGlow,
-                    foregroundColor: HexColors.ink,
-                    disabledBackgroundColor: HexColors.silverDark,
-                    disabledForegroundColor: HexColors.silverBright,
-                    padding: EdgeInsets.symmetric(
-                        horizontal: font * 1.6, vertical: font * 0.7),
+            if (widget.shopClosed)
+              if (widget.owned.contains(card.id))
+                Text(widget.config.text('owned'),
+                    style: TextStyle(
+                        color: HexColors.goldenGlow,
+                        fontSize: font,
+                        fontWeight: FontWeight.w800,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 6)
+                        ]))
+              else
+                const SizedBox.shrink()
+            else
+              Material(
+                color: Colors.transparent,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                  child: ElevatedButton(
+                    key: CardTable.takeKey,
+                    onPressed: (can && _pick.isCompleted)
+                        ? () => widget.onTake(card)
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: HexColors.goldenGlow,
+                      foregroundColor: HexColors.ink,
+                      disabledBackgroundColor: HexColors.silverDark,
+                      disabledForegroundColor: HexColors.silverBright,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: font * 1.6, vertical: font * 0.7),
+                    ),
+                    child: Text(widget.config.text('take', n: card.price),
+                        style: TextStyle(
+                            fontSize: font, fontWeight: FontWeight.w800)),
                   ),
-                  child: Text(widget.config.text('take', n: card.price),
-                      style: TextStyle(
-                          fontSize: font, fontWeight: FontWeight.w800)),
                 ),
               ),
-            ),
           ],
         ),
       ),
