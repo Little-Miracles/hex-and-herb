@@ -1,4 +1,7 @@
 {
+  "plate": {
+    "playAgain": false
+  },
   "texts": {
     "welcome": "Welcome back, apprentice. Your book belongs to the Academy library now. Three places glow on the shelves, but only one is waiting for your book — guess which!",
     "right_place": "There. It will wait for you here.",
@@ -22,6 +25,7 @@
     "save_all": "Save all",
     "print_all": "Print all",
     "again_question": "Will you walk the road again for more cards?",
+    "end_question": "The night is over. Shall we close the book?",
     "finish": "Finish",
     "my_cards": "My cards",
     "my_recipe": "My recipe",

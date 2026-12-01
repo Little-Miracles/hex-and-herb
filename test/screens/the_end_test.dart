@@ -4,7 +4,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hex_and_herb/data/demo_done.dart';
 import 'package:hex_and_herb/data/the_end_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/screens/the_end_screen.dart';
 
@@ -23,11 +25,12 @@ Future<void> _advance(WidgetTester tester, int ms) async {
 }
 
 Future<_Rig> _pump(WidgetTester tester,
-    {Size size = const Size(1280, 800)}) async {
+    {Size size = const Size(1280, 800), bool? playAgain}) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final cfg = (await tester.runAsync(() => TheEndConfig.load()))!;
+  final loaded = (await tester.runAsync(() => TheEndConfig.load()))!;
+  final cfg = playAgain == null ? loaded : loaded.withPlayAgain(playAgain);
   final rig = _Rig(cfg);
   await tester.pumpWidget(LanguageScope(
     notifier: LanguageState(),
@@ -129,14 +132,12 @@ void main() {
       expect([dot(1), dot(2)], [0, 0]);
       await at('dot 2', collapse + 4300, () => dot(1) == 1);
       await at('dot 3', collapse + 4700, () => dot(2) == 1);
-      // 7. Three seconds after the last dot the two buttons.
+      // 7. Three seconds after the last dot the button. The game is a
+      // demo (1 Dec): only "Back to title", no "Play again".
+      expect(has(TheEndScreen.backKey), isFalse);
+      await at('buttons', collapse + 7700, () => has(TheEndScreen.backKey));
       expect(has(TheEndScreen.playAgainKey), isFalse);
-      await at('buttons', collapse + 7700, () => has(TheEndScreen.playAgainKey));
-      expect(has(TheEndScreen.backKey), isTrue);
-      expect(
-          tester.getCenter(find.byKey(TheEndScreen.playAgainKey)).dx,
-          lessThan(tester.getCenter(find.byKey(TheEndScreen.backKey)).dx));
-      expect(find.text('Play again'), findsOneWidget);
+      expect(find.text('Play again'), findsNothing);
       expect(find.text('Back to title'), findsOneWidget);
     });
   });
@@ -176,10 +177,32 @@ void main() {
     });
   });
 
-  testWidgets('Play again resets and goes to the title', (tester) async {
+  testWidgets('opening the last scene marks the demo as done', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await quietFonts(() async {
+      await _pump(tester);
+      await _advance(tester, 300);
+      expect(await tester.runAsync(DemoDone.isDone), isTrue);
+    });
+  });
+
+  testWidgets('by default there is no Play again', (tester) async {
     await quietFonts(() async {
       final rig = await _pump(tester);
       await _toButtons(tester, rig);
+      expect(find.byKey(TheEndScreen.playAgainKey), findsNothing);
+    });
+  });
+
+  testWidgets('Play again (when switched on) is left of Back to title, '
+      'resets and goes to the title', (tester) async {
+    await quietFonts(() async {
+      final rig = await _pump(tester, playAgain: true);
+      await _toButtons(tester, rig);
+      expect(
+          tester.getCenter(find.byKey(TheEndScreen.playAgainKey)).dx,
+          lessThan(tester.getCenter(find.byKey(TheEndScreen.backKey)).dx));
+      expect(find.text('Play again'), findsOneWidget);
       await tester.tap(find.byKey(TheEndScreen.playAgainKey));
       await _advance(tester, 500);
       expect(rig.resets, 1);
@@ -237,7 +260,7 @@ void main() {
         }
         await tester.tapAt(const Offset(5, 5));
         await _advance(tester, 1700 + 1000 + 900 + 1300 + 3000 + 800);
-        for (final k in [TheEndScreen.playAgainKey, TheEndScreen.backKey]) {
+        for (final k in [TheEndScreen.backKey]) {
           final r = tester.getRect(find.byKey(k));
           expect(_onScreen(r, size), isTrue, reason: '$k $r');
           expect(r.height, greaterThanOrEqualTo(43.5));

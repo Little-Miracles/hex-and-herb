@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w show Text;
 
+import '../data/demo_done.dart';
 import '../data/progress_reset.dart';
 import '../data/the_end_config.dart';
 import '../game/audio_service.dart';
@@ -111,6 +112,8 @@ class _TheEndScreenState extends State<TheEndScreen>
   @override
   void initState() {
     super.initState();
+    // The demo is one run: from here on the title has no Play.
+    DemoDone.mark();
     _fade.addStatusListener((s) {
       if (s != AnimationStatus.completed || !mounted) return;
       setState(() => _videoGone = true);
@@ -485,8 +488,9 @@ class _TheEndScreenState extends State<TheEndScreen>
       child: FadeTransition(
         opacity: _buttons,
         child: Row(children: [
-          button(TheEndScreen.playAgainKey, cfg.text('play_again'),
-              () => _go(reset: true)),
+          if (cfg.playAgain)
+            button(TheEndScreen.playAgainKey, cfg.text('play_again'),
+                () => _go(reset: true)),
           button(TheEndScreen.backKey, cfg.text('back_to_title'),
               () => _go(reset: false)),
         ]),

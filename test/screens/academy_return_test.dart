@@ -58,14 +58,18 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
 }
 
 Future<_Rig> _pump(WidgetTester tester,
-    {Size size = _laptop, int stars = 0, bool deskButtons = false}) async {
+    {Size size = _laptop,
+    int stars = 0,
+    bool deskButtons = false,
+    bool playAgain = false}) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   SharedPreferences.setMockInitialValues({});
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   VoiceService.instance.backend = RecordingVoice();
   final loaded = (await tester.runAsync(() => AcademyReturnConfig.load()))!;
-  final cfg = deskButtons ? loaded.withDeskButtons(true) : loaded;
+  final desk = deskButtons ? loaded.withDeskButtons(true) : loaded;
+  final cfg = playAgain ? desk.withPlayAgain(true) : desk;
   await tester.runAsync(() async {
     await JournalState.instance.reset();
     await RecipeData.instance.load();
@@ -629,8 +633,10 @@ void main() {
   });
 
   /// Two cards taken, "I'm done" tapped, the plate on screen.
-  Future<_Rig> toPlate(WidgetTester tester, {Size size = _laptop}) async {
-    final rig = await _pump(tester, size: size, stars: 290);
+  Future<_Rig> toPlate(WidgetTester tester,
+      {Size size = _laptop, bool playAgain = false}) async {
+    final rig =
+        await _pump(tester, size: size, stars: 290, playAgain: playAgain);
     if (size.width < 600 || size.height < 600) {
       await _toBook(tester);
       await _dropOn(tester, _leaf);
@@ -667,8 +673,11 @@ void main() {
       expect(
           find.byKey(TreasuresPlate.cardThumbKey('crossroads')), findsOneWidget);
       expect(find.byKey(TreasuresPlate.cardThumbKey('mage')), findsNothing);
-      expect(find.text('Will you walk the road again for more cards?'),
+      // The demo is one run (1 Dec): no "Play again", only "Finish".
+      expect(find.text('The night is over. Shall we close the book?'),
           findsOneWidget);
+      expect(find.byKey(TreasuresPlate.playAgainKey), findsNothing);
+      expect(find.byKey(TreasuresPlate.finishKey), findsOneWidget);
     });
   });
 
@@ -719,10 +728,12 @@ void main() {
     });
   });
 
-  testWidgets('Play again on the plate resets and goes to the title',
-      (tester) async {
+  testWidgets('Play again on the plate (when switched on) resets and goes '
+      'to the title', (tester) async {
     await quietFonts(() async {
-      await toPlate(tester);
+      await toPlate(tester, playAgain: true);
+      expect(find.text('Will you walk the road again for more cards?'),
+          findsOneWidget);
       await tester.tap(find.byKey(AcademyReturnScreen.playAgainKey));
       await _until(tester,
           () => find.byKey(const ValueKey('title_probe')).evaluate().isNotEmpty);
@@ -791,7 +802,6 @@ void main() {
         for (final k in [
           TreasuresPlate.saveAllKey,
           TreasuresPlate.printAllKey,
-          TreasuresPlate.playAgainKey,
           TreasuresPlate.finishKey,
           TreasuresPlate.closeKey,
         ]) {

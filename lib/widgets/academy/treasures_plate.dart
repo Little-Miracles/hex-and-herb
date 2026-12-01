@@ -113,23 +113,27 @@ class TreasuresPlate extends StatelessWidget {
             onPressed: onPrintAll),
       ),
       const SizedBox(height: 18),
-      Text(config.text('again_question'),
+      Text(config.text(config.playAgain ? 'again_question' : 'end_question'),
           textAlign: TextAlign.center,
           style: HexColors.inkText(
               fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
       const SizedBox(height: 10),
-      _pair(
-        GoldButton(
-            key: playAgainKey,
-            label: config.text('play_again'),
-            fontSize: 18,
-            onPressed: onPlayAgain),
-        GoldButton(
-            key: finishKey,
-            label: config.text('finish'),
-            fontSize: 18,
-            onPressed: onFinish),
-      ),
+      if (config.playAgain)
+        _pair(
+          GoldButton(
+              key: playAgainKey,
+              label: config.text('play_again'),
+              fontSize: 18,
+              onPressed: onPlayAgain),
+          _finish(),
+        )
+      else
+        // The demo is one run (1 Dec): only "Finish", in the middle.
+        Row(children: [
+          const Spacer(),
+          Expanded(flex: 2, child: SizedBox(height: 54, child: _finish())),
+          const Spacer(),
+        ]),
       if (wide) ...[const SizedBox(height: 12), _starsLine()],
     ];
     return Stack(children: [
@@ -230,6 +234,12 @@ class TreasuresPlate extends StatelessWidget {
       ],
     );
   }
+
+  Widget _finish() => GoldButton(
+      key: finishKey,
+      label: config.text('finish'),
+      fontSize: 18,
+      onPressed: onFinish);
 
   /// Two buttons side by side. They are taller than 44 in design pixels
   /// because the whole plate may be scaled down a little on a small screen.

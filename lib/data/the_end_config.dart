@@ -119,6 +119,20 @@ class TheEndConfig {
   Duration writingFor(List<String> shown) => Duration(
       milliseconds: shown.isEmpty ? 1 : lineEndMs(shown, shown.length - 1));
 
+  // ── The buttons ────────────────────────────────────────────────────────
+
+  /// "Play again" on the last screen. Off since 1 Dec: the game is a demo,
+  /// one run is the whole story ("Back to title" stays; the code is kept).
+  bool get playAgain =>
+      (_map(_json, 'buttons')['playAgain'] as bool?) ?? false;
+
+  /// A copy with "Play again" switched on or off (for tests).
+  TheEndConfig withPlayAgain(bool on) {
+    final copy = jsonDecode(jsonEncode(_json)) as Map<String, dynamic>;
+    ((copy['buttons'] ??= <String, dynamic>{}) as Map)['playAgain'] = on;
+    return TheEndConfig._(copy);
+  }
+
   // ── The texts ──────────────────────────────────────────────────────────
 
   String text(String key) =>

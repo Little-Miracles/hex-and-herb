@@ -15,9 +15,9 @@
     "fontFraction": 0.055
   },
   "lines": [
-    "Apprentice, this was only the first page of the book.",
-    "Beyond the crossroads new roads are waiting — forests that whisper, seas that sing, mountains that keep their secrets.",
-    "New guests will knock at your door, new herbs will ask for your hands, new recipes are waiting to be written.",
+    "Apprentice, this demo was only the first page of the book.",
+    "The Water Spirit was the first guest. The Vampire, the Werewolf and the Mummy will knock next, each with a trouble of their own.",
+    "Baba Yaga and the Wizard will send you on errands — beyond the crossroads forests, seas and mountains are waiting.",
     "The Academy keeps your page. Come back — the story is not finished yet."
   ],
   "timings": {
@@ -33,6 +33,9 @@
     "dots": 3,
     "buttonsDelayMs": 3000,
     "buttonsFadeMs": 600
+  },
+  "buttons": {
+    "playAgain": false
   },
   "texts": {
     "to_be_continued": "To be continued",

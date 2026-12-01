@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:hex_and_herb/data/demo_done.dart';
 import 'package:hex_and_herb/data/dialogue_service.dart';
 import 'package:hex_and_herb/game/audio_state.dart';
 import 'package:hex_and_herb/game/language_state.dart';
@@ -150,6 +151,25 @@ void main() {
     await tester.pump();
     expect(routes.names.last, Routes.academy);
     await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('after the demo: a golden line, no Play and no Continue '
+      '(1 Dec)', (tester) async {
+    SharedPreferences.setMockInitialValues({DemoDone.prefsKey: true});
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await loadTexts(tester);
+    await tester.pumpWidget(_app(const TitleScreen(), _Routes()));
+    final line = find.byKey(TitleScreen.demoDoneKey);
+    for (var i = 0; i < 100 && line.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(line, findsOneWidget);
+    expect(find.text('Play'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

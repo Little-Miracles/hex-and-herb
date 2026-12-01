@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w;
 
 import '../data/academy_return_config.dart';
+import '../data/demo_done.dart';
 import '../data/dialogue_service.dart';
 import '../data/progress_reset.dart' show DebugKeepProgress;
 import '../data/yaga_kitchen_config.dart';
@@ -39,6 +40,9 @@ import 'yaga_road_screen.dart' show YagaRoadArgs;
 class TitleScreen extends StatefulWidget {
   const TitleScreen({super.key});
 
+  /// The golden line shown instead of Play once the demo is complete.
+  static const Key demoDoneKey = ValueKey('title_demo_done');
+
   /// Debug row: the crossroads, the hut, the laboratory and the brew show
   /// (23 Nov; the brew since 25 Nov). Tests of the other jumps turn the rest on.
   @visibleForTesting
@@ -67,6 +71,9 @@ class _TitleScreenState extends State<TitleScreen>
   bool _ready = false;
   bool _keepProgress = true; // debug only
   bool _continuing = false;
+
+  /// The last scene has been seen: no Play, no Continue (the demo is one run).
+  bool _demoDone = false;
 
   @override
   void initState() {
@@ -104,6 +111,7 @@ class _TitleScreenState extends State<TitleScreen>
 
   Future<void> _initialize() async {
     await DialogueService.instance.load();
+    _demoDone = await DemoDone.isDone();
     await _precacheIntroFirst();
     if (mounted) setState(() => _ready = true);
     // The living cover's frames load in the background while the player
@@ -415,8 +423,29 @@ class _TitleScreenState extends State<TitleScreen>
                   ),
                 ),
 
+                // The demo is complete: a golden line instead of the buttons.
+                if (_demoDone)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                    child: Center(
+                      child: DialogueLabel(
+                        textKey: 'title.demo_complete',
+                        builder: (_, t) => w.Text(
+                          t,
+                          key: TitleScreen.demoDoneKey,
+                          textAlign: TextAlign.center,
+                          style: HexColors.inkText(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: HexColors.goldenGlow,
+                              height: 1.2),
+                        ),
+                      ),
+                    ),
+                  ),
+
                 // Continue — above Play, only when a place is saved.
-                if (PlaceStore.instance.place != null)
+                if (!_demoDone && PlaceStore.instance.place != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: Center(
@@ -432,18 +461,19 @@ class _TitleScreenState extends State<TitleScreen>
                   ),
 
                 // Play button — below the cover, centered.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                  child: Center(
-                    child: DialogueLabel(
-                      textKey: 'title.play_button',
-                      builder: (_, t) => _fadeWhilePlaying(BevelButton(
-                        label: t,
-                        onPressed: _onPlay,
-                      )),
+                if (!_demoDone)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                    child: Center(
+                      child: DialogueLabel(
+                        textKey: 'title.play_button',
+                        builder: (_, t) => _fadeWhilePlaying(BevelButton(
+                          label: t,
+                          onPressed: _onPlay,
+                        )),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -518,13 +548,14 @@ class _TitleScreenState extends State<TitleScreen>
                   IconButton(
                     key: const ValueKey('debug_jump_pour'),
                     tooltip: 'Pour the three glasses, then Vodyanoy',
-                    icon: const Icon(Icons.wine_bar,
-                        color: HexColors.silverDark),
+                    icon:
+                        const Icon(Icons.wine_bar, color: HexColors.silverDark),
                     onPressed: _debugJumpToPour,
                   ),
                   IconButton(
                     key: const ValueKey('debug_jump_academy_return'),
-                    tooltip: 'Academy after the quest: the shelf and the cards, 300 stars',
+                    tooltip:
+                        'Academy after the quest: the shelf and the cards, 300 stars',
                     icon: const Icon(Icons.menu_book,
                         color: HexColors.silverDark),
                     onPressed: _debugJumpToAcademyReturn,

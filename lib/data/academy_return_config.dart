@@ -179,5 +179,18 @@ class AcademyReturnConfig {
     return AcademyReturnConfig._(copy);
   }
 
+  /// "Play again" on the treasures plate. Off since 1 Dec: the game is a
+  /// demo, one run is the whole story; the plate then asks [endQuestion]
+  /// and shows only "Finish" (the code is kept).
+  bool get playAgain =>
+      ((_json['plate'] as Map?)?['playAgain'] as bool?) ?? false;
+
+  /// The same config with "Play again" on or off (tests).
+  AcademyReturnConfig withPlayAgain(bool on) {
+    final copy = jsonDecode(jsonEncode(_json)) as Map<String, dynamic>;
+    ((copy['plate'] ??= <String, dynamic>{}) as Map)['playAgain'] = on;
+    return AcademyReturnConfig._(copy);
+  }
+
   int get debugStars => ((_json['debugStars'] as num?) ?? 300).toInt();
 }
