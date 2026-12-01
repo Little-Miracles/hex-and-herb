@@ -4,7 +4,7 @@ _Ready text for the Devpost description._
 
 Hex & Herb was built with Kiro from the first line of code. Every feature
 went in as a **spec**: requirements, then a design that names the files and
-rules, then a task list worked through and ticked. There are 22
+rules, then a task list worked through and ticked. There are 23
 specs in `.kiro/specs/`, from the title screen to the last scene, every
 task ticked. When the author changed her mind after a
 playthrough, the spec changed first and the code followed.
@@ -22,8 +22,11 @@ That last hook taught us something: on macOS it had silently found nothing
 (no `grep -P`), so Kiro rewrote it to use `perl`, and on its first real run it
 found Cyrillic in five spec files, now fixed.
 
+The demo is one run. After the last scene the title offers "My treasures"
+and "Replay the demo" with the Academy shop closed (spec `demo-end`).
+
 Kiro also wrote the **tests**: 164 test files, 63 of them property-based
-(172 properties) that run each rule with many random inputs. They guard what
+(171 properties) that run each rule with many random inputs. They guard what
 breaks easily: the points rule "one action, one number", bubbles that never
 overlap or cover a face, one voice at a time, the translator falling back to
 English, scenes mapped onto every screen shape.

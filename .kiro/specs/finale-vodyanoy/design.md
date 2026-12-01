@@ -1,6 +1,8 @@
 # Design Document: finale-vodyanoy
 
 ## Overview
+> Update 1 Dec: the `Print / Save as PDF` button in the book is off (`BookOverlay.printInBook = false`). The text-only page is not needed, the keepsakes are printed on the treasures plate, and after the browser's print dialog was closed from the book the game screen turned grey. The code and its tests stay behind the switch.
+
 
 This design closes the story of the first guest, Vodyanoy. It adds four pieces of play (the laboratory gathering, the telescope, the brew at the crossroads, the give step), a feedback layer (reasons on awards, progress chip, completion banner, gold seal), a finished book (recipe card, grey-to-colour recipe, score, print), and a dawn ending with `Play again`.
 

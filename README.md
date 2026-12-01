@@ -58,8 +58,10 @@ design → tasks, all ticked), with tests; the author's rules live in
 - `the-end` — keepsakes (print, save), the treasures plate, the last scene with the typed manuscript.
 - `points-balance` — one action, one number; stars carried to the next journey; the best run (278).
 - `exit-door` — leave from any scene, with or without the progress.
+- `demo-end` — one run is the story; after it the title offers My treasures and Replay the demo with the Academy shop closed, and the treasure vault is kept.
 
-**Hooks** (`.kiro/hooks/`, report-only; scripts in `tool/hooks/`):
+**The demo ending.** One run is the story. After the last scene the title no longer offers Play: it offers "My treasures" and "Replay the demo" (the Academy shop is closed in a replay, so no card can be printed twice).
+**Hooks** (`.kiro/hooks/, report-only; scripts in `tool/hooks/`):
 - `author-text-guard` — on saving `assets/data/*.json`: valid JSON, no Cyrillic, no player-facing text changed against the last commit (the texts are the author's, word for word).
 - `analyze-on-save` — on saving a Dart file in `lib/`: `flutter analyze`.
 - `asset-budget-check` — on adding or changing an image: backgrounds ≤ 400 KB, sprites and frames ≤ 150 KB, WebP/PNG/JPEG (the game must run on a 2014 laptop).
@@ -67,7 +69,7 @@ design → tasks, all ticked), with tests; the author's rules live in
 
 **Steering** (`.kiro/steering/`): `product.md` (the game, the recipe rules, the author's texts are never rewritten), `tech.md` (stack, performance, safety rules), `structure.md` (folders, naming, art ownership), `scene-layout.md` (square backdrops, anchors, four layouts, rubber panels), `dialogue.md` (bubbles, voice blips, one speaker at a time), `drawing.md` (one light source, gradients, highlight, rim, shadow for code-drawn objects), `no-secrets-no-russian.md` (the manual scan).
 
-**Tests**: 164 test files; **63 of them are property-based** (172 properties), written with a tiny helper (`test/helpers/prop_test.dart`: each property runs many seeded iterations and names the seed that fails; no extra package). They guard the rules that are easy to break by accident: points (every pair symmetric, every touch counts, the score equals the journal, stars carried once), the translator (English is identity, sentences stay whole, a failure falls back to English), bubbles (never overlap, never cover a face, stay on screen, stay 5 s), sound (one voice at a time, sound off means silence, an effect never cuts a voice), the road and lab rules (one right creature, fixed gates, a right item pays once), scene mapping on every screen shape, and the data files (round trips, no `TODO` left, the author's texts kept).
+**Tests**: 164 test files; **63 of them are property-based** (171 properties), written with a tiny helper (`test/helpers/prop_test.dart`: each property runs many seeded iterations and names the seed that fails; no extra package). They guard the rules that are easy to break by accident: points (every pair symmetric, every touch counts, the score equals the journal, stars carried once), the translator (English is identity, sentences stay whole, a failure falls back to English), bubbles (never overlap, never cover a face, stay on screen, stay 5 s), sound (one voice at a time, sound off means silence, an effect never cuts a voice), the road and lab rules (one right creature, fixed gates, a right item pays once), scene mapping on every screen shape, and the data files (round trips, no `TODO` left, the author's texts kept).
 
 **Who did what**
 - **Kiro**: the specs, the systems (rules in `lib/game/`, data loading, screens), the tests and the reviews.
