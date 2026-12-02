@@ -227,7 +227,21 @@ void main() {
     await tester.tap(find.text('Play'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(routes.names.last, isNot(Routes.academy));
-    await tester.tap(find.byKey(const ValueKey('title_cover')));
+    // A player taps the picture once it is on screen. A frame that is still
+    // decoding has no size, so the cover has no width (2 Dec).
+    final cover = find.byKey(const ValueKey('title_cover'));
+    for (var i = 0;
+        i < 50 &&
+            tester.getSize(cover).width == 0 &&
+            !routes.names.contains(Routes.academy);
+        i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(tester.getSize(cover).width, greaterThan(0));
+    expect(routes.names.last, isNot(Routes.academy));
+    await tester.tap(cover);
     await tester.pump();
     expect(routes.names.last, Routes.academy);
     await tester.pump(const Duration(seconds: 1));
