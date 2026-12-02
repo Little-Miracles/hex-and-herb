@@ -7,6 +7,7 @@ import '../data/demo_done.dart';
 import '../data/dialogue_service.dart';
 import '../data/progress_reset.dart' show DebugKeepProgress, resetAll;
 import '../data/replay_mode.dart';
+import '../data/session_flag.dart';
 import '../data/yaga_kitchen_config.dart';
 import '../game/academy_cards.dart';
 import '../game/artifacts_state.dart';
@@ -27,6 +28,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/bevel_button.dart';
 import '../widgets/dialogue_label.dart';
+import '../widgets/exit_question.dart';
 import '../widgets/globe_button.dart';
 import '../widgets/placeholder_asset.dart';
 import 'academy_return_screen.dart';
@@ -76,6 +78,13 @@ class _TitleScreenState extends State<TitleScreen>
   static const Key coverKey = ValueKey('title_cover');
 
   bool _ready = false;
+
+  /// The last run was interrupted (the power, a crash, a closed tab): the
+  /// title offers to continue from the last finished step (2 Dec).
+  bool _askInterrupted = false;
+
+  /// Play with a saved run asks first: a new game erases it (2 Dec).
+  bool _askStartOver = false;
   bool _keepProgress = true; // debug only
   bool _continuing = false;
 
@@ -119,6 +128,12 @@ class _TitleScreenState extends State<TitleScreen>
   Future<void> _initialize() async {
     await DialogueService.instance.load();
     _demoDone = await DemoDone.isDone();
+    if (!SessionFlag.checkedThisLaunch) {
+      SessionFlag.checkedThisLaunch = true;
+      _askInterrupted = !_demoDone &&
+          PlaceStore.instance.place != null &&
+          await SessionFlag.isOpen();
+    }
     await _precacheIntroFirst();
     if (mounted) setState(() => _ready = true);
     // The living cover's frames load in the background while the player
@@ -135,8 +150,31 @@ class _TitleScreenState extends State<TitleScreen>
 
   /// Play: the cover comes alive with its sound, then the Academy opens.
   /// A tap on the cover skips the rest.
+  /// Play: with a saved run the player is asked first; a new game starts
+  /// clean (2 Dec: Play used to keep the old satchel and phases, and a new
+  /// run got stuck on them).
   void _onPlay() {
     if (_playing) return;
+    if (PlaceStore.instance.place != null) {
+      setState(() {
+        _askInterrupted = false;
+        _askStartOver = true;
+      });
+      return;
+    }
+    _startPlay();
+  }
+
+  Future<void> _onStartOver() async {
+    setState(() => _askStartOver = false);
+    await resetAll();
+    if (!mounted) return;
+    _startPlay();
+  }
+
+  void _startPlay() {
+    if (_playing) return;
+    SessionFlag.open();
     AudioService.instance.allowPlayback();
     setState(() => _playing = true);
     final audio = AudioStateScope.maybeOf(context);
@@ -237,6 +275,8 @@ class _TitleScreenState extends State<TitleScreen>
     final place = PlaceStore.instance.place;
     if (place == null || _continuing) return;
     _continuing = true;
+    if (_askInterrupted) setState(() => _askInterrupted = false);
+    SessionFlag.open();
     AudioService.instance.allowPlayback();
     Future<void> step(Future<void> Function() run) async {
       try {
@@ -548,6 +588,32 @@ class _TitleScreenState extends State<TitleScreen>
               ],
             ),
           ),
+
+          if (_askInterrupted)
+            ExitQuestion(
+              question: DialogueService.instance.get('title.interrupted',
+                  fallback:
+                      'Your last game was interrupted. Continue from the last finished step?'),
+              confirm: DialogueService.instance
+                  .get('title.interrupted_continue', fallback: 'Continue'),
+              cancel: DialogueService.instance
+                  .get('title.interrupted_later', fallback: 'Not now'),
+              onConfirm: _onContinue,
+              onCancel: () => setState(() => _askInterrupted = false),
+            ),
+          if (_askStartOver)
+            ExitQuestion(
+              question: DialogueService.instance.get(
+                  'title.start_over_question',
+                  fallback:
+                      'Start a new game? Your saved progress will be erased.'),
+              confirm: DialogueService.instance
+                  .get('title.start_over', fallback: 'Start over'),
+              cancel: DialogueService.instance
+                  .get('title.start_over_back', fallback: 'Back'),
+              onConfirm: _onStartOver,
+              onCancel: () => setState(() => _askStartOver = false),
+            ),
 
           // Debug builds only: keep the saved progress across restarts.
           // Top right, so it never covers the debug jump icons at the bottom.

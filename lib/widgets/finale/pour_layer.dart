@@ -28,6 +28,20 @@ class PourLayer extends StatefulWidget {
   static const List<String> goblets = _PourLayerState.goblets;
 
   /// Where glass [i] of [n] stands on a screen of [s]: bottom centre and size.
+  /// The glasses with the jug over them and the pepper pot (2 Dec: the
+  /// bubbles keep off it, they go up to the sky instead).
+  static Rect playArea(Size s, int n) {
+    final first = glassBox(s, 0, n);
+    final last = glassBox(s, n - 1, n);
+    final h = first.size.height;
+    return Rect.fromLTRB(
+      first.foot.dx - first.size.width * 0.75 - h * 0.25,
+      first.foot.dy - h * 1.5,
+      last.foot.dx + last.size.width * 0.5 + h * 0.25,
+      first.foot.dy,
+    );
+  }
+
   static ({Offset foot, Size size}) glassBox(Size s, int i, int n) =>
       _PourLayerState.glassBox(s, i, n);
 

@@ -15,11 +15,16 @@ import 'package:hex_and_herb/game/audio_state.dart';
 import 'package:hex_and_herb/game/star_bank.dart';
 import 'package:hex_and_herb/game/treasure_vault.dart';
 import 'package:hex_and_herb/data/replay_mode.dart';
+import 'package:hex_and_herb/data/session_flag.dart';
+import 'package:hex_and_herb/game/place_store.dart';
+import 'package:hex_and_herb/widgets/exit_question.dart';
 import 'package:hex_and_herb/screens/academy_return_screen.dart';
 import 'package:hex_and_herb/game/language_state.dart';
 import 'package:hex_and_herb/main.dart' show Routes;
 import 'package:hex_and_herb/screens/title_screen.dart';
 import 'package:hex_and_herb/widgets/placeholder_asset.dart';
+
+import '../helpers/quiet_fonts.dart';
 
 /// An asset bundle that cannot find the cover picture.
 class _NoCoverBundle extends PlatformAssetBundle {
@@ -72,6 +77,8 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     SharedPreferences.setMockInitialValues({});
     DialogueService.instance.resetForTesting();
+    PlaceStore.instance.forgetForTesting();
+    SessionFlag.checkedThisLaunch = false;
   });
 
   // The texts are read with real file access (the screen then finds them
@@ -142,6 +149,73 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(const SizedBox());
   });
+
+  // 2 Dec: a saved run is never erased by one tap, and an interrupted run
+  // is offered back from its last finished step.
+  Future<void> pumpWithSave(WidgetTester tester, _Routes routes,
+      {bool sessionOpen = false}) async {
+    SharedPreferences.setMockInitialValues({
+      PlaceStore.prefsKey: '{"route":"/crossroads","args":{}}',
+      if (sessionOpen) SessionFlag.prefsKey: true,
+    });
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await loadTexts(tester);
+    await tester.runAsync(() => PlaceStore.instance.load());
+    await tester.pumpWidget(_app(const TitleScreen(), routes));
+    await _waitUntilReady(tester);
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  testWidgets(
+      'Play with a saved run asks first; Back keeps the run',
+      (tester) => quietFonts(() async {
+            final routes = _Routes();
+            await pumpWithSave(tester, routes);
+            expect(find.byKey(ExitQuestion.questionKey), findsNothing);
+            await tester.tap(find.text('Play'));
+            await tester.pump();
+            expect(
+                find.text(
+                    'Start a new game? Your saved progress will be erased.'),
+                findsOneWidget);
+            tester.widget<ExitQuestion>(find.byType(ExitQuestion)).onCancel();
+            await tester.pump();
+            expect(find.byKey(ExitQuestion.questionKey), findsNothing);
+            expect(PlaceStore.instance.place, isNotNull);
+            expect(find.text('Continue'), findsOneWidget);
+            for (var i = 0; i < 10; i++) {
+              await tester.pump(const Duration(milliseconds: 200));
+            }
+            expect(routes.names.contains(Routes.academy), isFalse);
+            await tester.pumpWidget(const SizedBox());
+          }));
+
+  testWidgets(
+      'an interrupted run: the plate offers to continue; Not now closes it',
+      (tester) => quietFonts(() async {
+            await pumpWithSave(tester, _Routes(), sessionOpen: true);
+            expect(find.textContaining('Your last game was interrupted'),
+                findsOneWidget);
+            expect(find.byKey(ExitQuestion.yesKey), findsOneWidget);
+            tester.widget<ExitQuestion>(find.byType(ExitQuestion)).onCancel();
+            await tester.pump();
+            expect(find.byKey(ExitQuestion.questionKey), findsNothing);
+            expect(find.text('Continue'), findsOneWidget);
+            await tester.pumpWidget(const SizedBox());
+          }));
+
+  testWidgets(
+      'a run left by the door (no open mark): no plate',
+      (tester) => quietFonts(() async {
+            await pumpWithSave(tester, _Routes());
+            expect(find.textContaining('interrupted'), findsNothing);
+            await tester.pumpWidget(const SizedBox());
+          }));
 
   testWidgets('a tap on the living cover skips to the Academy', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));

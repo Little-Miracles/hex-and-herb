@@ -31,6 +31,9 @@ class KitchenStore {
   /// The Journal task that tells the old gathering was finished.
   static const String baseTaskId = 'yaga_base';
 
+  /// Gift ids whose recipe line has another id.
+  static const Map<String, String> _recipeIds = {'aloe': 'aloe_gel'};
+
   HutSteps? _steps;
   final Set<String> _ticked = <String>{};
 
@@ -92,7 +95,10 @@ class KitchenStore {
   /// apprentice takes them from Baba Yaga's shelf.
   void _tick(HutSteps steps, YagaKitchenConfig cfg, RecipeStore recipes) {
     final items = <String>{...steps.found, ...steps.gifts};
-    for (final item in items) {
+    for (final taken in items) {
+      // The gift is the aloe; the recipe line is its gel (2 Dec: the aloe
+      // was never ticked in the book).
+      final item = _recipeIds[taken] ?? taken;
       if (_ticked.add(item)) recipes.setTicked(recipeId, item, true);
     }
   }

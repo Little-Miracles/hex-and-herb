@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'data/dialogue_service.dart';
 import 'data/progress_reset.dart';
+import 'data/replay_mode.dart';
+import 'data/session_flag.dart';
 import 'game/audio_service.dart';
 import 'data/wizard_road_config.dart';
 import 'game/audio_state.dart';
@@ -65,6 +67,7 @@ Future<void> main() async {
   await VisitStore.instance.load();
   await DialogueService.instance.load();
   await JournalState.instance.load();
+  await ReplayMode.isOn(); // the grey demo stars know it at once
   final audioState = AudioState();
   await audioState.init();
   final languageState = LanguageState();
@@ -88,6 +91,8 @@ final GlobalKey<NavigatorState> appNavigator = GlobalKey<NavigatorState>();
 /// title shows Continue) or erase it; then the title screen.
 Future<void> leaveGame({required bool keepProgress}) async {
   AudioService.instance.stopLayer().ignore();
+  // Left by the door: not an interruption (2 Dec).
+  await SessionFlag.close();
   if (!keepProgress) await resetAll();
   appNavigator.currentState
       ?.pushNamedAndRemoveUntil(Routes.title, (_) => false);

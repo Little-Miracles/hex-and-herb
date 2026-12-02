@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/replay_mode.dart';
 import '../game/pause_controller.dart';
 import '../game/journal_state.dart';
 import '../theme.dart';
@@ -24,6 +25,7 @@ class ScoreCounter extends StatefulWidget {
 
   static const Key textKey = Key('score_counter_text');
   static const Key counterKey = Key('score_counter');
+  static const Key demoKey = Key('score_counter_demo');
 
   /// Longest wait for the flying number before the counter catches up.
   static const Duration maxWait = Duration(seconds: 3);
@@ -146,8 +148,11 @@ class _ScoreCounterState extends State<ScoreCounter>
       label: 'Score $_shown',
       excludeSemantics: true,
       child: AnimatedBuilder(
-        animation: _tick,
+        animation: Listenable.merge([_tick, ReplayMode.on]),
         builder: (context, _) {
+          // A replay of the demo (2 Dec): the stars still count but buy
+          // nothing; the star stays gold, the number is grey, "demo" above.
+          final demo = ReplayMode.on.value;
           final t = Curves.easeOut.transform(_tick.value);
           final number = _tick.isAnimating
               ? (_from + (_shown - _from) * t).round()
@@ -175,21 +180,50 @@ class _ScoreCounterState extends State<ScoreCounter>
                       color: color,
                       shadows: [Shadow(color: color, blurRadius: 8)]),
                   const SizedBox(width: 3),
-                  Text(
-                    '$number',
-                    key: ScoreCounter.textKey,
-                    // A plain font: the counter must never wait for a download.
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                      decoration: TextDecoration.none,
-                      shadows: [
-                        Shadow(color: color.withOpacity(0.8), blurRadius: 10),
-                        const Shadow(color: Colors.black87, blurRadius: 3),
-                      ],
+                  Stack(clipBehavior: Clip.none, children: [
+                    Text(
+                      '$number',
+                      key: ScoreCounter.textKey,
+                      // A plain font: the counter must never wait for a
+                      // download.
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: demo ? HexColors.silverMid : color,
+                        decoration: TextDecoration.none,
+                        shadows: [
+                          if (!demo)
+                            Shadow(
+                                color: color.withOpacity(0.8), blurRadius: 10),
+                          const Shadow(color: Colors.black87, blurRadius: 3),
+                        ],
+                      ),
                     ),
-                  ),
+                    if (demo)
+                      const Positioned(
+                        top: -9,
+                        left: 0,
+                        right: 0,
+                        child: Text(
+                          'demo',
+                          key: ScoreCounter.demoKey,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.visible,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: HexColors.silverMid,
+                            decoration: TextDecoration.none,
+                            shadows: [
+                              Shadow(color: Colors.black87, blurRadius: 3),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ]),
                 ],
               ),
             ),

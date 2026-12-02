@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'replay_mode.dart';
+
 /// Loads and caches the Academy's player-facing text from
 /// `assets/data/academy_texts.json`.
 ///
@@ -51,6 +53,7 @@ class AcademyTexts {
       }
 
       _scrollParagraphs = _coerceStringList(decoded['scroll_text']);
+      _replayNote = decoded['replay_note']?.toString() ?? '';
       _bookFirstPageParagraphs = _coerceStringList(decoded['book_first_page']);
       _pageUnavailable = decoded['page_unavailable']?.toString() ?? '';
       final locked = decoded['locked_pages'];
@@ -98,7 +101,14 @@ class AcademyTexts {
   }
 
   /// Scroll paragraphs joined with a blank line; empty string when unavailable.
-  String get scrollText => (_scrollParagraphs ?? const []).join('\n\n');
+  /// In a replay of the demo the scroll ends with the replay rules (2 Dec:
+  /// the stars count but buy nothing, the first night's cards stay).
+  String get scrollText => [
+        ...(_scrollParagraphs ?? const <String>[]),
+        if (ReplayMode.on.value && _replayNote.isNotEmpty) _replayNote,
+      ].join('\n\n');
+
+  String _replayNote = '';
 
   /// Book first-page paragraphs joined with a blank line; empty when missing.
   String get bookFirstPage =>

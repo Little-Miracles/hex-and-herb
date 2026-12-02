@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/widgets.dart' as w show Text;
 
 import '../data/demo_done.dart';
+import '../data/session_flag.dart';
 import '../data/progress_reset.dart';
 import '../data/the_end_config.dart';
 import '../game/academy_cards.dart';
@@ -116,6 +117,7 @@ class _TheEndScreenState extends State<TheEndScreen>
     super.initState();
     // The demo is one run: from here on the title has no Play.
     DemoDone.mark();
+    SessionFlag.close();
     // The cards of the first run are kept apart (written once, never again).
     TreasureVault.fillOnce(AcademyCardsStore.instance.taken).ignore();
     _fade.addStatusListener((s) {

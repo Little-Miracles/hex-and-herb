@@ -173,6 +173,22 @@ class ArtifactsState extends ChangeNotifier {
     return false;
   }
 
+  /// Puts a used-up or missing item back (the save repair only, 2 Dec: an
+  /// old run had used the elixir up, so a new brew could not collect it).
+  /// True when something changed.
+  bool restoreItem(String id) {
+    for (final item in items) {
+      if (item.id == id) {
+        if (item.carried) return false;
+        item.collected = true;
+        item.consumed = false;
+        _changed();
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Uses an item up (the only way an item leaves a container). Returns true
   /// only if the item was inside the container.
   bool consume(String containerId, String itemId) {

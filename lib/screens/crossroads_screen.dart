@@ -33,6 +33,7 @@ import '../game/finale/give_game.dart';
 import '../game/finale/lab_exit.dart';
 import '../game/finale/missing_part.dart';
 import '../game/finale/quest_plan.dart';
+import '../game/finale/save_repair.dart';
 import '../game/finale/warmth_game.dart';
 import '../game/frame_cache.dart';
 import '../game/hut_exit.dart';
@@ -233,7 +234,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
   late final AnimationController _handsSlide;
   bool _handsOn = false;
   List<String> _held = const [];
-  Set<String> _heldGlow = const <String>{};
   final Set<String> _heldFlying = <String>{};
   static const Map<String, String> _heldPictures = {
     'herbal_base': 'assets/images/finale/herbal_base.webp',
@@ -827,8 +827,19 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       await StoryData.instance.load();
       await VoiceService.instance.load();
       final quest = _quest!;
+      // The satchel must agree with the last finished step (2 Dec).
+      final fixed = repairFinaleSatchel(
+          phase: _finale.phase,
+          oilGiven: _finale.oilGiven,
+          satchel: _satchel);
+      if (fixed.isNotEmpty) debugPrint('[Crossroads] save repaired: $fixed');
       switch (QuestPlan(quest, _finale, _satchel).next()) {
         case CrossroadsAction.none:
+          // Back after the dawn line (a reload, a crash): the finished book
+          // and the farewell come again, nothing waits forever (2 Dec).
+          if (_finale.phase == FinalePhase.finale && !_dawn) {
+            _openFinaleBook();
+          }
           return;
         case CrossroadsAction.hintNeedMagician:
           if (!afterStory) {
@@ -931,8 +942,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
 
   /// Both halves are in (25 Nov, like a visit to the healer): a keeper greets,
   /// the open palms rise with everything gathered, the apprentice asks for
-  /// help, the Keeper takes the herbs and the starlight (they glow and stay in
-  /// the palms for the brew), the Dragon sends the stones and the yarn ball
+  /// help, the Keeper takes the herbs and the starlight (they fly to the
+  /// stump, where the brew is), the Dragon sends the stones and the yarn ball
   /// into the satchel for dawn, the Water Spirit begs, the palms go down.
   Future<void> _arrival(BrewConfig cfg) async {
     _paths.holdForHelpers();
@@ -946,7 +957,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     ];
     setState(() {
       _held = held;
-      _heldGlow = const <String>{};
       _heldFlying.clear();
       _handsOn = true;
     });
@@ -960,7 +970,9 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     await _sayText('player', cfg.text('arrive_ask'),
         anchor: _handsAnchor(size));
     if (!_go) return;
-    setState(() => _heldGlow = {..._heldNow});
+    // They go to the stump, where the brew is (2 Dec: the glow looked like
+    // "tap me" but nothing could be tapped).
+    setState(() => _heldFlying.addAll(_heldNow.where(held.contains)));
     await _sayText('keeper_road', cfg.text('arrive_take'));
     if (!_go) return;
     setState(() => _heldFlying.addAll(_heldLater.where(held.contains)));
@@ -978,7 +990,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       setState(() {
         _handsOn = false;
         _held = const [];
-        _heldGlow = const <String>{};
       });
     }
   }
@@ -1006,6 +1017,16 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
         size.width / 2 + (i - (n - 1) / 2) * gap, size.height - side * 0.58);
   }
 
+  /// Where held thing [id] flies: the herbs and the starlight to the stump,
+  /// where the cauldron will stand; the rest into the book (the satchel).
+  Offset _heldTarget(Size size, String id) {
+    final cfg = _brewCfg;
+    if (cfg != null && _heldNow.contains(id)) {
+      return BrewRects.of(size, cfg).cauldron.center;
+    }
+    return _bookButtonCentre(size);
+  }
+
   List<Widget> _handsLayer(Size size) {
     final side = size.height * _handsK;
     final item = side * 0.19;
@@ -1028,24 +1049,8 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
               );
             },
             child: IgnorePointer(
-              child: Stack(clipBehavior: Clip.none, children: [
-                if (_heldGlow.contains(_held[i]))
-                  Positioned(
-                    left: -item * 0.3,
-                    top: -item * 0.3,
-                    child: PulseGlow(
-                      key: Key('arrival_glow_${_held[i]}'),
-                      clock: _pulseClock,
-                      active: true,
-                      size: Size(item * 1.6, item * 1.6),
-                      config: _play,
-                    ),
-                  ),
-                Positioned.fill(
-                  child: Image.asset(_heldPictures[_held[i]]!,
-                      fit: BoxFit.contain),
-                ),
-              ]),
+              child: Image.asset(_heldPictures[_held[i]]!,
+                  fit: BoxFit.contain),
             ),
           ),
       for (var i = 0; i < _held.length; i++)
@@ -1053,7 +1058,7 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
           FlyToBook(
             key: Key('arrival_fly_${_held[i]}'),
             from: _heldSpot(size, i),
-            to: _bookButtonCentre(size),
+            to: _heldTarget(size, _held[i]),
             size: Size(item, item),
             onDone: () {},
             child: Image.asset(_heldPictures[_held[i]]!, fit: BoxFit.contain),
@@ -1594,7 +1599,6 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
     }
     setState(() {
       _held = const ['yarn_ball', 'rock_crystal', 'moonstone'];
-      _heldGlow = const <String>{};
       _heldFlying.clear();
       _handsOn = true;
     });
@@ -2016,7 +2020,20 @@ class _CrossroadsScreenState extends State<CrossroadsScreen>
       // Bubbles keep off the cauldron and the gauge.
       final r = BrewRects.of(size, cfg);
       out.add(r.cauldron);
-      if (_gaugeShown) out.add(r.gauge);
+      if (_gaugeShown) {
+        out.add(r.gauge);
+        // The beats to repeat (2 Dec).
+        final dragon = scene?.characters['dragon'];
+        if (dragon != null) {
+          out.add(BrewLayer.patternArea(
+              size, GuestGeometry.onBackdrop(size, dragon)));
+        }
+      }
+    }
+    // The glasses, the jug and the pepper pot (2 Dec).
+    final pour = _pour;
+    if (_pourShown && pour != null) {
+      out.add(PourLayer.playArea(size, pour.glasses));
     }
     if (_avoidCard && scene != null) {
       final def = scene.windows[sceneLayoutFor(size.width / size.height)];

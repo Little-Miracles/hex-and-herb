@@ -72,9 +72,14 @@ class ExitQuestion extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              _button(yesKey, confirm, onConfirm, filled: true),
+                              // Rubber (2 Dec): a long label (a translation)
+                              // shrinks instead of running off the plate.
+                              Flexible(
+                                  child: _button(yesKey, confirm, onConfirm,
+                                      filled: true)),
                               const SizedBox(width: 12),
-                              _button(stayKey, cancel, onCancel),
+                              Flexible(
+                                  child: _button(stayKey, cancel, onCancel)),
                             ],
                           ),
                         ]),
@@ -107,8 +112,13 @@ class ExitQuestion extends StatelessWidget {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text(label,
-                  style: bubbleTextStyle().copyWith(color: HexColors.silverBright)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: bubbleTextStyle()
+                        .copyWith(color: HexColors.silverBright)),
+              ),
             ),
           ),
         ),

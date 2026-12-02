@@ -103,6 +103,18 @@ class BrewLayer extends StatefulWidget {
   static const Key cauldronKey = Key('brew_cauldron');
   static const Key gaugeKey = Key('brew_gauge');
   static const Key patternKey = Key('brew_rhythm_pattern');
+  /// Where the rhythm row ("Watch the Dragon" and the beats) stands, so the
+  /// bubbles keep off it (2 Dec: a bubble hid the pattern to repeat).
+  static Rect patternArea(Size size, Rect dragon) {
+    final unit = size.shortestSide * 0.06;
+    final w = size.width * 0.6;
+    final left = (dragon.center.dx - w / 2)
+        .clamp(8.0, math.max(8.0, size.width - w - 8))
+        .toDouble();
+    final top = math.max(8.0, dragon.top - unit * 3.4);
+    return Rect.fromLTWH(left, top, w, unit * 3.2);
+  }
+
   static const Key rhythmCueKey = Key('brew_rhythm_cue');
   static const Key dragonKey = Key('brew_dragon_press');
   static const Key flameKey = Key('brew_flame');
