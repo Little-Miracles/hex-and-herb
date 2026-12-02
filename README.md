@@ -13,7 +13,8 @@ a little Halloween magic, never horror. The spooky game is the costume; the
 recipe card at the end is the real value.
 
 ## Play
-- In the browser, nothing to install: _link added on 2 December_.
+- In the browser, nothing to install: **https://hexherb.craftaxi.com**
+  (the release web build below, hosted as static files).
 - English by default; the globe button translates every text on the fly
   (kept in memory only, no translation files, no key).
 - Progress is saved only on your device. No accounts, no tracking, no ads.
@@ -26,7 +27,7 @@ flutter pub get
 flutter run -d chrome          # debug
 flutter test                   # all tests
 flutter analyze                # must be clean
-flutter build web --release --base-href /hex-and-herb/
+flutter build web --release --base-href /   # the build at hexherb.craftaxi.com
 ```
 
 ## How Kiro built it
