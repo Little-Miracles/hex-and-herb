@@ -181,3 +181,6 @@ Requirements 16.2 (the yarn ball goes to the satchel at once) and 17.1 (a golden
 1. THE cat hint SHALL be the line "Listen to the cat: it purrs near the right ones"; no visible hint SHALL be added (the author's choice).
 ### Requirement 24: Small fixes
 1. BOOK ribbons SHALL stop before the close button; `wizard_road.json` SHALL say "someone new"; the kick scene SHALL show Baba Yaga at `heightFraction` 0.84; four satchel pictures SHALL live in `assets/images/finale/`.
+### Requirement 25: The aloe is ticked, the aloe tip fits (2 December)
+1. THE gift `aloe` SHALL tick the recipe line `aloe_gel` in the book (`KitchenStore._recipeIds`).
+2. THE line `gift_aloe_tip` SHALL NOT say to cut the leaf; the author's new text is in `yaga_kitchen.json`. The printed card still says how to cut it at home.

@@ -793,3 +793,8 @@ Run only the tests of this feature while working (`flutter test test/finale/`), 
 - `GuestStageState.sayGoodbyeOnRoad()`: `closeAndWait()`, `sayGoodbye(walkAway: true)` (now also in the `waiting` phase), then hidden. `_walk` (1.5 s) moves his rectangle with `Rect.lerp(wait, GuestGeometry.farAway(...))`, the drop is at his feet at the far end. `GuestStage.farItem` is the `mist` item of the scene. `_onGiveElixir`: `thanks`, `hideCard`, give layer off, `sayGoodbyeOnRoad`, `_dawnLine`. `closeWindow` is no longer used by the screen.
 - Texts: `glass_dragon`, `glass_leshy` in `finale_brew.json`.
 - Tests: `test/finale/glasses_fly_test.dart` (order, duration, effects, lines, goblet picture, spoon first); `give_step_test.dart` (goodbye on the road).
+## Part J: Checkpoints for the crossroads (2 December)
+- Palms: `_heldTarget` is `BrewRects.cauldron.center`; the held herbs and starlight no longer pulse and fly there. Yarn and stones still fly to the book button.
+- `lib/game/finale/save_repair.dart`: `repairFinaleSatchel(phase, oilGiven, satchel)` returns what it put back (using `ArtifactsState.restoreItem`). `CrossroadsScreen._finaleStep` calls it first; in the `none` case with `FinalePhase.finale` and no dawn yet it calls `_openFinaleBook()`.
+- `BrewLayer.patternArea` and `PourLayer.playArea` are added to `_avoidRects`, so the bubble layout (`bubble_layout.dart`) keeps off them.
+- Tests: `test/finale/save_repair_test.dart` (5), `test/finale/bubble_keep_off_test.dart` (three screen shapes).

@@ -47,3 +47,7 @@ place was visited.
 
 ## Out of scope
 Mortar hands, palm gifts, telescope hint, Magician idle texts, lab exit window.
+## D. Checkpoints (2 December)
+1. WHEN Play or Continue starts a run, THE game SHALL mark itself open (`SessionFlag`, key `game_session_open`). THE exit door and the last scene SHALL take the mark off.
+2. IF the mark is still there at the next start (a crash, a closed tab, a power cut), THE title SHALL ask once per launch: "Your last game was interrupted. Continue from the last finished step?". Every step is saved as it is finished, so the run comes back from the last finished step.
+3. WHEN Play is pressed and a saved run exists, THE title SHALL ask "Start a new game? Your saved progress will be erased." with Start over (`resetAll`) and Back.

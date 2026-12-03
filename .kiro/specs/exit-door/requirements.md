@@ -6,3 +6,4 @@ The player can leave the game at any time (27 Nov, Claude; reviewed by Kiro).
 4. The plain pause button still shows its own resume button, not the question.
 5. The texts are in `dialogue.json` (`exit.*`) and go through the translator. Stars kept by `StarBank` survive both exits.
 6. With the door the top bar must still fit at 360 px wide on every screen (hut and lab have the most buttons).
+7. The question plates (`ExitQuestion`) SHALL keep their buttons inside the plate: each button is `Flexible` with a `FittedBox`, so a long label (or a translation) shrinks (2 Dec). The door takes the session mark off (see `pause-save-revisits`, D).

@@ -25,7 +25,13 @@ found Cyrillic in five spec files, now fixed.
 The demo is one run. After the last scene the title offers "My treasures"
 and "Replay the demo" with the Academy shop closed (spec `demo-end`).
 
-Kiro also wrote the **tests**: 164 test files, 63 of them property-based
+The author asked what happens if the power goes out in the middle of a scene.
+The answer is in the specs `pause-save-revisits` (a mark that says the game is
+open, so the title offers to continue from the last finished step) and
+`finale-vodyanoy` (the save repairs its own satchel and reopens the finished
+book), both with tests.
+
+Kiro also wrote the **tests**: 169 test files, 63 of them property-based
 (171 properties) that run each rule with many random inputs. They guard what
 breaks easily: the points rule "one action, one number", bubbles that never
 overlap or cover a face, one voice at a time, the translator falling back to

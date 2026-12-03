@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hex_and_herb/data/demo_done.dart';
+import 'package:hex_and_herb/data/session_flag.dart';
 import 'package:hex_and_herb/data/the_end_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hex_and_herb/game/academy_cards.dart';
@@ -74,6 +75,15 @@ Future<void> _toButtons(WidgetTester tester, _Rig rig) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('the last scene takes the open mark off', (tester) async {
+    await quietFonts(() async {
+      SharedPreferences.setMockInitialValues({SessionFlag.prefsKey: true});
+      await _pump(tester);
+      await tester.runAsync(() => Future<void>.delayed(
+          const Duration(milliseconds: 100)));
+      expect(await tester.runAsync(SessionFlag.isOpen), isFalse);
+    });
+  });
 
   testWidgets('the phases follow the timings of the data file', (tester) async {
     await quietFonts(() async {

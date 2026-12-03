@@ -6,3 +6,4 @@
 - [x] 5. "Replay the demo": reset, stars 0, replay flag, shop closed (`canTakeCard(shopClosed)`, owned tags, `shop_closed` line, no stars carried)
 - [x] 6. Tests: vault, title, treasures view, replay, property test, rubber sizes
 - [x] 7. Docs: this spec, build log; analyze clean, full run
+- [x] 8. Grey "demo" stars in a replay and `replay_note` at the end of the Academy scroll (2 Dec)

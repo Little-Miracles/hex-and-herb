@@ -428,3 +428,10 @@ Written from the author's playthrough videos. All texts are in `assets/data/fina
 2. THERE the goodbye frames SHALL play once (79 frames at 8 fps), their last frame held.
 3. THEN he SHALL walk away into the picture for 1.5 s (`easeInOut`): his feet go to the far end of the road (the `mist` item) and his size to 0.22 of the waiting size.
 4. THEN the small drop falls where he vanished (as in part H) and he fades out in its rings; then the Dragon says the dawn line.
+### Requirement 33: Nothing pulses that cannot be tapped (2 December)
+1. WHEN the Keeper takes the herbs and the starlight on arrival, they SHALL NOT pulse in the palms (a pulse means "tap me" in this game). They SHALL fly to the stump (`_heldTarget`, `BrewRects.cauldron.center`). The stones and the yarn ball SHALL still fly into the book.
+### Requirement 34: The save repairs itself (2 December)
+1. BEFORE every finale step the crossroads SHALL check the satchel against the last finished finale phase (`repairFinaleSatchel`): both halves while brewing, the elixir and the spoon before the give, the elixir only after the oil. Anything missing SHALL be put back (`ArtifactsState.restoreItem`); a satchel that agrees SHALL be left alone.
+2. WITH the finale phase saved (the dawn line was said), THE finished book and the farewell SHALL open again, so the scene never waits for nothing.
+### Requirement 35: Bubbles keep off the play (2 December)
+1. DURING the Dragon's rhythm, the pour and the pepper, speech bubbles SHALL keep off the play areas (`BrewLayer.patternArea`, `PourLayer.playArea`); they join the crossroads' `_avoidRects` and go up to the sky.

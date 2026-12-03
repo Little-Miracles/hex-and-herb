@@ -87,3 +87,4 @@ Unit tests for the rules; `propTest` for "wrong never counted twice and gathered
 - Palms: `_held` (gifts), `_yarnInHands`; `_takeYarn` flies both to the book button, then `giveYarn()` and `_dropDoorSoon()`.
 - `HutVisitors` (`lib/widgets/hut_visitors.dart`): one `AnimationController` per crossing, the gap is a `PausableTimer`; positions come from the picture map (ceiling 120, middle 380, floor 690).
 - Tests: `yaga_hut_play_test.dart`, `hunt_zones_data_test.dart`, `play_clear_guards_test.dart` updated.
+- 2 Dec: `KitchenStore._recipeIds` maps the gift id `aloe` to the recipe line `aloe_gel` (the ids were different, so it was never ticked). `gift_aloe_tip` in `yaga_kitchen.json` replaced by the author's text.

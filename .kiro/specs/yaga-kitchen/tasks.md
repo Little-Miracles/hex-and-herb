@@ -63,3 +63,4 @@ Rules: Dart 3.1, no new package, texts word for word from the author (missing = 
 - [x] 28. Cat text line; `FrameAnimationWidget.loading`; the hut preloads the pose frames
 - [x] 29. Book ribbons stop before the close button; "someone new"; kick scene 0.84; four satchel pictures
 - [x] 30. Verified by Kiro on 19 Nov, see `devpost/verify_2026-11-19.md`
+- [x] 31. The aloe gift ticks `aloe_gel` in the book; `gift_aloe_tip` without "cut the leaf" (2 Dec)

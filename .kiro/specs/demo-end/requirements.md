@@ -29,3 +29,4 @@ offers what games offer after "The End".
      changed.
 5. **Texts** are the author's, copied word for word (`dialogue.json`,
    `academy_return.json`, with fallbacks in `dialogue_fallbacks.dart`).
+6. **Replay shows "demo" stars (2 Dec).** In a replay (`ReplayMode.on`) the score counter SHALL keep the gold star, show the number in grey and "demo" above it. THE Academy scroll of a replay SHALL end with `replay_note`.

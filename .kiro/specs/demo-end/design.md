@@ -24,3 +24,4 @@
   button, no "My cards" stack.
 - `lib/widgets/academy/treasures_plate.dart`: `onBackToTitle` (one button
   instead of question and Finish) and `showStars`.
+- 2 Dec: `ReplayMode.on` is a `ValueNotifier` read in `main.dart`; `ScoreCounter` draws the grey number with "demo". The Academy scroll appends `replay_note` (`academy_texts.json`). Test: `test/widgets/score_counter_demo_test.dart`.

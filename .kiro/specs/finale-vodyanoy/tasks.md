@@ -198,3 +198,8 @@
 - [x] 39. His goodbye on the crossroads (`sayGoodbyeOnRoad`, walk to the `mist` item, `farAway`); the give layer closes first
 - [x] 40. Tests: `glasses_fly_test.dart`, goodbye in `give_step_test.dart`
 - [x] 41. Spec part I and the build log of 26 Nov (evening)
+## Part J: Checkpoints for the crossroads (2 December)
+- [x] 42. Herbs and starlight fly to the stump (`_heldTarget`) instead of pulsing in the palms
+- [x] 43. `repairFinaleSatchel`, `ArtifactsState.restoreItem`, called in `_finaleStep`; the finished book and farewell reopen after the dawn line
+- [x] 44. `BrewLayer.patternArea` and `PourLayer.playArea` in `_avoidRects`
+- [x] 45. Tests: `save_repair_test.dart`, `bubble_keep_off_test.dart`; spec part J and the build log of 2 Dec

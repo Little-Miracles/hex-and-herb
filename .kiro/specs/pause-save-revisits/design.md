@@ -26,3 +26,6 @@
 - Revisit texts are optional top-level lists in the two JSON files and are
   read by `YagaKitchenConfig.revisit` / `LabConfig.revisit`.
 - Wizard road: `WizardRoadArgs.startAtDoor` is set from `wizard_road_trips`.
+## Checkpoints (2 December)
+- `lib/data/session_flag.dart`: `open()`, `close()`, `isOpen()` on `SharedPreferences` (best effort); `checkedThisLaunch` makes the title ask once per start. `title_screen.dart` opens the mark on Play and Continue and asks the two questions; `leaveGame` (`main.dart`) and `TheEndScreen.initState` close it.
+- Tests: three in `title_screen_test.dart` (Play with a saved run, an interrupted run, a run left by the door); `test/data/session_flag_test.dart` (the mark, the exit door); `the_end_test.dart` (the last scene).
